@@ -10,7 +10,7 @@
     "devDependencies": {
         "@commitlint/cli": "^19.0.0",
         "@commitlint/config-conventional": "^19.0.0",
-        "concurrently": "^9.0.0",
+        "concurrently": "^10.0.7",
         "husky": "^9.0.0",
         "lint-staged": "^15.0.0",
         "prettier": "^3.10.1"
