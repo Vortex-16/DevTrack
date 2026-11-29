@@ -17,7 +17,7 @@ jobs:
 
       - name: Trigger Render Server Deployment
         if: env.RENDER_SERVER_SERVICE_ID != ''
-        uses: johnbeynon/render-deploy-action@v0.0.8
+        uses: johnbeynon/render-deploy-action@v0.0.9
         with:
           service-id: ${{ secrets.RENDER_SERVER_SERVICE_ID }}
           api-key: ${{ secrets.RENDER_API_KEY }}
