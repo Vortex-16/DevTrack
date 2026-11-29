@@ -51,7 +51,6 @@ coverage/
 # Local scripts
 run_servers.bat
 
-/docs
 /mobile
 
 # Docker

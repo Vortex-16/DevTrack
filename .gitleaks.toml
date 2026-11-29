@@ -1,0 +1,13 @@
+title = "DevTrack Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist public client Firebase config and example env templates"
+paths = [
+    '''mobile/google-services\.json$''',
+    '''\.env\.example$''',
+    '''client/\.env\.example$''',
+    '''server/\.env\.example$''',
+]

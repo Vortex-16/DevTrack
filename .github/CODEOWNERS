@@ -1,0 +1,11 @@
+# Default code owners for DevTrack
+* @Vortex-16
+
+# Security, DevOps, and CI/CD configurations require owner review
+/.github/ @Vortex-16
+/SECURITY.md @Vortex-16
+/.gitleaks.toml @Vortex-16
+
+# Core backend and payment/auth modules
+/server/ @Vortex-16
+/client/ @Vortex-16

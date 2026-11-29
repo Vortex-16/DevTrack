@@ -1,23 +1,45 @@
 # Contributing to DevTrack
 
-Thank you for your interest in contributing to DevTrack! We welcome contributions from everyone.
+Thank you for your interest in contributing to **DevTrack**! We welcome contributions from everyone in the community.
 
 ## Getting Started
 
-1.  **Fork the repository** on GitHub.
-2.  **Clone your fork** locally.
+1. **Fork the repository** at [https://github.com/Vortex-16/DevTrack](https://github.com/Vortex-16/DevTrack).
+2. **Clone your fork** locally:
     ```bash
-    git clone https://github.com/Alpha4Coders/DevTrack.git
+    git clone https://github.com/Vortex-16/DevTrack.git
     cd DevTrack
     ```
-3.  **Install dependencies** for both client and server.
+3. **Install dependencies** across root, server, and client:
     ```bash
-    cd server && npm install && cd ../client && npm install
+    npm install
+    cd server && npm install
+    cd ../client && npm install
     ```
-4.  **Create a new branch** for your changes.
+4. **Create a new branch** for your changes:
     ```bash
-    git checkout -b feature/your-feature-name
+    git checkout -b feat/your-feature-name
     ```
+
+## Development & Quality Standards
+
+Before opening a Pull Request, please ensure all local checks pass:
+
+- **Linting (Client)**:
+    ```bash
+    cd client && npm run lint
+    ```
+- **Unit Tests (Server)**:
+    ```bash
+    cd server && npm test
+    ```
+- **Production Build Check (Client)**:
+    ```bash
+    cd client && npm run build
+    ```
+- **Code Formatting**: Prettier and Husky pre-commit hooks automatically format staged files. You can also run `npm run format` from the project root.
+- **Commit Messages**: This repository enforces [Conventional Commits](https://www.conventionalcommits.org/) via Commitlint (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `ci:`, `perf:`, `style:`, `build:`). Keep subjects concise (5–72 characters).
+- **Security**: Never commit `.env` files, API keys, or secrets. All PRs are automatically scanned by **Gitleaks**, **CodeQL**, and **Dependency Review**.
 
 ## How to Contribute
 
@@ -33,16 +55,14 @@ Thank you for your interest in contributing to DevTrack! We welcome contribution
 
 ### Pull Requests
 
-1.  Ensure your code follows the project's style.
-2.  Write clear, concise commit messages.
-3.  Update documentation if necessary.
-4.  Open a Pull Request against the `main` branch.
-5.  Wait for feedback and address any review comments.
+1. Fill out the [Pull Request template](.github/PULL_REQUEST_TEMPLATE.md).
+2. Ensure CI checks (`Code Quality & Lint`, `Build & Test`, `Gitleaks Secret Scan`, `CodeQL`) pass.
+3. Open a Pull Request against the `main` branch and wait for maintainer review.
 
 ## Code of Conduct
 
-Please note that this project is released with a [Contributor Code of Conduct](CODE_OF_CONDUCT.md). By participating in this project you agree to abide by its terms.
+Please note that this project is released with a [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating in this project, you agree to abide by its terms.
 
-## Questions?
+## Contact
 
-If you have any questions, feel free to open an issue or reach out to the maintainers.
+For questions or maintainer inquiries, open an issue on [GitHub](https://github.com/Vortex-16/DevTrack/issues) or reach out to the Alpha Coders team at [alpha4coders@gmail.com](mailto:alpha4coders@gmail.com).

@@ -1,34 +1,38 @@
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { SignedIn, SignedOut, useUser } from '@clerk/clerk-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
+import { ReactLenis } from 'lenis/react';
 import AppLayout from './components/layout/AppLayout';
 import ProfessionalLoader from './components/ui/ProfessionalLoader';
 import Landing from './pages/Landing';
-import Dashboard from './pages/Dashboard';
-import Learning from './pages/Learning';
-import Projects from './pages/Projects';
-import Chat from './pages/Chat';
-import SystemInfo from './pages/SystemInfo';
-import Onboarding from './pages/Onboarding';
-import MobileAuth from './pages/MobileAuth';
-import GitHubInsights from './pages/GitHubInsights';
-import Showcase from './pages/Showcase';
-import PublicProfile from './pages/PublicProfile';
-import ResumeBuilder from './pages/ResumeBuilder';
-import Roadmap from './pages/Roadmap';
-import NotFound from './pages/NotFound';
-import UserGuide from './pages/UserGuide';
-import PrivacyPolicy from './pages/PrivacyPolicy';
-import Pricing from './pages/Pricing';
+
+// Lazy-loaded routes for optimal initial bundle size (<150KB) and smooth navigation
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Learning = lazy(() => import('./pages/Learning'));
+const Projects = lazy(() => import('./pages/Projects'));
+const Chat = lazy(() => import('./pages/Chat'));
+const SystemInfo = lazy(() => import('./pages/SystemInfo'));
+const Onboarding = lazy(() => import('./pages/Onboarding'));
+const MobileAuth = lazy(() => import('./pages/MobileAuth'));
+const GitHubInsights = lazy(() => import('./pages/GitHubInsights'));
+const Showcase = lazy(() => import('./pages/Showcase'));
+const PublicProfile = lazy(() => import('./pages/PublicProfile'));
+const ResumeBuilder = lazy(() => import('./pages/ResumeBuilder'));
+const Roadmap = lazy(() => import('./pages/Roadmap'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+const UserGuide = lazy(() => import('./pages/UserGuide'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
+const Pricing = lazy(() => import('./pages/Pricing'));
+
 import UpgradePrompt from './components/common/UpgradePrompt';
 import CommandPalette from './components/common/CommandPalette';
 import OnboardingTour from './components/common/OnboardingTour';
 import { SubscriptionProvider, useSubscription } from './hooks/useSubscription';
-import { preferencesApi } from './services/api';
+import { preferencesApi, authApi } from './services/api';
+import paymentApi from './services/paymentApi';
+import confetti from 'canvas-confetti';
 import useHeartbeat from './hooks/useHeartbeat';
-import Lenis from 'lenis';
 import { CacheProvider } from './context/CacheContext';
-import { authApi } from './services/api';
 
 // Component that handles automatic onboarding redirect after signup
 function OnboardingRedirect({ children }) {
@@ -140,37 +144,71 @@ function BackgroundSync() {
         if (!isLoaded || !isSignedIn) return;
 
         const params = new URLSearchParams(window.location.search);
-        if (params.get('subscription') === 'success') {
-            console.log('🎉 Stripe subscription success detected. Triggering instant sync...');
-            refreshUsage();
+        const isSubscriptionSuccess = params.get('subscription') === 'success';
+        const sessionId = params.get('session_id');
 
-            // Webhook might take a brief second, so poll every 2s (up to 5 times) to ensure sync
-            let count = 0;
-            const interval = setInterval(async () => {
-                count++;
-                console.log(`Polling for subscription update (${count}/5)...`);
-                await refreshUsage();
-                if (count >= 5) {
-                    clearInterval(interval);
+        if (isSubscriptionSuccess) {
+            console.log('🎉 Subscription success detected. Triggering instant verification & celebration...');
+
+            // Trigger celebration confetti
+            try {
+                confetti({
+                    particleCount: 120,
+                    spread: 80,
+                    origin: { y: 0.6 },
+                });
+            } catch (err) {
+                // Non-critical visual effect
+            }
+
+            // Immediately verify with Stripe on backend if sessionId is present
+            const verifyAndPoll = async () => {
+                if (sessionId) {
+                    try {
+                        const verifyRes = await paymentApi.verifyCheckoutSession(sessionId);
+                        console.log('Direct session verification succeeded:', verifyRes);
+                    } catch (err) {
+                        console.warn('Direct session verification attempted, falling back to polling:', err);
+                    }
                 }
-            }, 2000);
 
-            // Clean query param
+                // Immediate usage & tier refresh
+                await refreshUsage();
+
+                // Poll every 2s (up to 5 times) to ensure DB and cache sync
+                let count = 0;
+                const interval = setInterval(async () => {
+                    count++;
+                    console.log(`Polling for subscription update (${count}/5)...`);
+                    await refreshUsage();
+                    if (count >= 5) {
+                        clearInterval(interval);
+                    }
+                }, 2000);
+
+                return interval;
+            };
+
+            let pollInterval = null;
+            verifyAndPoll().then((interval) => {
+                pollInterval = interval;
+            });
+
+            // Clean query params from URL so refresh doesn't re-trigger
             params.delete('subscription');
+            params.delete('session_id');
             const query = params.toString();
             const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash || ''}`;
             window.history.replaceState({}, '', nextUrl);
 
-            return () => clearInterval(interval);
+            return () => {
+                if (pollInterval) clearInterval(pollInterval);
+            };
         }
     }, [isLoaded, isSignedIn, refreshUsage]);
 
     return null;
 }
-
-import { ReactLenis } from 'lenis/react';
-
-// ... existing imports
 
 function App() {
     useHeartbeat();
@@ -180,85 +218,93 @@ function App() {
             <CacheProvider>
                 <SubscriptionProvider>
                     <BackgroundSync />
-                    <Routes>
-                        {/* Public Routes */}
-                        <Route
-                            path="/"
-                            element={
-                                <>
-                                    <SignedOut>
-                                        <Landing />
-                                    </SignedOut>
+                    <Suspense
+                        fallback={
+                            <div className="min-h-screen bg-[#fafafa] dark:bg-slate-950 flex items-center justify-center">
+                                <ProfessionalLoader size="lg" />
+                            </div>
+                        }
+                    >
+                        <Routes>
+                            {/* Public Routes */}
+                            <Route
+                                path="/"
+                                element={
+                                    <>
+                                        <SignedOut>
+                                            <Landing />
+                                        </SignedOut>
+                                        <SignedIn>
+                                            <OnboardingRedirect>
+                                                <Navigate to="/dashboard" replace />
+                                            </OnboardingRedirect>
+                                        </SignedIn>
+                                    </>
+                                }
+                            />
+
+                            {/* Public Profile Route */}
+                            <Route path="/u/:username" element={<PublicProfile />} />
+                            <Route
+                                path="/resume"
+                                element={
                                     <SignedIn>
                                         <OnboardingRedirect>
-                                            <Navigate to="/dashboard" replace />
+                                            <ResumeBuilder />
                                         </OnboardingRedirect>
                                     </SignedIn>
-                                </>
-                            }
-                        />
+                                }
+                            />
 
-                        {/* Public Profile Route */}
-                        <Route path="/u/:username" element={<PublicProfile />} />
-                        <Route
-                            path="/resume"
-                            element={
-                                <SignedIn>
-                                    <OnboardingRedirect>
-                                        <ResumeBuilder />
-                                    </OnboardingRedirect>
-                                </SignedIn>
-                            }
-                        />
-
-                        {/* Onboarding Route (Protected) */}
-                        <Route
-                            path="/onboarding"
-                            element={
-                                <SignedIn>
-                                    <Onboarding />
-                                </SignedIn>
-                            }
-                        />
-
-                        {/* Protected Routes */}
-                        <Route
-                            element={
-                                <>
+                            {/* Onboarding Route (Protected) */}
+                            <Route
+                                path="/onboarding"
+                                element={
                                     <SignedIn>
-                                        <OnboardingRedirect>
-                                            <AppLayout />
-                                        </OnboardingRedirect>
+                                        <Onboarding />
                                     </SignedIn>
-                                    <SignedOut>
-                                        <Navigate to="/?expired=true" replace />
-                                    </SignedOut>
-                                </>
-                            }
-                        >
-                            <Route path="/dashboard" element={<Dashboard />} />
-                            <Route path="/learning" element={<Learning />} />
-                            <Route path="/roadmap" element={<Roadmap />} />
-                            <Route path="/projects" element={<Projects />} />
-                            <Route path="/chat" element={<Chat />} />
-                            <Route path="/github-insights" element={<GitHubInsights />} />
-                            <Route path="/showcase" element={<Showcase />} />
-                            <Route path="/pricing" element={<Pricing />} />
-                            <Route path="/system-info" element={<SystemInfo />} />
-                            {/* Documentation Pages inside AppLayout */}
-                            <Route path="/guide" element={<UserGuide />} />
-                            <Route path="/privacy" element={<PrivacyPolicy />} />
-                        </Route>
+                                }
+                            />
 
-                        {/* Preview Landing Page (for testing while signed in) */}
-                        <Route path="/preview-landing" element={<Landing />} />
+                            {/* Protected Routes */}
+                            <Route
+                                element={
+                                    <>
+                                        <SignedIn>
+                                            <OnboardingRedirect>
+                                                <AppLayout />
+                                            </OnboardingRedirect>
+                                        </SignedIn>
+                                        <SignedOut>
+                                            <Navigate to="/?expired=true" replace />
+                                        </SignedOut>
+                                    </>
+                                }
+                            >
+                                <Route path="/dashboard" element={<Dashboard />} />
+                                <Route path="/learning" element={<Learning />} />
+                                <Route path="/roadmap" element={<Roadmap />} />
+                                <Route path="/projects" element={<Projects />} />
+                                <Route path="/chat" element={<Chat />} />
+                                <Route path="/github-insights" element={<GitHubInsights />} />
+                                <Route path="/showcase" element={<Showcase />} />
+                                <Route path="/pricing" element={<Pricing />} />
+                                <Route path="/system-info" element={<SystemInfo />} />
+                                {/* Documentation Pages inside AppLayout */}
+                                <Route path="/guide" element={<UserGuide />} />
+                                <Route path="/privacy" element={<PrivacyPolicy />} />
+                            </Route>
 
-                        {/* Mobile Auth Page - for Flutter app authentication */}
-                        <Route path="/mobile-auth" element={<MobileAuth />} />
+                            {/* Preview Landing Page (for testing while signed in) */}
+                            <Route path="/preview-landing" element={<Landing />} />
 
-                        {/* Catch all - 404 Not Found */}
-                        <Route path="*" element={<NotFound />} />
-                    </Routes>
+                            {/* Mobile Auth Page - for Flutter app authentication */}
+                            <Route path="/mobile-auth" element={<MobileAuth />} />
+
+                            {/* Catch all - 404 Not Found */}
+                            <Route path="*" element={<NotFound />} />
+                        </Routes>
+                    </Suspense>
                     <UpgradePrompt />
                     <CommandPalette />
                     <SignedIn>

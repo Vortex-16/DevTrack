@@ -1,18 +1,27 @@
-name: DevTrack CI Quality Gate
+name: CI Pipeline
 
 on:
-  pull_request:
-    branches: [main, develop, Mine-ThunderClient, V2]
   push:
-    branches: [main, develop, Mine-ThunderClient, V2]
+    branches: [ main, master, Mine-ThunderClient, V2 ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  pull_request:
+    branches: [ main, master, Mine-ThunderClient, V2 ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+
+permissions:
+  contents: read
 
 jobs:
-  lint-and-build-client:
-    name: Build & Verify Frontend
+  code-quality:
+    name: Code Quality & Lint
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: client
+
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -22,20 +31,27 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
 
       - name: Install Client Dependencies
+        working-directory: ./client
         run: npm ci
 
-      - name: Verify Client Build
-        run: npm run build
+      - name: Run Client ESLint
+        working-directory: ./client
+        run: npm run lint -- --quiet
 
-  verify-server:
-    name: Verify Server API
+      - name: Verify Server JS Syntax
+        working-directory: ./server
+        run: find src tests -name "*.js" -print0 | xargs -0 -n1 node --check
+
+  validate:
+    name: Build & Test
+    needs: code-quality
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server
+
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -45,23 +61,24 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: server/package-lock.json
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
 
       - name: Install Server Dependencies
+        working-directory: ./server
         run: npm ci
 
-      - name: Check Server Syntax
-        run: node --check server.js
+      - name: Run Server Tests
+        working-directory: ./server
+        env:
+          NODE_ENV: test
+        run: npm test
 
-  security-audit:
-    name: Security Vulnerability Audit
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+      - name: Install Client Dependencies
+        working-directory: ./client
+        run: npm ci
 
-      - name: Audit Server Dependencies
-        run: cd server && npm audit --audit-level=high || true
-
-      - name: Audit Client Dependencies
-        run: cd client && npm audit --audit-level=high || true
+      - name: Verify Client Build (Vite)
+        working-directory: ./client
+        run: npm run build
