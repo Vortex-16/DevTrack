@@ -26,7 +26,7 @@ DevTrack enforces layered security checks across code, dependencies, and runtime
 We take the security of DevTrack seriously. If you believe you have found a security vulnerability, please report it responsibly by following these steps:
 
 1. **Do not open a public GitHub issue or pull request.**
-2. Send an email to [alpha4coders@gmail.com](mailto:alpha4coders@gmail.com).
+2. Report privately via [GitHub Security Advisories](https://github.com/Vortex-16/DevTrack/security/advisories/new) or send an email to [alpha4coders@gmail.com](mailto:alpha4coders@gmail.com).
 3. Include a detailed description of the vulnerability, steps to reproduce, affected files/endpoints, and potential impact.
 
 We will acknowledge your report within **48 hours** and provide a timeline for remediation and coordinated disclosure.
