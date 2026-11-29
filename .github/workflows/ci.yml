@@ -2,13 +2,16 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, Mine-ThunderClient, V2 ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, Mine-ThunderClient, V2 ]
+
+permissions:
+  contents: read
 
 jobs:
-  validate:
-    name: Build & Test
+  code-quality:
+    name: Code Quality & Lint
     runs-on: ubuntu-latest
 
     steps:
@@ -18,28 +21,56 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+
+      - name: Install Client Dependencies
+        working-directory: ./client
+        run: npm ci
+
+      - name: Run Client ESLint
+        working-directory: ./client
+        run: npm run lint -- --quiet
+
+      - name: Verify Server JS Syntax
+        working-directory: ./server
+        run: find src tests -name "*.js" -print0 | xargs -0 -n1 node --check
+
+  validate:
+    name: Build & Test
+    needs: code-quality
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
           cache: 'npm'
           cache-dependency-path: |
             server/package-lock.json
             client/package-lock.json
 
       - name: Install Server Dependencies
-        run: |
-          cd server
-          npm ci
+        working-directory: ./server
+        run: npm ci
 
       - name: Run Server Tests
-        run: |
-          cd server
-          npm test
+        working-directory: ./server
+        env:
+          NODE_ENV: test
+        run: npm test
 
       - name: Install Client Dependencies
-        run: |
-          cd client
-          npm ci
+        working-directory: ./client
+        run: npm ci
 
       - name: Verify Client Build (Vite)
-        run: |
-          cd client
-          npm run build
+        working-directory: ./client
+        run: npm run build
