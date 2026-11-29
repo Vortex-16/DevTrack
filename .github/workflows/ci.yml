@@ -3,8 +3,16 @@ name: CI Pipeline
 on:
   push:
     branches: [ main, master, Mine-ThunderClient, V2 ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
   pull_request:
     branches: [ main, master, Mine-ThunderClient, V2 ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
 
 permissions:
   contents: read

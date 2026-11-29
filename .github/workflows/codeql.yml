@@ -3,8 +3,16 @@ name: "CodeQL SAST"
 on:
   push:
     branches: [ main, Mine-ThunderClient, V2 ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
   pull_request:
     branches: [ main, Mine-ThunderClient ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
   schedule:
     - cron: '30 1 * * 1'
 
