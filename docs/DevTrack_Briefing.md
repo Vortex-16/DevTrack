@@ -23,12 +23,12 @@ mindmap
       AI-Analyzed Reports
 ```
 
-| Problem | DevTrack Solution |
-|---------|-------------------|
-| **Scattered Learning** | Centralized tracking of courses, tutorials, and skills |
-| **Invisible Progress** | Visual proof with 30-day heatmaps & streak counters |
-| **Disconnected Skills** | Links what you learn → what you build |
-| **No Portfolio Proof** | AI-analyzed project progress reports |
+| Problem                 | DevTrack Solution                                      |
+| ----------------------- | ------------------------------------------------------ |
+| **Scattered Learning**  | Centralized tracking of courses, tutorials, and skills |
+| **Invisible Progress**  | Visual proof with 30-day heatmaps & streak counters    |
+| **Disconnected Skills** | Links what you learn → what you build                  |
+| **No Portfolio Proof**  | AI-analyzed project progress reports                   |
 
 ---
 
@@ -76,17 +76,17 @@ flowchart TB
 
 ## 📊 Technology Stack
 
-| Layer | Technology | Purpose |
-|-------|------------|---------|
-| **Frontend** | React 18, Vite | UI Framework |
-| **Routing** | React Router v6 | Client-side navigation |
-| **Animations** | Framer Motion, GSAP | Smooth UI animations |
-| **Styling** | Tailwind CSS | Utility-first styling |
-| **Backend** | Node.js, Express.js | REST API server |
-| **Database** | Firebase Firestore | NoSQL cloud database |
-| **Auth** | Clerk | GitHub OAuth + session management |
-| **AI** | Groq API (Llama 3.3 70B) | Project analysis & chat |
-| **GitHub** | Octokit | Repository analysis |
+| Layer          | Technology               | Purpose                           |
+| -------------- | ------------------------ | --------------------------------- |
+| **Frontend**   | React 18, Vite           | UI Framework                      |
+| **Routing**    | React Router v6          | Client-side navigation            |
+| **Animations** | Framer Motion, GSAP      | Smooth UI animations              |
+| **Styling**    | Tailwind CSS             | Utility-first styling             |
+| **Backend**    | Node.js, Express.js      | REST API server                   |
+| **Database**   | Firebase Firestore       | NoSQL cloud database              |
+| **Auth**       | Clerk                    | GitHub OAuth + session management |
+| **AI**         | Groq API (Llama 3.3 70B) | Project analysis & chat           |
+| **GitHub**     | Octokit                  | Repository analysis               |
 
 ---
 
@@ -414,46 +414,51 @@ flowchart TB
 ## 🔌 API Endpoints Reference
 
 ### Authentication (`/api/auth`)
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/sync` | Sync user data from Clerk to Firebase |
-| GET | `/me` | Get current user profile |
+
+| Method | Endpoint | Description                           |
+| ------ | -------- | ------------------------------------- |
+| POST   | `/sync`  | Sync user data from Clerk to Firebase |
+| GET    | `/me`    | Get current user profile              |
 
 ### Learning Logs (`/api/logs`)
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | Get all learning entries (paginated) |
-| GET | `/:id` | Get specific entry |
-| POST | `/` | Create new entry |
-| PUT | `/:id` | Update entry |
-| DELETE | `/:id` | Delete entry |
-| GET | `/stats` | Get learning statistics |
+
+| Method | Endpoint | Description                          |
+| ------ | -------- | ------------------------------------ |
+| GET    | `/`      | Get all learning entries (paginated) |
+| GET    | `/:id`   | Get specific entry                   |
+| POST   | `/`      | Create new entry                     |
+| PUT    | `/:id`   | Update entry                         |
+| DELETE | `/:id`   | Delete entry                         |
+| GET    | `/stats` | Get learning statistics              |
 
 ### Projects (`/api/projects`)
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | Get all projects |
-| GET | `/:id` | Get specific project |
-| POST | `/` | Create new project |
-| PUT | `/:id` | Update project |
-| DELETE | `/:id` | Delete project |
-| GET | `/stats` | Get project statistics |
+
+| Method | Endpoint | Description            |
+| ------ | -------- | ---------------------- |
+| GET    | `/`      | Get all projects       |
+| GET    | `/:id`   | Get specific project   |
+| POST   | `/`      | Create new project     |
+| PUT    | `/:id`   | Update project         |
+| DELETE | `/:id`   | Delete project         |
+| GET    | `/stats` | Get project statistics |
 
 ### GitHub (`/api/github`)
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/profile` | Get GitHub profile |
-| GET | `/repos` | Get user repositories |
-| GET | `/languages` | Get programming languages |
-| GET | `/repo/:owner/:repo` | Analyze specific repo |
-| GET | `/activity` | Get recent activity |
-| GET | `/commits` | Get commit history |
+
+| Method | Endpoint             | Description               |
+| ------ | -------------------- | ------------------------- |
+| GET    | `/profile`           | Get GitHub profile        |
+| GET    | `/repos`             | Get user repositories     |
+| GET    | `/languages`         | Get programming languages |
+| GET    | `/repo/:owner/:repo` | Analyze specific repo     |
+| GET    | `/activity`          | Get recent activity       |
+| GET    | `/commits`           | Get commit history        |
 
 ### AI/Gemini (`/api/gemini`)
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/chat` | Send chat message |
-| POST | `/analyze-project` | AI project analysis |
+
+| Method | Endpoint           | Description         |
+| ------ | ------------------ | ------------------- |
+| POST   | `/chat`            | Send chat message   |
+| POST   | `/analyze-project` | AI project analysis |
 
 ---
 
@@ -471,7 +476,7 @@ erDiagram
         string githubUsername
         timestamp createdAt
     }
-    
+
     LOG {
         string id PK
         string userId FK
@@ -483,7 +488,7 @@ erDiagram
         string mood
         timestamp createdAt
     }
-    
+
     PROJECT {
         string id PK
         string userId FK
@@ -503,9 +508,9 @@ erDiagram
 
 1. **Authentication**: Clerk with GitHub OAuth
 2. **JWT Verification**: All API routes protected
-3. **Rate Limiting**: 
-   - General: 500 req/15min
-   - AI endpoints: 100 req/15min
+3. **Rate Limiting**:
+    - General: 500 req/15min
+    - AI endpoints: 100 req/15min
 4. **CORS**: Configured for frontend origin
 5. **Helmet**: Security headers
 6. **Input Validation**: Request body validation
@@ -529,6 +534,7 @@ erDiagram
 ## 🚀 Getting Started
 
 ### Prerequisites
+
 - Node.js v18+
 - Firebase project
 - Clerk account
@@ -536,6 +542,7 @@ erDiagram
 - GitHub OAuth app
 
 ### Quick Start
+
 ```bash
 # Clone & Install
 git clone https://github.com/Vortex-16/DevTrack.git
@@ -545,7 +552,7 @@ cd DevTrack
 cd server && npm install
 # Add .env with credentials
 
-# Client setup  
+# Client setup
 cd ../client && npm install
 # Add .env with API URL & Clerk key
 

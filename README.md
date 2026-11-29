@@ -4,7 +4,7 @@
 
 DevTrack is an AI-enhanced developer ecosystem designed to bridge the gap between learning and building. It provides a centralized platform to track learning streaks, analyze project progress via GitHub integration, and manage growth with intelligent insights.
 
-[Live Demo](https://devtrackweb.xyz) • [Project Brief](docs/project-brief.md) • [Alpha Coders](https://github.com/Alpha4Coders)
+[Live Demo](https://devtrackweb.xyz) • [Project Brief](docs/DevTrack_Briefing.md) • [Alpha Coders](https://github.com/Alpha4Coders)
 
 ---
 
