@@ -18,7 +18,8 @@ const JAVASCRIPT_PROTO_RE = /javascript\s*:/gi;
 const DATA_PROTO_RE = /data\s*:\s*text\/html/gi;
 
 // Prompt injection patterns (protect AI endpoints)
-const PROMPT_INJECTION_RE = /(\bignore\s+(all\s+)?(previous|prior|above)\s+instructions?\b|\bsystem\s+prompt\b|\bact\s+as\s+(if\s+you\s+are|a\s+new)\b)/gi;
+const PROMPT_INJECTION_RE =
+    /(\bignore\s+(all\s+)?(previous|prior|above)\s+instructions?\b|\bsystem\s+prompt\b|\bact\s+as\s+(if\s+you\s+are|a\s+new)\b)/gi;
 
 /**
  * Sanitize a single string value.
@@ -34,11 +35,11 @@ const sanitizeString = (value, options = {}) => {
     const maxLength = options.maxLength ?? 10000;
 
     let sanitized = value
-        .replace(SCRIPT_CONTENT_RE, '')    // Remove full <script>…</script> blocks
-        .replace(EVENT_HANDLER_RE, '')     // Remove on* event handlers
-        .replace(JAVASCRIPT_PROTO_RE, '')  // Remove javascript: URIs
-        .replace(DATA_PROTO_RE, '')        // Remove data:text/html URIs
-        .replace(HTML_TAG_RE, '');         // Strip remaining HTML tags
+        .replace(SCRIPT_CONTENT_RE, '') // Remove full <script>…</script> blocks
+        .replace(EVENT_HANDLER_RE, '') // Remove on* event handlers
+        .replace(JAVASCRIPT_PROTO_RE, '') // Remove javascript: URIs
+        .replace(DATA_PROTO_RE, '') // Remove data:text/html URIs
+        .replace(HTML_TAG_RE, ''); // Strip remaining HTML tags
 
     if (options.stripPromptInjection) {
         sanitized = sanitized.replace(PROMPT_INJECTION_RE, '[REDACTED]');
@@ -67,7 +68,7 @@ const sanitizeObject = (obj, options = {}) => {
     }
 
     if (Array.isArray(obj)) {
-        return obj.map(item => sanitizeObject(item, options));
+        return obj.map((item) => sanitizeObject(item, options));
     }
 
     if (typeof obj === 'object') {
@@ -92,7 +93,8 @@ const sanitizeObject = (obj, options = {}) => {
  */
 const sanitizeRequest = (req, res, next) => {
     // Determine if this is an AI endpoint (stricter sanitization)
-    const isAiEndpoint = req.path.includes('/gemini') ||
+    const isAiEndpoint =
+        req.path.includes('/gemini') ||
         req.path.includes('/insights') ||
         req.path.includes('/readme') ||
         req.path.includes('/project-ideas');
@@ -108,7 +110,9 @@ const sanitizeRequest = (req, res, next) => {
         }
 
         if (req.query && typeof req.query === 'object') {
-            req.query = sanitizeObject(req.query, { maxLength: 500 });
+            const sanitizedQuery = sanitizeObject(req.query, { maxLength: 500 });
+            Object.keys(req.query).forEach((key) => delete req.query[key]);
+            Object.assign(req.query, sanitizedQuery);
         }
 
         // Params are URL-decoded by Express — sanitize to prevent path traversal attempts

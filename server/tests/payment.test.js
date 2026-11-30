@@ -6,16 +6,19 @@ const paymentService = require('../src/services/paymentService');
 const { TIERS, STRIPE } = require('../src/config/constants');
 
 test('Payment routes and webhook are mounted correctly', () => {
+    const router = app.router || app._router;
     // 1. Verify webhook route is registered on app
-    const webhookRoute = app._router.stack.find(
+    const webhookRoute = router.stack.find(
         (layer) => layer.route && layer.route.path === '/api/payments/webhook'
     );
     assert.ok(webhookRoute, 'Stripe webhook route should be registered on app');
     assert.equal(webhookRoute.route.methods.post, true);
 
     // 2. Verify payments router prefix is mounted
-    const paymentsMount = app._router.stack.find(
-        (layer) => layer.regexp && layer.regexp.test('/api/payments')
+    const paymentsMount = router.stack.find(
+        (layer) =>
+            layer.name === 'router' &&
+            (typeof layer.match === 'function' ? layer.match('/api/payments') : layer.regexp?.test('/api/payments'))
     );
     assert.ok(paymentsMount, '/api/payments router should be mounted');
 });

@@ -7,17 +7,20 @@ export default defineConfig({
     plugins: [react()],
     resolve: {
         alias: {
-            '@': path.resolve(__dirname, './src'),
+            '@': path.resolve(import.meta.dirname, './src'),
         },
     },
     build: {
         rollupOptions: {
             output: {
-                manualChunks: {
-                    'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-                    'vendor-clerk': ['@clerk/clerk-react'],
-                    'vendor-motion': ['framer-motion', 'gsap'],
-                    'vendor-icons': ['lucide-react', 'react-icons'],
+                manualChunks(id) {
+                    if (!id.includes('node_modules')) return;
+                    if (/[\\/](react|react-dom|react-router-dom|react-router)[\\/]/.test(id)) {
+                        return 'vendor-react';
+                    }
+                    if (id.includes('@clerk')) return 'vendor-clerk';
+                    if (id.includes('framer-motion') || id.includes('gsap')) return 'vendor-motion';
+                    if (id.includes('lucide-react') || id.includes('react-icons')) return 'vendor-icons';
                 },
             },
         },
