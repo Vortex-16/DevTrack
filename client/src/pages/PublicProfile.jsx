@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
-import { useParams } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
     Github,
     MapPin,
@@ -28,15 +28,17 @@ import {
     Minus,
     Loader2,
     ShieldCheck,
-    Heart
-} from 'lucide-react'
-import ProfessionalLoader from '../components/ui/ProfessionalLoader'
-import Button from '../components/ui/Button'
-import Badge from '../components/ui/Badge'
-import { publicApi, preferencesApi, projectsApi, socialApi } from '../services/api'
-import ResumePaper from '../components/ResumePaper'
-import confetti from 'canvas-confetti'
-import { useUser } from '@clerk/clerk-react'
+    Heart,
+    Flame,
+    Activity,
+} from 'lucide-react';
+import ProfessionalLoader from '../components/ui/ProfessionalLoader';
+import Button from '../components/ui/Button';
+import Badge from '../components/ui/Badge';
+import { publicApi, preferencesApi, projectsApi, socialApi } from '../services/api';
+import ResumePaper from '../components/ResumePaper';
+import confetti from 'canvas-confetti';
+import { useUser } from '@clerk/clerk-react';
 
 // ------------------------------------------
 // THE SYNCED RESUME VIEW (For Print/PDF)
@@ -53,17 +55,17 @@ const ResumePrintView = ({ profile }) => {
             location: profile.location || '',
             email: '',
             phone: '',
-            website: `devtrack.app/u/${profile.username}`
+            website: `devtrack.app/u/${profile.username}`,
         },
         experience: [],
         education: [],
         skills: [],
         achievements: [],
-        selectedProjectIds: profile.projects.map(p => p.id),
-        selectedSkillNames: profile.verifiedSkills.map(s => s.name),
+        selectedProjectIds: profile.projects.map((p) => p.id),
+        selectedSkillNames: profile.verifiedSkills.map((s) => s.name),
         theme: { color: profile.accentColor || '#A855F7', font: 'font-sans' },
         template: 'modern',
-        layoutOrder: ['summary', 'experience', 'projects', 'education', 'skills', 'achievements']
+        layoutOrder: ['summary', 'experience', 'projects', 'education', 'skills', 'achievements'],
     };
 
     const resumeProjects = profile.resume?.projects || profile.projects;
@@ -84,46 +86,48 @@ const ResumePrintView = ({ profile }) => {
 // EDIT PROFILE MODAL
 // ==========================================
 const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
-    const [activeTab, setActiveTab] = useState('info')
-    const [bio, setBio] = useState(profile.bio || '')
-    const [headline, setHeadline] = useState(profile.headline || '')
-    const [theme, setTheme] = useState(profile.theme || 'default')
-    const [accentColor, setAccentColor] = useState(profile.accentColor || '#A855F7')
-    const [bannerUrl, setBannerUrl] = useState(profile.bannerUrl || '')
-    const [socials, setSocials] = useState(profile.socials || { twitter: '', linkedin: '', github: profile.username, website: '' })
-    const [showSkills, setShowSkills] = useState(profile.verifiedSkills?.length > 0)
-    const [selectedProjects, setSelectedProjects] = useState(
-        profile.projects.map(p => p.id)
-    )
-    const [saving, setSaving] = useState(false)
+    const [activeTab, setActiveTab] = useState('info');
+    const [bio, setBio] = useState(profile.bio || '');
+    const [headline, setHeadline] = useState(profile.headline || '');
+    const [theme, setTheme] = useState(profile.theme || 'default');
+    const [accentColor, setAccentColor] = useState(profile.accentColor || '#A855F7');
+    const [bannerUrl, setBannerUrl] = useState(profile.bannerUrl || '');
+    const [socials, setSocials] = useState(
+        profile.socials || { twitter: '', linkedin: '', github: profile.username, website: '' }
+    );
+    const [showSkills, setShowSkills] = useState(profile.verifiedSkills?.length > 0);
+    const [selectedProjects, setSelectedProjects] = useState(profile.projects.map((p) => p.id));
+    const [saving, setSaving] = useState(false);
 
-    const [collaboration, setCollaboration] = useState(profile.social?.collaboration || { status: 'inactive', seekingStack: [], goal: '' })
+    const [collaboration, setCollaboration] = useState(
+        profile.social?.collaboration || { status: 'inactive', seekingStack: [], goal: '' }
+    );
 
     useEffect(() => {
         if (isOpen) {
-            setBio(profile.bio || '')
-            setHeadline(profile.headline || '')
-            setTheme(profile.theme || 'default')
-            setAccentColor(profile.accentColor || '#A855F7')
-            setBannerUrl(profile.bannerUrl || '')
-            setSocials(profile.socials || { twitter: '', linkedin: '', github: profile.username, website: '' })
-            setShowSkills(profile.verifiedSkills?.length > 0)
-            setSelectedProjects(profile.projects.map(p => p.id))
-            setCollaboration(profile.social?.collaboration || { status: 'inactive', seekingStack: [], goal: '' })
+            setBio(profile.bio || '');
+            setHeadline(profile.headline || '');
+            setTheme(profile.theme || 'default');
+            setAccentColor(profile.accentColor || '#A855F7');
+            setBannerUrl(profile.bannerUrl || '');
+            setSocials(profile.socials || { twitter: '', linkedin: '', github: profile.username, website: '' });
+            setShowSkills(profile.verifiedSkills?.length > 0);
+            setSelectedProjects(profile.projects.map((p) => p.id));
+            setCollaboration(profile.social?.collaboration || { status: 'inactive', seekingStack: [], goal: '' });
         }
-    }, [isOpen, profile])
+    }, [isOpen, profile]);
 
     const toggleProject = (projectId) => {
         if (selectedProjects.includes(projectId)) {
-            setSelectedProjects(prev => prev.filter(id => id !== projectId))
+            setSelectedProjects((prev) => prev.filter((id) => id !== projectId));
         } else {
-            if (selectedProjects.length >= 6) return
-            setSelectedProjects(prev => [...prev, projectId])
+            if (selectedProjects.length >= 6) return;
+            setSelectedProjects((prev) => [...prev, projectId]);
         }
-    }
+    };
 
     const handleSave = async () => {
-        setSaving(true)
+        setSaving(true);
         try {
             await preferencesApi.update({
                 preferences: {
@@ -137,33 +141,33 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                         bannerUrl,
                         socials: {
                             ...socials,
-                            github: profile.username // Ensure github handle is preserved
-                        }
-                    }
-                }
+                            github: profile.username, // Ensure github handle is preserved
+                        },
+                    },
+                },
             });
 
             // Update Social Zone Data
             await socialApi.updateCollaboration(collaboration);
 
-            onUpdate()
-            onClose()
+            onUpdate();
+            onClose();
         } catch (error) {
-            console.error(error)
+            console.error(error);
         } finally {
-            setSaving(false)
+            setSaving(false);
         }
-    }
+    };
 
-    if (!isOpen) return null
+    if (!isOpen) return null;
 
     const themes = [
         { id: 'default', name: 'Classic', desc: 'Clean two-column layout' },
         { id: 'bento', name: 'Bento Grid', desc: 'Modern, balanced layout' },
-        { id: 'minimal', name: 'Minimalist', desc: 'Focus on typography' }
-    ]
+        { id: 'minimal', name: 'Minimalist', desc: 'Focus on typography' },
+    ];
 
-    const colors = ['#A855F7', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899']
+    const colors = ['#A855F7', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899'];
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
@@ -194,7 +198,10 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                         >
                             {tab.charAt(0).toUpperCase() + tab.slice(1)}
                             {activeTab === tab && (
-                                <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-500" />
+                                <motion.div
+                                    layoutId="activeTab"
+                                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-purple-500"
+                                />
                             )}
                         </button>
                     ))}
@@ -231,18 +238,28 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                                     <Cpu className="text-blue-400" size={20} />
                                     <div>
                                         <h3 className="font-medium text-white">Show Verified Skills</h3>
-                                        <p className="text-xs text-gray-400">Display your top verified skills on your profile.</p>
+                                        <p className="text-xs text-gray-400">
+                                            Display your top verified skills on your profile.
+                                        </p>
                                     </div>
                                 </div>
                                 <label className="relative inline-flex items-center cursor-pointer">
-                                    <input type="checkbox" checked={showSkills} onChange={(e) => setShowSkills(e.target.checked)} className="sr-only peer" />
+                                    <input
+                                        type="checkbox"
+                                        checked={showSkills}
+                                        onChange={(e) => setShowSkills(e.target.checked)}
+                                        className="sr-only peer"
+                                    />
                                     <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
                                 </label>
                             </div>
 
                             <div className="space-y-3">
                                 <label className="text-sm font-medium text-gray-300">Featured Projects (Max 6)</label>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto custom-scrollbar pr-2" data-lenis-prevent="true">
+                                <div
+                                    className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto custom-scrollbar pr-2"
+                                    data-lenis-prevent="true"
+                                >
                                     {projects.map((project) => {
                                         const isSelected = selectedProjects.includes(project.id);
                                         return (
@@ -251,12 +268,24 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                                                 onClick={() => toggleProject(project.id)}
                                                 className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${isSelected ? 'bg-purple-500/20 border-purple-500/50' : 'bg-white/5 border-white/5 hover:border-white/10'}`}
                                             >
-                                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isSelected ? 'bg-purple-500 text-white' : 'bg-white/10 text-gray-400'}`}>
-                                                    {isSelected ? <Check size={16} /> : <div className="text-xs font-bold">{project.name.charAt(0)}</div>}
+                                                <div
+                                                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isSelected ? 'bg-purple-500 text-white' : 'bg-white/10 text-gray-400'}`}
+                                                >
+                                                    {isSelected ? (
+                                                        <Check size={16} />
+                                                    ) : (
+                                                        <div className="text-xs font-bold">
+                                                            {project.name.charAt(0)}
+                                                        </div>
+                                                    )}
                                                 </div>
-                                                <h4 className={`text-sm font-medium truncate ${isSelected ? 'text-white' : 'text-gray-300'}`}>{project.name}</h4>
+                                                <h4
+                                                    className={`text-sm font-medium truncate ${isSelected ? 'text-white' : 'text-gray-300'}`}
+                                                >
+                                                    {project.name}
+                                                </h4>
                                             </div>
-                                        )
+                                        );
                                     })}
                                 </div>
                             </div>
@@ -328,18 +357,36 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                                     </div>
                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                         {[
-                                            { name: 'Abstract', url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000&auto=format&fit=crop' },
-                                            { name: 'Dark', url: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?q=80&w=1000&auto=format&fit=crop' },
-                                            { name: 'Gradient', url: 'https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?q=80&w=1000&auto=format&fit=crop' },
-                                            { name: 'Mesh', url: 'https://images.unsplash.com/photo-1635776062127-d379bfcba9f8?q=80&w=1000&auto=format&fit=crop' },
+                                            {
+                                                name: 'Abstract',
+                                                url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000&auto=format&fit=crop',
+                                            },
+                                            {
+                                                name: 'Dark',
+                                                url: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?q=80&w=1000&auto=format&fit=crop',
+                                            },
+                                            {
+                                                name: 'Gradient',
+                                                url: 'https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?q=80&w=1000&auto=format&fit=crop',
+                                            },
+                                            {
+                                                name: 'Mesh',
+                                                url: 'https://images.unsplash.com/photo-1635776062127-d379bfcba9f8?q=80&w=1000&auto=format&fit=crop',
+                                            },
                                         ].map((preset) => (
                                             <button
                                                 key={preset.url}
                                                 onClick={() => setBannerUrl(preset.url)}
                                                 className={`h-12 rounded-lg border overflow-hidden relative group transition-all ${bannerUrl === preset.url ? 'border-purple-500 ring-2 ring-purple-500/20' : 'border-white/10 hover:border-white/20'}`}
                                             >
-                                                <img src={preset.url} alt={preset.name} className="w-full h-full object-cover opacity-50 group-hover:opacity-100 transition-opacity" />
-                                                <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white bg-black/40">{preset.name}</span>
+                                                <img
+                                                    src={preset.url}
+                                                    alt={preset.name}
+                                                    className="w-full h-full object-cover opacity-50 group-hover:opacity-100 transition-opacity"
+                                                />
+                                                <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white bg-black/40">
+                                                    {preset.name}
+                                                </span>
                                             </button>
                                         ))}
                                     </div>
@@ -413,14 +460,21 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                                     <Globe className="text-emerald-400" size={20} />
                                     <div>
                                         <h3 className="font-medium text-white">Open to Collaboration</h3>
-                                        <p className="text-xs text-gray-400">Let other builders know you're looking for partners.</p>
+                                        <p className="text-xs text-gray-400">
+                                            Let other builders know you're looking for partners.
+                                        </p>
                                     </div>
                                 </div>
                                 <label className="relative inline-flex items-center cursor-pointer">
                                     <input
                                         type="checkbox"
                                         checked={collaboration.status === 'active'}
-                                        onChange={(e) => setCollaboration({ ...collaboration, status: e.target.checked ? 'active' : 'inactive' })}
+                                        onChange={(e) =>
+                                            setCollaboration({
+                                                ...collaboration,
+                                                status: e.target.checked ? 'active' : 'inactive',
+                                            })
+                                        }
                                         className="sr-only peer"
                                     />
                                     <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
@@ -428,23 +482,45 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                             </div>
 
                             {collaboration.status === 'active' && (
-                                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="space-y-4 pt-2">
+                                <motion.div
+                                    initial={{ opacity: 0, height: 0 }}
+                                    animate={{ opacity: 1, height: 'auto' }}
+                                    className="space-y-4 pt-2"
+                                >
                                     <div className="space-y-2">
-                                        <label className="text-sm font-medium text-gray-300">What are you looking to build?</label>
+                                        <label className="text-sm font-medium text-gray-300">
+                                            What are you looking to build?
+                                        </label>
                                         <input
                                             type="text"
                                             value={collaboration.goal}
-                                            onChange={(e) => setCollaboration({ ...collaboration, goal: e.target.value })}
+                                            onChange={(e) =>
+                                                setCollaboration({ ...collaboration, goal: e.target.value })
+                                            }
                                             placeholder="e.g. Building an AI-powered SaaS"
                                             className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:border-emerald-500 transition-colors"
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-sm font-medium text-gray-300">Ideal Partner Stack (comma separated)</label>
+                                        <label className="text-sm font-medium text-gray-300">
+                                            Ideal Partner Stack (comma separated)
+                                        </label>
                                         <input
                                             type="text"
-                                            value={Array.isArray(collaboration.seekingStack) ? collaboration.seekingStack.join(', ') : (collaboration.seekingStack || '')}
-                                            onChange={(e) => setCollaboration({ ...collaboration, seekingStack: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
+                                            value={
+                                                Array.isArray(collaboration.seekingStack)
+                                                    ? collaboration.seekingStack.join(', ')
+                                                    : collaboration.seekingStack || ''
+                                            }
+                                            onChange={(e) =>
+                                                setCollaboration({
+                                                    ...collaboration,
+                                                    seekingStack: e.target.value
+                                                        .split(',')
+                                                        .map((s) => s.trim())
+                                                        .filter(Boolean),
+                                                })
+                                            }
                                             placeholder="e.g. React, Node.js, Python"
                                             className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:border-emerald-500 transition-colors"
                                         />
@@ -460,16 +536,20 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                     <Button variant="ghost" onClick={onClose} disabled={saving}>
                         Cancel
                     </Button>
-                    <Button variant="primary" onClick={handleSave} disabled={saving} className="flex items-center gap-2">
+                    <Button
+                        variant="primary"
+                        onClick={handleSave}
+                        disabled={saving}
+                        className="flex items-center gap-2"
+                    >
                         {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                         Save Changes
                     </Button>
                 </div>
             </motion.div>
         </div>
-    )
-}
-
+    );
+};
 
 // ==========================================
 // BENTO COMPONENTS
@@ -490,7 +570,7 @@ const BentoCard = ({ children, className = '', title, icon: Icon, delay = 0 }) =
         )}
         <div className="relative z-10 h-full">{children}</div>
     </motion.div>
-)
+);
 
 const SocialLink = ({ href, icon: Icon, label, platform }) => {
     if (!href) return null;
@@ -524,64 +604,64 @@ const SocialLink = ({ href, icon: Icon, label, platform }) => {
             </div>
             <span className="text-sm font-medium">{label}</span>
         </motion.a>
-    )
-}
+    );
+};
 
 // ==========================================
 // WEB COMPONENT
 // ==========================================
 export default function PublicProfile() {
-    const { username } = useParams()
-    const { user: currentUser } = useUser()
+    const { username } = useParams();
+    const { user: currentUser } = useUser();
 
-    const [loading, setLoading] = useState(true)
-    const [profile, setProfile] = useState(null)
-    const [error, setError] = useState(null)
-    const [showShareModal, setShowShareModal] = useState(false)
-    const [showEditModal, setShowEditModal] = useState(false)
-    const [copied, setCopied] = useState(false)
-    const [allProjects, setAllProjects] = useState([])
-    const [isOwner, setIsOwner] = useState(false)
+    const [loading, setLoading] = useState(true);
+    const [profile, setProfile] = useState(null);
+    const [error, setError] = useState(null);
+    const [showShareModal, setShowShareModal] = useState(false);
+    const [showEditModal, setShowEditModal] = useState(false);
+    const [copied, setCopied] = useState(false);
+    const [allProjects, setAllProjects] = useState([]);
+    const [isOwner, setIsOwner] = useState(false);
 
     const fetchProfile = async () => {
         try {
-            setLoading(true)
-            const response = await publicApi.getProfile(username)
-            setProfile(response.data.data)
+            setLoading(true);
+            const response = await publicApi.getProfile(username);
+            setProfile(response.data.data);
         } catch (err) {
-            console.error('Error fetching profile:', err)
-            setError(err.response?.data?.message || 'Profile not found')
+            console.error('Error fetching profile:', err);
+            setError(err.response?.data?.message || 'Profile not found');
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
-    }
+    };
 
     useEffect(() => {
-        if (username) fetchProfile()
-    }, [username])
+        if (username) fetchProfile();
+    }, [username]);
 
     useEffect(() => {
         if (currentUser && profile) {
             const isSameUser =
                 currentUser.username === username ||
-                currentUser.externalAccounts.some(acc => acc.username === username);
+                currentUser.externalAccounts.some((acc) => acc.username === username);
             setIsOwner(isSameUser);
         }
-    }, [currentUser, profile, username])
+    }, [currentUser, profile, username]);
 
     useEffect(() => {
         if (isOwner && showEditModal && allProjects.length === 0) {
             const fetchProjects = async () => {
                 try {
-                    const res = await projectsApi.getAll()
-                    setAllProjects(res.data.data.projects || [])
+                    const res = await projectsApi.getAll();
+                    setAllProjects(res.data.data.projects || []);
                 } catch (e) {
-                    console.error("Failed to fetch projects for edit", e)
+                    console.error('Failed to fetch projects for edit', e);
                 }
-            }
-            fetchProjects()
+            };
+            fetchProjects();
         }
-    }, [isOwner, showEditModal])
+    }, [isOwner, showEditModal]);
 
     useEffect(() => {
         if (profile?.accentColor) {
@@ -589,26 +669,26 @@ export default function PublicProfile() {
         } else {
             document.documentElement.style.setProperty('--accent', '#A855F7');
         }
-    }, [profile])
+    }, [profile]);
 
     const handlePrint = () => {
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-        setTimeout(() => window.print(), 800)
-    }
+        setTimeout(() => window.print(), 800);
+    };
 
     const handleCopyLink = () => {
         navigator.clipboard.writeText(window.location.href);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
-    }
+    };
 
     const handleVouch = async (projectId) => {
         if (!user) {
-            alert("Please sign in to vouch for this project!");
+            alert('Please sign in to vouch for this project!');
             return;
         }
         if (isOwner) {
-            alert("You cannot vouch for your own projects.");
+            alert('You cannot vouch for your own projects.');
             return;
         }
 
@@ -616,7 +696,7 @@ export default function PublicProfile() {
             const res = await socialApi.vouch({
                 toUid: profile.id,
                 projectId,
-                category: 'Proof of Work'
+                category: 'Proof of Work',
             });
 
             if (res.data.action === 'added') {
@@ -624,26 +704,36 @@ export default function PublicProfile() {
                     particleCount: 50,
                     spread: 40,
                     origin: { y: 0.8 },
-                    colors: [profile.accentColor || '#A855F7', '#ffffff']
+                    colors: [profile.accentColor || '#A855F7', '#ffffff'],
                 });
             }
 
             fetchProfile(); // Refresh to get updated endorsements
         } catch (e) {
-            console.error("Vouch failed", e);
-            alert(e.response?.data?.error || "Failed to vouch");
+            console.error('Vouch failed', e);
+            alert(e.response?.data?.error || 'Failed to vouch');
         }
-    }
+    };
 
-    if (loading) return <div className="min-h-screen bg-[#050505] flex items-center justify-center"><ProfessionalLoader /></div>
-    if (error || !profile) return (
-        <div className="min-h-screen bg-[#050505] flex flex-col items-center justify-center p-4 text-slate-400 text-center">
-            <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mb-4"><X className="text-red-500" /></div>
-            <h1 className="text-xl font-bold text-white mb-2">Profile Not Found</h1>
-            <p className="max-w-md mb-6">{error || "The user you're looking for doesn't exist."}</p>
-            <Button variant="ghost" onClick={() => window.location.href = '/'}>Go Home</Button>
-        </div>
-    )
+    if (loading)
+        return (
+            <div className="min-h-screen bg-[#050505] flex items-center justify-center">
+                <ProfessionalLoader />
+            </div>
+        );
+    if (error || !profile)
+        return (
+            <div className="min-h-screen bg-[#050505] flex flex-col items-center justify-center p-4 text-slate-400 text-center">
+                <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mb-4">
+                    <X className="text-red-500" />
+                </div>
+                <h1 className="text-xl font-bold text-white mb-2">Profile Not Found</h1>
+                <p className="max-w-md mb-6">{error || "The user you're looking for doesn't exist."}</p>
+                <Button variant="ghost" onClick={() => (window.location.href = '/')}>
+                    Go Home
+                </Button>
+            </div>
+        );
 
     const renderBentoLayout = () => (
         <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 grid grid-cols-1 md:grid-cols-12 gap-6 auto-rows-max">
@@ -670,25 +760,49 @@ export default function PublicProfile() {
                             <p className="text-[var(--accent)] font-medium text-lg">{profile.headline}</p>
                         </div>
                     </div>
-                    <p className="mt-6 text-gray-400 leading-relaxed max-w-3xl text-sm md:text-base italic">"{profile.bio}"</p>
+                    <p className="mt-6 text-gray-400 leading-relaxed max-w-3xl text-sm md:text-base italic">
+                        "{profile.bio}"
+                    </p>
                     <div className="flex flex-wrap gap-4 mt-6 text-xs text-gray-500">
-                        {profile.location && <div className="flex items-center gap-1.5"><MapPin size={12} /> {profile.location}</div>}
-                        <div className="flex items-center gap-1.5"><Calendar size={12} /> Shipped since {new Date(profile.joinDate).getFullYear()}</div>
+                        {profile.location && (
+                            <div className="flex items-center gap-1.5">
+                                <MapPin size={12} /> {profile.location}
+                            </div>
+                        )}
+                        <div className="flex items-center gap-1.5">
+                            <Calendar size={12} /> Shipped since {new Date(profile.joinDate).getFullYear()}
+                        </div>
                     </div>
                 </div>
             </BentoCard>
 
             {/* 2. STATS CARD */}
-            <BentoCard className="md:col-span-4 lg:col-span-4" title="Impact" icon={Trophy} delay={0.2}>
-                <div className="grid grid-cols-1 gap-6 h-full justify-center py-4">
-                    <div className="text-center group/stat">
-                        <div className="text-4xl font-black text-white group-hover:text-[var(--accent)] transition-colors">{profile.stats.totalProjects}</div>
-                        <div className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">Live Projects</div>
+            <BentoCard className="md:col-span-4 lg:col-span-4" title="Developer Impact" icon={Trophy} delay={0.2}>
+                <div className="grid grid-cols-2 gap-4 h-full items-center py-2">
+                    <div className="text-center group/stat p-3 rounded-2xl bg-white/[0.02] border border-white/5">
+                        <div className="text-3xl font-black text-white group-hover:text-[var(--accent)] transition-colors">
+                            {profile.stats.totalProjects}
+                        </div>
+                        <div className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">Original Repos</div>
                     </div>
-                    <div className="h-px bg-white/5 w-full"></div>
-                    <div className="text-center group/stat">
-                        <div className="text-4xl font-black text-white group-hover:text-[var(--accent)] transition-colors">{profile.stats.totalCommits.toLocaleString()}</div>
-                        <div className="text-[10px] text-gray-500 uppercase tracking-widest mt-1">Total Commits</div>
+                    <div className="text-center group/stat p-3 rounded-2xl bg-white/[0.02] border border-white/5">
+                        <div className="text-3xl font-black text-white group-hover:text-[var(--accent)] transition-colors">
+                            {profile.stats.totalCommits.toLocaleString()}
+                        </div>
+                        <div className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">Total Commits</div>
+                    </div>
+                    <div className="text-center group/stat p-3 rounded-2xl bg-white/[0.02] border border-white/5">
+                        <div className="text-3xl font-black text-orange-400 flex items-center justify-center gap-1">
+                            <Flame size={22} />
+                            {profile.stats.learningStreak || 0}
+                        </div>
+                        <div className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">Day Streak</div>
+                    </div>
+                    <div className="text-center group/stat p-3 rounded-2xl bg-white/[0.02] border border-white/5">
+                        <div className="text-3xl font-black text-emerald-400">
+                            {profile.stats.consistencyScore ?? 0}%
+                        </div>
+                        <div className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">30d Consistency</div>
                     </div>
                 </div>
             </BentoCard>
@@ -697,7 +811,10 @@ export default function PublicProfile() {
             <BentoCard className="md:col-span-4 lg:col-span-3" title="Tech Stack" icon={Cpu} delay={0.3}>
                 <div className="flex flex-wrap gap-2">
                     {profile.verifiedSkills.slice(0, 12).map((skill, i) => (
-                        <span key={i} className={`text-[10px] px-2.5 py-1 rounded-full font-medium transition-all ${skill.verified ? 'bg-[var(--accent)]/10 text-[var(--accent)] border border-[var(--accent)]/20' : 'bg-white/5 text-gray-400 border border-white/5'}`}>
+                        <span
+                            key={i}
+                            className={`text-[10px] px-2.5 py-1 rounded-full font-medium transition-all ${skill.verified ? 'bg-[var(--accent)]/10 text-[var(--accent)] border border-[var(--accent)]/20' : 'bg-white/5 text-gray-400 border border-white/5'}`}
+                        >
                             {skill.name}
                         </span>
                     ))}
@@ -707,8 +824,22 @@ export default function PublicProfile() {
             {/* 4. SOCIALS CARD */}
             <BentoCard className="md:col-span-8 lg:col-span-4" title="Connect" icon={Share2} delay={0.4}>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <SocialLink href={profile.socials.github ? `github.com/${profile.socials.github}` : null} icon={Github} label="GitHub" platform="github" />
-                    <SocialLink href={profile.socials.twitter} icon={props => (<svg viewBox="0 0 24 24" fill="currentColor" {...props}><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>)} label="X / Twitter" platform="twitter" />
+                    <SocialLink
+                        href={profile.socials.github ? `github.com/${profile.socials.github}` : null}
+                        icon={Github}
+                        label="GitHub"
+                        platform="github"
+                    />
+                    <SocialLink
+                        href={profile.socials.twitter}
+                        icon={(props) => (
+                            <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+                                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                            </svg>
+                        )}
+                        label="X / Twitter"
+                        platform="twitter"
+                    />
                     <SocialLink href={profile.socials.linkedin} icon={Briefcase} label="LinkedIn" platform="linkedin" />
                     <SocialLink href={profile.socials.website} icon={Globe} label="Website" platform="website" />
                 </div>
@@ -716,7 +847,10 @@ export default function PublicProfile() {
 
             {/* 5. RESUME MINI */}
             <BentoCard className="md:col-span-12 lg:col-span-5 p-0 bg-white group/resume overflow-hidden" delay={0.5}>
-                <div onClick={handlePrint} className="h-full min-h-[160px] cursor-pointer relative flex flex-col items-center justify-center p-8 text-slate-900 overflow-hidden">
+                <div
+                    onClick={handlePrint}
+                    className="h-full min-h-[160px] cursor-pointer relative flex flex-col items-center justify-center p-8 text-slate-900 overflow-hidden"
+                >
                     <div className="absolute inset-0 bg-slate-900 group-hover:bg-slate-800 transition-colors opacity-0 group-hover:opacity-100 flex items-center justify-center z-20 backdrop-blur-sm">
                         <span className="flex items-center gap-2 text-white font-bold bg-white/10 px-6 py-3 rounded-full border border-white/20">
                             <Download size={18} /> Download Verified Resume
@@ -737,22 +871,81 @@ export default function PublicProfile() {
 
             {/* 7. COLLABORATION CARD */}
             {profile.social?.collaboration?.status === 'active' && (
-                <BentoCard className="md:col-span-12 lg:col-span-7 bg-emerald-500/5 border-emerald-500/20" title="Collaboration" icon={Globe} delay={0.6}>
+                <BentoCard
+                    className="md:col-span-12 lg:col-span-7 bg-emerald-500/5 border-emerald-500/20"
+                    title="Collaboration"
+                    icon={Globe}
+                    delay={0.6}
+                >
                     <div className="flex flex-col md:flex-row gap-6 items-center">
                         <div className="w-16 h-16 rounded-3xl bg-emerald-500/20 flex items-center justify-center shrink-0 border border-emerald-500/20 shadow-[0_0_30px_rgba(16,185,129,0.1)]">
                             <Plus className="text-emerald-400 rotate-45" size={32} />
                         </div>
                         <div className="text-center md:text-left">
                             <h4 className="text-lg font-bold text-white mb-1">Open to Build</h4>
-                            <p className="text-emerald-400 text-sm font-medium mb-4 leading-relaxed line-clamp-2">{profile.social.collaboration.goal || "Looking for partners for the next big thing."}</p>
+                            <p className="text-emerald-400 text-sm font-medium mb-4 leading-relaxed line-clamp-2">
+                                {profile.social.collaboration.goal || 'Looking for partners for the next big thing.'}
+                            </p>
                             <div className="flex flex-wrap gap-2 justify-center md:justify-start">
                                 {profile.social.collaboration.seekingStack?.map((skill, i) => (
-                                    <span key={i} className="text-[10px] uppercase tracking-wider font-bold px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-lg border border-emerald-500/20">
+                                    <span
+                                        key={i}
+                                        className="text-[10px] uppercase tracking-wider font-bold px-3 py-1 bg-emerald-500/10 text-emerald-400 rounded-lg border border-emerald-500/20"
+                                    >
                                         {skill}
                                     </span>
                                 ))}
                             </div>
                         </div>
+                    </div>
+                </BentoCard>
+            )}
+
+            {/* CONSISTENCY HEATMAP CARD */}
+            {Array.isArray(profile.heatmap) && profile.heatmap.length > 0 && (
+                <BentoCard
+                    className="md:col-span-12"
+                    title="Consistency & Activity (Last 12 Weeks)"
+                    icon={Activity}
+                    delay={0.55}
+                >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                        <div className="flex items-center gap-4 text-xs text-gray-400">
+                            <span className="flex items-center gap-1.5 text-orange-400 font-semibold">
+                                <Flame size={14} /> {profile.stats.learningStreak || 0} day current streak
+                            </span>
+                            <span>•</span>
+                            <span className="text-emerald-400 font-semibold">
+                                {profile.stats.consistencyScore ?? 0}% 30-day consistency
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[10px] text-gray-500">
+                            <span>Less</span>
+                            <span className="w-2.5 h-2.5 rounded-sm bg-white/5 border border-white/5" />
+                            <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500/30" />
+                            <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500/60" />
+                            <span className="w-2.5 h-2.5 rounded-sm bg-emerald-400" />
+                            <span>More</span>
+                        </div>
+                    </div>
+                    <div className="grid grid-flow-col grid-rows-7 gap-1.5 overflow-x-auto pb-1">
+                        {profile.heatmap.map((cell) => {
+                            const level =
+                                cell.count === 0
+                                    ? 'bg-white/5 border border-white/5'
+                                    : cell.count === 1
+                                      ? 'bg-emerald-500/30 border border-emerald-500/20'
+                                      : cell.count <= 3
+                                        ? 'bg-emerald-500/60 border border-emerald-500/40'
+                                        : 'bg-emerald-400 border border-emerald-300';
+                            return (
+                                <div
+                                    key={cell.date}
+                                    title={`${cell.date}: ${cell.count} ${cell.count === 1 ? 'entry' : 'entries'}`}
+                                    className={`w-3.5 h-3.5 rounded-sm transition-transform hover:scale-125 ${level}`}
+                                />
+                            );
+                        })}
                     </div>
                 </BentoCard>
             )}
@@ -771,7 +964,7 @@ export default function PublicProfile() {
                             key={project.id}
                             initial={{ opacity: 0, scale: 0.9 }}
                             animate={{ opacity: 1, scale: 1 }}
-                            transition={{ delay: 0.6 + (i * 0.1) }}
+                            transition={{ delay: 0.6 + i * 0.1 }}
                             className="bg-[#0B0C15]/50 border border-white/5 rounded-3xl p-6 hover:border-[var(--accent)]/30 transition-all duration-300 group shadow-2xl relative"
                         >
                             <div className="flex justify-between items-start mb-4">
@@ -779,18 +972,40 @@ export default function PublicProfile() {
                                     {project.name.charAt(0)}
                                 </div>
                                 <div className="flex gap-2">
-                                    {project.repositoryUrl && <a href={project.repositoryUrl} target="_blank" rel="noreferrer" className="p-2 bg-white/5 rounded-xl text-gray-400 hover:text-white hover:bg-white/10 transition-all"><Github size={16} /></a>}
-                                    {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noreferrer" className="p-2 bg-[var(--accent)]/20 rounded-xl text-[var(--accent)] hover:bg-[var(--accent)]/30 transition-all"><ExternalLink size={16} /></a>}
+                                    {project.repositoryUrl && (
+                                        <a
+                                            href={project.repositoryUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="p-2 bg-white/5 rounded-xl text-gray-400 hover:text-white hover:bg-white/10 transition-all"
+                                        >
+                                            <Github size={16} />
+                                        </a>
+                                    )}
+                                    {project.demoUrl && (
+                                        <a
+                                            href={project.demoUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="p-2 bg-[var(--accent)]/20 rounded-xl text-[var(--accent)] hover:bg-[var(--accent)]/30 transition-all"
+                                        >
+                                            <ExternalLink size={16} />
+                                        </a>
+                                    )}
                                 </div>
                             </div>
-                            <h3 className="text-lg font-bold text-white mb-2 group-hover:text-[var(--accent)] transition-colors">{project.name}</h3>
-                            <p className="text-sm text-gray-400 line-clamp-3 mb-6 leading-relaxed flex-1">{project.description}</p>
+                            <h3 className="text-lg font-bold text-white mb-2 group-hover:text-[var(--accent)] transition-colors">
+                                {project.name}
+                            </h3>
+                            <p className="text-sm text-gray-400 line-clamp-3 mb-6 leading-relaxed flex-1">
+                                {project.description}
+                            </p>
 
                             {/* Social / Vouch Section */}
                             <div className="flex items-center justify-between mb-6 pt-4 border-t border-white/5">
                                 <div className="flex -space-x-2">
                                     {(profile.endorsements || [])
-                                        .filter(e => e.projectId === project.id)
+                                        .filter((e) => e.projectId === project.id)
                                         .slice(0, 3)
                                         .map((endorsement, idx) => (
                                             <div
@@ -799,19 +1014,25 @@ export default function PublicProfile() {
                                                 title={`${endorsement.endorser?.name} vouched for this`}
                                             >
                                                 <img
-                                                    src={endorsement.endorser?.avatarUrl || `https://ui-avatars.com/api/?name=${endorsement.endorser?.name}`}
+                                                    src={
+                                                        endorsement.endorser?.avatarUrl ||
+                                                        `https://ui-avatars.com/api/?name=${endorsement.endorser?.name}`
+                                                    }
                                                     alt="Endorser"
                                                     className="w-full h-full object-cover"
                                                 />
                                             </div>
-                                        ))
-                                    }
-                                    {(profile.endorsements || []).filter(e => e.projectId === project.id).length > 3 && (
+                                        ))}
+                                    {(profile.endorsements || []).filter((e) => e.projectId === project.id).length >
+                                        3 && (
                                         <div className="w-7 h-7 rounded-full border-2 border-[#0B0C15] bg-gray-800 flex items-center justify-center text-[10px] text-gray-400 font-bold">
-                                            +{(profile.endorsements || []).filter(e => e.projectId === project.id).length - 3}
+                                            +
+                                            {(profile.endorsements || []).filter((e) => e.projectId === project.id)
+                                                .length - 3}
                                         </div>
                                     )}
-                                    {(profile.endorsements || []).filter(e => e.projectId === project.id).length === 0 && (
+                                    {(profile.endorsements || []).filter((e) => e.projectId === project.id).length ===
+                                        0 && (
                                         <span className="text-[10px] text-gray-600 italic pl-2">No vouches yet</span>
                                     )}
                                 </div>
@@ -822,22 +1043,38 @@ export default function PublicProfile() {
                                             e.stopPropagation();
                                             handleVouch(project.id);
                                         }}
-                                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${(profile.endorsements || []).some(e => e.projectId === project.id && e.fromUid === (user?.id))
-                                            ? 'bg-[var(--accent)] text-white'
-                                            : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white border border-white/10'
-                                            }`}
+                                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                                            (profile.endorsements || []).some(
+                                                (e) => e.projectId === project.id && e.fromUid === user?.id
+                                            )
+                                                ? 'bg-[var(--accent)] text-white'
+                                                : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white border border-white/10'
+                                        }`}
                                     >
                                         <ShieldCheck size={14} />
-                                        {(profile.endorsements || []).some(e => e.projectId === project.id && e.fromUid === (user?.id)) ? 'Vouched' : 'Vouch'}
+                                        {(profile.endorsements || []).some(
+                                            (e) => e.projectId === project.id && e.fromUid === user?.id
+                                        )
+                                            ? 'Vouched'
+                                            : 'Vouch'}
                                     </button>
                                 )}
                             </div>
 
                             <div className="flex flex-wrap gap-1.5 mt-auto">
                                 {project.technologies?.slice(0, 3).map((tech, i) => (
-                                    <span key={i} className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white/5 text-gray-400 border border-white/5">{tech}</span>
+                                    <span
+                                        key={i}
+                                        className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white/5 text-gray-400 border border-white/5"
+                                    >
+                                        {tech}
+                                    </span>
                                 ))}
-                                {project.technologies?.length > 3 && <span className="text-[10px] text-gray-600">+{project.technologies.length - 3}</span>}
+                                {project.technologies?.length > 3 && (
+                                    <span className="text-[10px] text-gray-600">
+                                        +{project.technologies.length - 3}
+                                    </span>
+                                )}
                             </div>
                         </motion.div>
                     ))}
@@ -851,7 +1088,7 @@ export default function PublicProfile() {
                 </div>
             </div>
         </div>
-    )
+    );
 
     return (
         <div className="min-h-screen bg-[#050505] text-white font-sans selection:bg-[var(--accent)]/30 overflow-x-hidden flex flex-col relative w-full">
@@ -865,7 +1102,7 @@ export default function PublicProfile() {
 
             {/* Navbar */}
             <nav className="h-16 border-b border-white/10 bg-[#050505]/50 backdrop-blur-xl flex items-center justify-between px-4 md:px-8 z-50 shrink-0 sticky top-0">
-                <div className="flex items-center gap-2 cursor-pointer" onClick={() => window.location.href = '/'}>
+                <div className="flex items-center gap-2 cursor-pointer" onClick={() => (window.location.href = '/')}>
                     <img src="/DevTrack.png" alt="DevTrack" className="h-8 md:h-10 w-auto object-contain" />
                 </div>
                 <div className="flex items-center gap-3">
@@ -889,7 +1126,10 @@ export default function PublicProfile() {
                         <Share2 size={16} />
                         <span className="hidden md:inline">Share Profile</span>
                     </Button>
-                    <button onClick={handlePrint} className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors print:hidden">
+                    <button
+                        onClick={handlePrint}
+                        className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors print:hidden"
+                    >
                         <Download size={18} />
                     </button>
                 </div>
@@ -900,53 +1140,100 @@ export default function PublicProfile() {
                     <div className="max-w-4xl mx-auto py-20 px-6">
                         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                             <h1 className="text-6xl font-black mb-4 tracking-tighter">{profile.name}</h1>
-                            <p className="text-2xl text-[var(--accent)] mb-8 font-light tracking-tight">{profile.headline}</p>
-                            <p className="text-xl text-gray-500 mb-20 leading-relaxed font-light italic">"{profile.bio}"</p>
+                            <p className="text-2xl text-[var(--accent)] mb-8 font-light tracking-tight">
+                                {profile.headline}
+                            </p>
+                            <p className="text-xl text-gray-500 mb-20 leading-relaxed font-light italic">
+                                "{profile.bio}"
+                            </p>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mt-20">
                                 <div>
-                                    <h3 className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em] mb-8">Works</h3>
+                                    <h3 className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em] mb-8">
+                                        Works
+                                    </h3>
                                     <div className="space-y-12">
-                                        {profile.projects.map(p => (
+                                        {profile.projects.map((p) => (
                                             <div key={p.id} className="group cursor-pointer">
-                                                <h4 className="text-xl font-bold group-hover:text-[var(--accent)] transition-colors">{p.name}</h4>
+                                                <h4 className="text-xl font-bold group-hover:text-[var(--accent)] transition-colors">
+                                                    {p.name}
+                                                </h4>
                                                 <p className="text-gray-500 text-sm mt-2">{p.description}</p>
                                             </div>
                                         ))}
                                     </div>
                                 </div>
                                 <div>
-                                    <h3 className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em] mb-8">Capabilities</h3>
+                                    <h3 className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em] mb-8">
+                                        Capabilities
+                                    </h3>
                                     <div className="flex flex-wrap gap-4">
-                                        {profile.verifiedSkills.map(s => (
-                                            <span key={s.name} className="text-lg font-light text-gray-400">{s.name} •</span>
+                                        {profile.verifiedSkills.map((s) => (
+                                            <span key={s.name} className="text-lg font-light text-gray-400">
+                                                {s.name} •
+                                            </span>
                                         ))}
                                     </div>
                                 </div>
                             </div>
                         </motion.div>
                     </div>
-                ) : renderBentoLayout()}
+                ) : (
+                    renderBentoLayout()
+                )}
             </div>
 
             {/* Modals */}
             <AnimatePresence>
                 {showShareModal && (
-                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowShareModal(false)}>
-                        <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }} className="bg-[#0B0C15] w-full max-w-md rounded-2xl border border-white/10 p-6" onClick={e => e.stopPropagation()}>
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+                        onClick={() => setShowShareModal(false)}
+                    >
+                        <motion.div
+                            initial={{ scale: 0.9 }}
+                            animate={{ scale: 1 }}
+                            exit={{ scale: 0.9 }}
+                            className="bg-[#0B0C15] w-full max-w-md rounded-2xl border border-white/10 p-6"
+                            onClick={(e) => e.stopPropagation()}
+                        >
                             <div className="flex justify-between items-center mb-6">
                                 <h3 className="text-lg font-bold">Share Profile</h3>
-                                <button onClick={() => setShowShareModal(false)}><X size={20} /></button>
+                                <button onClick={() => setShowShareModal(false)}>
+                                    <X size={20} />
+                                </button>
                             </div>
                             <div className="flex items-center gap-2 bg-white/5 border border-white/10 p-2 rounded-xl mb-6">
-                                <code className="text-xs text-[var(--accent)] truncate flex-1 ml-2 font-mono">{window.location.href}</code>
-                                <button onClick={handleCopyLink} className="p-2 hover:bg-white/10 rounded-lg text-white">
+                                <code className="text-xs text-[var(--accent)] truncate flex-1 ml-2 font-mono">
+                                    {window.location.href}
+                                </code>
+                                <button
+                                    onClick={handleCopyLink}
+                                    className="p-2 hover:bg-white/10 rounded-lg text-white"
+                                >
                                     {copied ? <Check size={18} className="text-emerald-500" /> : <Copy size={18} />}
                                 </button>
                             </div>
                             <div className="grid grid-cols-2 gap-3">
-                                <a href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors text-sm font-medium">Twitter</a>
-                                <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors text-sm font-medium">LinkedIn</a>
+                                <a
+                                    href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(window.location.href)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex items-center justify-center gap-2 p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors text-sm font-medium"
+                                >
+                                    Twitter
+                                </a>
+                                <a
+                                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex items-center justify-center gap-2 p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors text-sm font-medium"
+                                >
+                                    LinkedIn
+                                </a>
                             </div>
                         </motion.div>
                     </motion.div>
@@ -965,5 +1252,5 @@ export default function PublicProfile() {
             {/* Print View */}
             <ResumePrintView profile={profile} />
         </div>
-    )
+    );
 }

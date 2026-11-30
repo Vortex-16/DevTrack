@@ -1,8 +1,10 @@
 import { motion } from 'framer-motion';
 import { BookOpen, BarChart3, Bot, Bell, Shield, Zap, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useUser } from '@clerk/clerk-react';
 
 const UserGuide = () => {
+    const { isSignedIn } = useUser();
     const sections = [
         {
             title: 'Getting Started',
@@ -70,11 +72,11 @@ const UserGuide = () => {
         <div className="text-slate-300 py-4 px-4">
             <div className="max-w-4xl mx-auto">
                 <Link
-                    to="/dashboard"
+                    to={isSignedIn ? '/dashboard' : '/'}
                     className="inline-flex items-center gap-2 text-cyan-400 hover:text-cyan-300 transition-colors mb-8"
                 >
                     <ArrowLeft size={20} />
-                    <span>Back to Dashboard</span>
+                    <span>{isSignedIn ? 'Back to Dashboard' : 'Back to Home'}</span>
                 </Link>
 
                 <motion.div

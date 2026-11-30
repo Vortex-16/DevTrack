@@ -214,7 +214,16 @@ export default function Landing() {
     useEffect(() => {
         const params = new URLSearchParams(location.search);
         if (params.get('expired') === 'true') {
-            setShowExpiredToast(true);
+            let hadSession = false;
+            try {
+                hadSession = sessionStorage.getItem('devtrack_had_session') === '1';
+                sessionStorage.removeItem('devtrack_had_session');
+            } catch {
+                hadSession = false;
+            }
+            if (hadSession) {
+                setShowExpiredToast(true);
+            }
             window.history.replaceState({}, '', '/');
         }
     }, [location]);
@@ -453,7 +462,7 @@ export default function Landing() {
                                         </div>
                                         <span className="font-mono text-xs text-zinc-500 flex items-center gap-1.5">
                                             <span className="w-1.5 h-1.5 rounded-full bg-sprout" />
-                                            polling active
+                                            scheduled sync active
                                         </span>
                                     </div>
 
@@ -463,7 +472,7 @@ export default function Landing() {
                                             <div className="flex items-center gap-2.5 truncate">
                                                 <GitCommit className="w-3.5 h-3.5 text-cobalt shrink-0" />
                                                 <span className="font-medium text-zinc-900 truncate">
-                                                    feat(sync): add sub-50ms delta webhook handler
+                                                    feat(sync): add scheduled GitHub delta sync worker
                                                 </span>
                                             </div>
                                             <span className="text-sprout text-[11px] font-bold shrink-0 ml-2">
@@ -785,8 +794,8 @@ export default function Landing() {
                             Engineered with terminal-grade precision
                         </h2>
                         <p className="text-base text-zinc-400 max-w-2xl mx-auto">
-                            No bloated tracking scripts or intrusive watchers. High-throughput webhook ingestion,
-                            sub-second telemetry, and complete source code privacy.
+                            No bloated tracking scripts or intrusive watchers. Automated GitHub sync every few hours,
+                            clean developer telemetry, and complete source code privacy.
                         </p>
                     </div>
 
@@ -798,7 +807,12 @@ export default function Landing() {
                                 <div className="w-3 h-3 rounded-full bg-red-500/80" />
                                 <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
                                 <div className="w-3 h-3 rounded-full bg-green-500/80" />
-                                <span className="ml-2 font-mono text-xs text-zinc-400">devtrack-cli — v2.4.0</span>
+                                <span className="ml-2 font-mono text-xs text-zinc-400">
+                                    devtrack-telemetry — illustration
+                                </span>
+                                <span className="hidden sm:inline-block font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">
+                                    Preview
+                                </span>
                             </div>
                             <div className="flex items-center gap-2">
                                 <button
@@ -872,7 +886,7 @@ export default function Landing() {
                                                     <span>gitSync.service.ts</span>
                                                 </div>
                                                 <span className="text-zinc-600 font-mono text-[11px]">
-                                                    sub-50ms webhooks
+                                                    syncs every few hours
                                                 </span>
                                             </div>
                                             <div className="flex items-center justify-between py-0.5">
@@ -1026,7 +1040,9 @@ export default function Landing() {
                         Ready to ship code with unstoppable consistency?
                     </h2>
                     <p className="text-base text-zinc-500 max-w-xl mx-auto mb-8">
-                        Join over 15,000 developers building disciplined coding habits and verifiable GitHub authority.
+                        {isLiveStats && platformStats.totalDevelopers > 0
+                            ? `Join ${platformStats.totalDevelopers.toLocaleString()} developers building disciplined coding habits and verifiable GitHub authority.`
+                            : 'Join developers building disciplined coding habits and verifiable GitHub authority.'}
                     </p>
                     <SignInButton mode="modal">
                         <button
