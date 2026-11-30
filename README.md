@@ -373,6 +373,18 @@ Executed against `/api/health` under **20 concurrent connections** for **5 secon
 
 - **Total Requests**: **31,000+ requests** processed with **100% success rate** (0 errors, 0 timeouts).
 
+### ⚡ Backend Load Test Benchmarks (`autocannon`)
+
+Executed against `/api/health` under **20 concurrent connections** for **5 seconds**:
+
+| Metric             | Average         | Min       | Median (p50) | p97.5     | p99       | Max         |
+| :----------------- | :-------------- | :-------- | :----------- | :-------- | :-------- | :---------- |
+| **Latency**        | **2.77 ms**     | 0 ms      | 2 ms         | 7 ms      | 10 ms     | 63 ms       |
+| **Requests / Sec** | **6,200 req/s** | 4,495     | 6,563        | 7,083     | 7,083     | 7,083 req/s |
+| **Throughput**     | **55.6 MB/s**   | 40.3 MB/s | 58.8 MB/s    | 63.5 MB/s | 63.5 MB/s | 63.5 MB/s   |
+
+- **Total Requests**: **31,000+ requests** processed with **100% success rate** (0 errors, 0 timeouts).
+
 ---
 
 ## 🚀 Deployment (Vercel + Render)

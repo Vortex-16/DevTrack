@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { SignedIn, SignedOut, useUser } from '@clerk/clerk-react';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { ReactLenis } from 'lenis/react';
@@ -125,14 +125,21 @@ function BackgroundSync() {
 
     useEffect(() => {
         const syncProfile = async () => {
-            if (isLoaded && isSignedIn && !synced) {
+            if (isLoaded && isSignedIn) {
                 try {
-                    // console.log('Syncing user profile with backend...');
-                    await authApi.sync();
-                    setSynced(true);
-                    // console.log('Profile synced successfully');
-                } catch (error) {
-                    console.error('Failed to sync user profile:', error);
+                    sessionStorage.setItem('devtrack_had_session', '1');
+                } catch {
+                    // ignore storage errors
+                }
+                if (!synced) {
+                    try {
+                        // console.log('Syncing user profile with backend...');
+                        await authApi.sync();
+                        setSynced(true);
+                        // console.log('Profile synced successfully');
+                    } catch (error) {
+                        console.error('Failed to sync user profile:', error);
+                    }
                 }
             }
         };
@@ -290,7 +297,25 @@ function App() {
                                 <Route path="/showcase" element={<Showcase />} />
                                 <Route path="/pricing" element={<Pricing />} />
                                 <Route path="/system-info" element={<SystemInfo />} />
-                                {/* Documentation Pages inside AppLayout */}
+                            </Route>
+
+                            {/* Public Documentation Pages (accessible without login; uses AppLayout when signed in) */}
+                            <Route
+                                element={
+                                    <>
+                                        <SignedIn>
+                                            <OnboardingRedirect>
+                                                <AppLayout />
+                                            </OnboardingRedirect>
+                                        </SignedIn>
+                                        <SignedOut>
+                                            <div className="min-h-screen bg-[#020617] py-10 px-4">
+                                                <Outlet />
+                                            </div>
+                                        </SignedOut>
+                                    </>
+                                }
+                            >
                                 <Route path="/guide" element={<UserGuide />} />
                                 <Route path="/privacy" element={<PrivacyPolicy />} />
                             </Route>

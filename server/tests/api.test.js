@@ -4,7 +4,8 @@ const publicController = require('../src/controllers/publicController');
 const app = require('../src/app');
 
 test('GET /api/health route is registered on express app', () => {
-    const healthRoute = app._router.stack.find(
+    const router = app.router || app._router;
+    const healthRoute = router.stack.find(
         (layer) => layer.route && layer.route.path === '/api/health'
     );
     assert.ok(healthRoute, 'Health route should be registered');
@@ -60,8 +61,11 @@ test('publicController.getProfileByUsername rejects missing username with 400', 
 });
 
 test('Rate limiting and public routes are mounted', () => {
-    const publicMount = app._router.stack.find(
-        (layer) => layer.regexp && layer.regexp.test('/api/public')
+    const router = app.router || app._router;
+    const publicMount = router.stack.find(
+        (layer) =>
+            layer.name === 'router' &&
+            (typeof layer.match === 'function' ? layer.match('/api/public') : layer.regexp?.test('/api/public'))
     );
     assert.ok(publicMount, 'Public router should be mounted');
 });

@@ -20,31 +20,103 @@ const getProfileByUsername = async (req, res, next) => {
             throw new APIError('Username is required', 400);
         }
 
-        // 1. Find user by githubUsername
-        // Note: This requires a query. ensuring index exists for 'githubUsername' might be needed
-        // or we scan (costly) or we structure DB to allow this.
-        // For now, valid assumption is query.
-        const usersRef = collections.users();
-        const snapshot = await usersRef.where('githubUsername', '==', username).limit(1).get();
+        const cleanUsername = username.trim();
+        const lowerUsername = cleanUsername.toLowerCase();
 
-        if (snapshot.empty) {
+        // 1. Case-insensitive lookup by githubUsername
+        const usersRef = collections.users();
+        let snapshot = await usersRef.where('githubUsername', '==', cleanUsername).limit(1).get();
+
+        if (snapshot.empty && lowerUsername !== cleanUsername) {
+            snapshot = await usersRef.where('githubUsername', '==', lowerUsername).limit(1).get();
+        }
+
+        let userDoc = snapshot.empty ? null : snapshot.docs[0];
+
+        // Fallback case-insensitive match when stored with mixed casing (e.g. "Vortex-16")
+        if (!userDoc) {
+            const allUsersSnap = await usersRef.select('githubUsername').get();
+            const matchedMeta = allUsersSnap.docs.find(
+                (d) => (d.data().githubUsername || '').trim().toLowerCase() === lowerUsername
+            );
+            if (matchedMeta) {
+                userDoc = await usersRef.doc(matchedMeta.id).get();
+            }
+        }
+
+        if (!userDoc || !userDoc.exists) {
             throw new APIError('User not found', 404);
         }
 
-        const userDoc = snapshot.docs[0];
         const userData = userDoc.data();
         const userId = userDoc.id;
 
-        // 2. Fetch Active/Showcased Projects
-        // logic: get all projects that are public or active?
-        // For now, let's get all 'Completed' or 'Active' projects for showcase
-        const projectsSnapshot = await collections
-            .projects()
-            .where('uid', '==', userId)
-            // .where('status', 'in', ['Active', 'Completed']) // limitations on 'in' + 'where' might apply
-            .get();
+        // 2. Fetch Projects & Logs for Streak/Heatmap
+        const [projectsSnapshot, logsSnapshot] = await Promise.all([
+            collections.projects().where('uid', '==', userId).get(),
+            collections.logs().where('uid', '==', userId).get(),
+        ]);
 
         const allProjects = projectsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        const nonForkProjects = allProjects.filter((p) => !p.isFork && !p.fork);
+
+        // Compute daily activity map (YYYY-MM-DD -> count) from learning logs
+        const activityMap = {};
+        const toDateKey = (val) => {
+            if (!val) return null;
+            const d = typeof val.toDate === 'function' ? val.toDate() : new Date(val);
+            if (Number.isNaN(d.getTime())) return null;
+            return d.toISOString().slice(0, 10);
+        };
+
+        logsSnapshot.docs.forEach((doc) => {
+            const data = doc.data();
+            const key = toDateKey(data.date || data.createdAt);
+            if (key) {
+                activityMap[key] = (activityMap[key] || 0) + 1;
+            }
+        });
+
+        // Build 84-day (12-week) heatmap & compute streak + 30-day consistency
+        const today = new Date();
+        today.setUTCHours(0, 0, 0, 0);
+        const heatmap = [];
+        let activeDaysLast30 = 0;
+
+        for (let i = 83; i >= 0; i--) {
+            const d = new Date(today);
+            d.setUTCDate(today.getUTCDate() - i);
+            const dateKey = d.toISOString().slice(0, 10);
+            const count = activityMap[dateKey] || 0;
+            heatmap.push({ date: dateKey, count });
+            if (i < 30 && count > 0) {
+                activeDaysLast30++;
+            }
+        }
+
+        // Calculate consecutive day streak (allowing today or yesterday as start)
+        let learningStreak = 0;
+        const todayKey = today.toISOString().slice(0, 10);
+        const yesterday = new Date(today);
+        yesterday.setUTCDate(today.getUTCDate() - 1);
+        const yesterdayKey = yesterday.toISOString().slice(0, 10);
+
+        let checkOffset = activityMap[todayKey] > 0 ? 0 : activityMap[yesterdayKey] > 0 ? 1 : -1;
+        if (checkOffset >= 0) {
+            while (checkOffset < 365) {
+                const d = new Date(today);
+                d.setUTCDate(today.getUTCDate() - checkOffset);
+                const key = d.toISOString().slice(0, 10);
+                if (activityMap[key] > 0) {
+                    learningStreak++;
+                    checkOffset++;
+                } else {
+                    break;
+                }
+            }
+        }
+
+        const consistencyScore = Math.min(100, Math.round((activeDaysLast30 / 30) * 100));
 
         // 3. Calculate/Get Verified Skills (if not already stored)
         let verifiedSkills = userData.verifiedSkills || [];
@@ -68,26 +140,24 @@ const getProfileByUsername = async (req, res, next) => {
         const prefs = userData.preferences || {};
         const publicPrefs = prefs.publicProfile || {};
 
-        // Filter Showcased Projects
+        // Filter Showcased Projects (keep forks out of Featured Work)
         let showcaseProjects = [];
         if (
             publicPrefs.showcasedProjectIds &&
             Array.isArray(publicPrefs.showcasedProjectIds) &&
             publicPrefs.showcasedProjectIds.length > 0
         ) {
-            // Manual Selection
-            showcaseProjects = allProjects.filter((p) => publicPrefs.showcasedProjectIds.includes(p.id));
-            // Maintain order of selection if important, or sort by standard metric
-            // For now, let's keep them in the order of ids provided if possible, or just default sort
+            // Manual Selection (still excluding forks)
+            showcaseProjects = nonForkProjects.filter((p) => publicPrefs.showcasedProjectIds.includes(p.id));
             showcaseProjects.sort((a, b) => {
                 return publicPrefs.showcasedProjectIds.indexOf(a.id) - publicPrefs.showcasedProjectIds.indexOf(b.id);
             });
         } else {
-            // Default: Top 6 Active/Completed
-            showcaseProjects = allProjects
+            // Default: Top 6 Active/Completed non-fork projects
+            showcaseProjects = nonForkProjects
                 .filter((p) => p.status === 'Completed' || p.status === 'Active')
-                .sort((a, b) => (b.progress || 0) - (a.progress || 0)) // Sort by progress/quality
-                .slice(0, 6); // Top 6
+                .sort((a, b) => (b.progress || 0) - (a.progress || 0))
+                .slice(0, 6);
         }
 
         // 4. Sanitize Return Data
@@ -105,10 +175,12 @@ const getProfileByUsername = async (req, res, next) => {
                     ? userData.createdAt.toDate().toISOString()
                     : userData.createdAt || new Date().toISOString(),
             stats: {
-                totalProjects: allProjects.length,
+                totalProjects: nonForkProjects.length,
                 totalCommits: allProjects.reduce((sum, p) => sum + (p.commits || 0), 0),
-                learningStreak: 0,
+                learningStreak,
+                consistencyScore,
             },
+            heatmap,
             verifiedSkills: publicPrefs.showSkills !== false ? verifiedSkills : [], // Hide if disabled
             projects: showcaseProjects.map((p) => ({
                 id: p.id,
