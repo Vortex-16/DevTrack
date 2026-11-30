@@ -4,10 +4,16 @@ title = "DevTrack Gitleaks Configuration"
 useDefault = true
 
 [allowlist]
-description = "Allowlist public client Firebase config and example env templates"
+description = "Allowlist verified public Firebase/Clerk client keys and example env templates"
 paths = [
     '''mobile/google-services\.json$''',
+    '''client/public/firebase-messaging-sw\.js$''',
     '''\.env\.example$''',
     '''client/\.env\.example$''',
     '''server/\.env\.example$''',
+]
+commits = [
+    "a25d7f8cc952b14240d2a56710ce2b8918e6ef81",
+    "d615254eb448764be6711b42d55bb3cd7fa6836e",
+    "b9a0cdfad9822632080fe8cced31db23654820f3",
 ]
