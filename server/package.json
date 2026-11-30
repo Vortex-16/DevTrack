@@ -46,7 +46,7 @@
         "stripe": "^14.25.0"
     },
     "devDependencies": {
-        "nodemon": "^3.1.7"
+        "nodemon": "^3.1.14"
     },
     "engines": {
         "node": ">=18.0.0"
