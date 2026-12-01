@@ -22,7 +22,7 @@ const parseGitHubUrl = (url) => {
     if (match) {
         return {
             owner: match[1],
-            repo: match[2].replace(/\.git$/, '')
+            repo: match[2].replace(/\.git$/, ''),
         };
     }
     return null;
@@ -37,7 +37,7 @@ const generateReadme = async (req, res, next) => {
         const { projectId } = req.params;
         const { userId } = req.auth;
 
-        console.log(`📝 Generating README for project ${projectId}`);
+        console.log('📝 Generating README for project:', String(projectId || '').replace(/[\r\n]/g, ''));
 
         // 1. Fetch the project
         const projectDoc = await collections.projects().doc(projectId).get();
@@ -95,11 +95,15 @@ const generateReadme = async (req, res, next) => {
                 repoUrl: project.repositoryUrl,
             },
         });
-
     } catch (error) {
         console.error('Generate README error:', error);
         if (error.status === 404) {
-            return next(new APIError('Repository not found or you do not have access. Please ensure your GitHub account is connected.', 404));
+            return next(
+                new APIError(
+                    'Repository not found or you do not have access. Please ensure your GitHub account is connected.',
+                    404
+                )
+            );
         }
         next(error);
     }
@@ -119,7 +123,7 @@ const commitReadme = async (req, res, next) => {
             throw new APIError('README content is required', 400);
         }
 
-        console.log(`📤 Committing README for project ${projectId}`);
+        console.log('📤 Committing README for project:', String(projectId || '').replace(/[\r\n]/g, ''));
 
         // 1. Fetch the project
         const projectDoc = await collections.projects().doc(projectId).get();
@@ -160,13 +164,7 @@ const commitReadme = async (req, res, next) => {
         // 5. Commit the README file
         console.log(`📝 Committing README.md to ${parsed.owner}/${parsed.repo}...`);
 
-        const result = await githubService.commitFile(
-            parsed.owner,
-            parsed.repo,
-            'README.md',
-            content,
-            commitMessage
-        );
+        const result = await githubService.commitFile(parsed.owner, parsed.repo, 'README.md', content, commitMessage);
 
         res.status(200).json({
             success: true,
@@ -176,13 +174,17 @@ const commitReadme = async (req, res, next) => {
                 message: 'README successfully committed to GitHub!',
             },
         });
-
     } catch (error) {
         console.error('Commit README error:', error);
 
         // Provide helpful error messages for common issues
         if (error.message?.includes('permission')) {
-            return next(new APIError('You do not have permission to push to this repository. Make sure you have write access.', 403));
+            return next(
+                new APIError(
+                    'You do not have permission to push to this repository. Make sure you have write access.',
+                    403
+                )
+            );
         }
         if (error.message?.includes('not found')) {
             return next(new APIError('Repository not found or you do not have access.', 404));

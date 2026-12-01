@@ -62,7 +62,7 @@ exports.downloadReport = async (req, res, next) => {
             return res.status(403).json({ success: false, error: 'Unauthorized access to this report' });
         }
 
-        console.log(`📥 PDF download for report ${reportId} by user ${userId}`);
+        console.log('📥 PDF download for report:', String(reportId || '').replace(/[\r\n]/g, ''), 'by user:', userId);
         const { pdfBuffer } = await reportService.generatePDFReport(userId, reportData);
 
         res.setHeader('Content-Type', 'application/pdf');

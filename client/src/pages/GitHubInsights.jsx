@@ -1,6 +1,6 @@
 import { ReactLenis } from 'lenis/react';
 import { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
     Zap,
     Star,
@@ -21,7 +21,6 @@ import {
     History,
     MessageSquare,
 } from 'lucide-react';
-import { Github } from '../components/ui/BrandIcons';
 import { githubApi } from '../services/api';
 import ProfessionalLoader from '../components/ui/ProfessionalLoader';
 import { useCache } from '../context/CacheContext';

@@ -5,18 +5,12 @@ import {
     MapPin,
     Calendar,
     Code2,
-    Award,
-    Terminal,
     ExternalLink,
-    GitCommit,
     Download,
-    CheckCircle2,
     Briefcase,
-    Mail,
     Globe,
     Share2,
     Cpu,
-    Layers,
     X,
     Copy,
     Check,
@@ -24,17 +18,17 @@ import {
     Trophy,
     Save,
     Plus,
-    Minus,
     Loader2,
     ShieldCheck,
-    Heart,
     Flame,
     Activity,
+    GripVertical,
+    ChevronUp,
+    ChevronDown,
 } from 'lucide-react';
 import { Github } from '../components/ui/BrandIcons';
 import ProfessionalLoader from '../components/ui/ProfessionalLoader';
 import Button from '../components/ui/Button';
-import Badge from '../components/ui/Badge';
 import { publicApi, preferencesApi, projectsApi, socialApi } from '../services/api';
 import ResumePaper from '../components/ResumePaper';
 import confetti from 'canvas-confetti';
@@ -85,6 +79,13 @@ const ResumePrintView = ({ profile }) => {
 // ==========================================
 // EDIT PROFILE MODAL
 // ==========================================
+const normalizeSocialsState = (rawSocials, username) => ({
+    twitter: rawSocials?.twitter || '',
+    linkedin: rawSocials?.linkedin || '',
+    github: rawSocials?.github || username || '',
+    website: rawSocials?.website || '',
+});
+
 const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
     const [activeTab, setActiveTab] = useState('info');
     const [bio, setBio] = useState(profile.bio || '');
@@ -92,15 +93,21 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
     const [theme, setTheme] = useState(profile.theme || 'default');
     const [accentColor, setAccentColor] = useState(profile.accentColor || '#A855F7');
     const [bannerUrl, setBannerUrl] = useState(profile.bannerUrl || '');
-    const [socials, setSocials] = useState(
-        profile.socials || { twitter: '', linkedin: '', github: profile.username, website: '' }
-    );
+    const [socials, setSocials] = useState(() => normalizeSocialsState(profile.socials, profile.username));
     const [showSkills, setShowSkills] = useState(profile.verifiedSkills?.length > 0);
     const [selectedProjects, setSelectedProjects] = useState(profile.projects.map((p) => p.id));
+    const [draggedProjectId, setDraggedProjectId] = useState(null);
+    const [dragOverProjectId, setDragOverProjectId] = useState(null);
     const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
 
     const [collaboration, setCollaboration] = useState(
         profile.social?.collaboration || { status: 'inactive', seekingStack: [], goal: '' }
+    );
+    const [seekingStackInput, setSeekingStackInput] = useState(
+        Array.isArray(profile.social?.collaboration?.seekingStack)
+            ? profile.social.collaboration.seekingStack.join(', ')
+            : profile.social?.collaboration?.seekingStack || ''
     );
 
     useEffect(() => {
@@ -110,10 +117,19 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
             setTheme(profile.theme || 'default');
             setAccentColor(profile.accentColor || '#A855F7');
             setBannerUrl(profile.bannerUrl || '');
-            setSocials(profile.socials || { twitter: '', linkedin: '', github: profile.username, website: '' });
+            setSocials(normalizeSocialsState(profile.socials, profile.username));
             setShowSkills(profile.verifiedSkills?.length > 0);
             setSelectedProjects(profile.projects.map((p) => p.id));
-            setCollaboration(profile.social?.collaboration || { status: 'inactive', seekingStack: [], goal: '' });
+            setDraggedProjectId(null);
+            setDragOverProjectId(null);
+            setSaveError('');
+            const nextCollab = profile.social?.collaboration || { status: 'inactive', seekingStack: [], goal: '' };
+            setCollaboration(nextCollab);
+            setSeekingStackInput(
+                Array.isArray(nextCollab.seekingStack)
+                    ? nextCollab.seekingStack.join(', ')
+                    : nextCollab.seekingStack || ''
+            );
         }
     }, [isOpen, profile]);
 
@@ -126,9 +142,45 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
         }
     };
 
+    const moveSelectedProject = (projectId, direction) => {
+        setSelectedProjects((prev) => {
+            const index = prev.indexOf(projectId);
+            const targetIndex = index + direction;
+            if (index === -1 || targetIndex < 0 || targetIndex >= prev.length) return prev;
+            const next = [...prev];
+            [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+            return next;
+        });
+    };
+
+    const handleProjectDrop = (targetProjectId) => {
+        if (!draggedProjectId || draggedProjectId === targetProjectId) {
+            setDraggedProjectId(null);
+            setDragOverProjectId(null);
+            return;
+        }
+        setSelectedProjects((prev) => {
+            const fromIndex = prev.indexOf(draggedProjectId);
+            const toIndex = prev.indexOf(targetProjectId);
+            if (fromIndex === -1 || toIndex === -1) return prev;
+            const next = [...prev];
+            const [moved] = next.splice(fromIndex, 1);
+            next.splice(toIndex, 0, moved);
+            return next;
+        });
+        setDraggedProjectId(null);
+        setDragOverProjectId(null);
+    };
+
     const handleSave = async () => {
         setSaving(true);
+        setSaveError('');
         try {
+            const parsedSeekingStack = seekingStackInput
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+
             await preferencesApi.update({
                 preferences: {
                     publicProfile: {
@@ -140,7 +192,9 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                         accentColor,
                         bannerUrl,
                         socials: {
-                            ...socials,
+                            twitter: (socials.twitter || '').trim(),
+                            linkedin: (socials.linkedin || '').trim(),
+                            website: (socials.website || '').trim(),
                             github: profile.username, // Ensure github handle is preserved
                         },
                     },
@@ -148,12 +202,20 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
             });
 
             // Update Social Zone Data
-            await socialApi.updateCollaboration(collaboration);
+            await socialApi.updateCollaboration({
+                ...collaboration,
+                seekingStack: parsedSeekingStack,
+            });
 
-            onUpdate();
+            await onUpdate();
             onClose();
         } catch (error) {
             console.error(error);
+            setSaveError(
+                error.response?.data?.message ||
+                    error.response?.data?.error ||
+                    'Failed to save changes. Please try again.'
+            );
         } finally {
             setSaving(false);
         }
@@ -255,7 +317,111 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                             </div>
 
                             <div className="space-y-3">
-                                <label className="text-sm font-medium text-gray-300">Featured Projects (Max 6)</label>
+                                <div className="flex items-center justify-between">
+                                    <label className="text-sm font-medium text-gray-300">
+                                        Featured Projects (Max 6)
+                                    </label>
+                                    <span className="text-xs text-gray-500">{selectedProjects.length}/6 selected</span>
+                                </div>
+
+                                {selectedProjects.length > 0 && (
+                                    <div className="space-y-2 p-3 rounded-xl bg-purple-500/5 border border-purple-500/20">
+                                        <div className="flex items-center justify-between text-xs text-purple-300 font-medium">
+                                            <span>Showcase Order (Drag to Reorder)</span>
+                                            <span className="text-[11px] text-gray-500">Top projects appear first</span>
+                                        </div>
+                                        <div className="space-y-2">
+                                            {selectedProjects.map((projectId, idx) => {
+                                                const proj =
+                                                    projects.find((p) => p.id === projectId) ||
+                                                    profile.projects.find((p) => p.id === projectId);
+                                                if (!proj) return null;
+                                                const isDragTarget =
+                                                    dragOverProjectId === projectId && draggedProjectId !== projectId;
+                                                return (
+                                                    <div
+                                                        key={projectId}
+                                                        draggable
+                                                        onDragStart={(e) => {
+                                                            setDraggedProjectId(projectId);
+                                                            if (e.dataTransfer) {
+                                                                e.dataTransfer.effectAllowed = 'move';
+                                                                e.dataTransfer.setData('text/plain', projectId);
+                                                            }
+                                                        }}
+                                                        onDragOver={(e) => {
+                                                            e.preventDefault();
+                                                            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                                                            if (dragOverProjectId !== projectId) {
+                                                                setDragOverProjectId(projectId);
+                                                            }
+                                                        }}
+                                                        onDrop={(e) => {
+                                                            e.preventDefault();
+                                                            handleProjectDrop(projectId);
+                                                        }}
+                                                        onDragEnd={() => {
+                                                            setDraggedProjectId(null);
+                                                            setDragOverProjectId(null);
+                                                        }}
+                                                        className={`p-2.5 rounded-lg border flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing select-none transition-all ${
+                                                            isDragTarget
+                                                                ? 'bg-purple-500/25 border-purple-400'
+                                                                : draggedProjectId === projectId
+                                                                  ? 'opacity-50 bg-purple-500/10 border-purple-500/40'
+                                                                  : 'bg-white/5 border-white/10 hover:border-purple-500/40'
+                                                        }`}
+                                                    >
+                                                        <div className="flex items-center gap-2.5 min-w-0">
+                                                            <GripVertical
+                                                                size={14}
+                                                                className="text-purple-400 shrink-0"
+                                                            />
+                                                            <span className="text-[11px] font-mono text-gray-500 w-4 shrink-0">
+                                                                #{idx + 1}
+                                                            </span>
+                                                            <span className="text-sm font-medium text-white truncate">
+                                                                {proj.name}
+                                                            </span>
+                                                        </div>
+                                                        <div
+                                                            className="flex items-center gap-1 shrink-0"
+                                                            onClick={(e) => e.stopPropagation()}
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                disabled={idx === 0}
+                                                                onClick={() => moveSelectedProject(projectId, -1)}
+                                                                title="Move up"
+                                                                className="p-1 rounded text-gray-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none"
+                                                            >
+                                                                <ChevronUp size={14} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={idx === selectedProjects.length - 1}
+                                                                onClick={() => moveSelectedProject(projectId, 1)}
+                                                                title="Move down"
+                                                                className="p-1 rounded text-gray-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none"
+                                                            >
+                                                                <ChevronDown size={14} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => toggleProject(projectId)}
+                                                                title="Remove from showcase"
+                                                                className="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-red-500/10"
+                                                            >
+                                                                <X size={14} />
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
+
                                 <div
                                     className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto custom-scrollbar pr-2"
                                     data-lenis-prevent="true"
@@ -403,7 +569,7 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                                 </label>
                                 <input
                                     type="text"
-                                    value={socials.github}
+                                    value={socials.github || profile.username || ''}
                                     readOnly
                                     className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-gray-500 cursor-not-allowed opacity-50"
                                 />
@@ -507,20 +673,8 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                                         </label>
                                         <input
                                             type="text"
-                                            value={
-                                                Array.isArray(collaboration.seekingStack)
-                                                    ? collaboration.seekingStack.join(', ')
-                                                    : collaboration.seekingStack || ''
-                                            }
-                                            onChange={(e) =>
-                                                setCollaboration({
-                                                    ...collaboration,
-                                                    seekingStack: e.target.value
-                                                        .split(',')
-                                                        .map((s) => s.trim())
-                                                        .filter(Boolean),
-                                                })
-                                            }
+                                            value={seekingStackInput}
+                                            onChange={(e) => setSeekingStackInput(e.target.value)}
                                             placeholder="e.g. React, Node.js, Python"
                                             className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-2 text-white focus:border-emerald-500 transition-colors"
                                         />
@@ -532,19 +686,27 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
                 </div>
 
                 {/* Footer */}
-                <div className="p-6 border-t border-white/10 bg-[#0B0C15] flex justify-end gap-3">
-                    <Button variant="ghost" onClick={onClose} disabled={saving}>
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="primary"
-                        onClick={handleSave}
-                        disabled={saving}
-                        className="flex items-center gap-2"
-                    >
-                        {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                        Save Changes
-                    </Button>
+                <div className="p-6 border-t border-white/10 bg-[#0B0C15] space-y-3">
+                    {saveError && (
+                        <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                            {saveError}
+                        </div>
+                    )}
+                    <div className="flex justify-end gap-3">
+                        <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="primary"
+                            onClick={handleSave}
+                            disabled={saving}
+                            className="flex items-center gap-2"
+                        >
+                            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                            Save Changes
+                        </Button>
+                    </div>
                 </div>
             </motion.div>
         </div>
@@ -656,10 +818,12 @@ export default function PublicProfile() {
 
     useEffect(() => {
         if (currentUser && profile) {
+            const targetUsername = (profile.username || username || '').toLowerCase();
             const isSameUser =
-                currentUser.username === username ||
-                currentUser.externalAccounts.some((acc) => acc.username === username);
-            setIsOwner(isSameUser);
+                currentUser.id === profile.id ||
+                currentUser.username?.toLowerCase() === targetUsername ||
+                currentUser.externalAccounts?.some((acc) => acc.username?.toLowerCase() === targetUsername);
+            setIsOwner(Boolean(isSameUser));
         }
     }, [currentUser, profile, username]);
 
@@ -697,7 +861,7 @@ export default function PublicProfile() {
     };
 
     const handleVouch = async (projectId) => {
-        if (!user) {
+        if (!currentUser) {
             alert('Please sign in to vouch for this project!');
             return;
         }
@@ -760,7 +924,12 @@ export default function PublicProfile() {
                         <div className="h-full w-full bg-gradient-to-r from-[var(--accent)]/20 via-blue-900/10 to-[var(--accent)]/20"></div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-[#050505] to-transparent opacity-60"></div>
-                    <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20"></div>
+                    <svg aria-hidden="true" className="absolute inset-0 w-full h-full opacity-20 pointer-events-none">
+                        <filter id="profile-banner-noise">
+                            <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch" />
+                        </filter>
+                        <rect width="100%" height="100%" filter="url(#profile-banner-noise)" />
+                    </svg>
                 </div>
                 <div className="px-8 pb-8 relative">
                     <div className="relative -mt-10 flex flex-col md:flex-row gap-6 items-end group">
@@ -839,13 +1008,17 @@ export default function PublicProfile() {
             <BentoCard className="md:col-span-8 lg:col-span-4" title="Connect" icon={Share2} delay={0.4}>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <SocialLink
-                        href={profile.socials.github ? `github.com/${profile.socials.github}` : null}
+                        href={
+                            profile.socials?.github || profile.username
+                                ? `github.com/${profile.socials?.github || profile.username}`
+                                : null
+                        }
                         icon={Github}
                         label="GitHub"
                         platform="github"
                     />
                     <SocialLink
-                        href={profile.socials.twitter}
+                        href={profile.socials?.twitter}
                         icon={(props) => (
                             <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
                                 <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
@@ -854,8 +1027,13 @@ export default function PublicProfile() {
                         label="X / Twitter"
                         platform="twitter"
                     />
-                    <SocialLink href={profile.socials.linkedin} icon={Briefcase} label="LinkedIn" platform="linkedin" />
-                    <SocialLink href={profile.socials.website} icon={Globe} label="Website" platform="website" />
+                    <SocialLink
+                        href={profile.socials?.linkedin}
+                        icon={Briefcase}
+                        label="LinkedIn"
+                        platform="linkedin"
+                    />
+                    <SocialLink href={profile.socials?.website} icon={Globe} label="Website" platform="website" />
                 </div>
             </BentoCard>
 
@@ -1059,7 +1237,7 @@ export default function PublicProfile() {
                                         }}
                                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                                             (profile.endorsements || []).some(
-                                                (e) => e.projectId === project.id && e.fromUid === user?.id
+                                                (e) => e.projectId === project.id && e.fromUid === currentUser?.id
                                             )
                                                 ? 'bg-[var(--accent)] text-white'
                                                 : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white border border-white/10'
@@ -1067,7 +1245,7 @@ export default function PublicProfile() {
                                     >
                                         <ShieldCheck size={14} />
                                         {(profile.endorsements || []).some(
-                                            (e) => e.projectId === project.id && e.fromUid === user?.id
+                                            (e) => e.projectId === project.id && e.fromUid === currentUser?.id
                                         )
                                             ? 'Vouched'
                                             : 'Vouch'}

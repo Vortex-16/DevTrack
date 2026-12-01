@@ -35,42 +35,37 @@ const getResume = async (req, res, next) => {
                 basics: { phone: '', linkedin: '', website: '', summary: '', location: '' },
                 experience: [],
                 education: [],
-                education: [],
                 skills: [], // custom/manual skills
                 achievements: [],
                 selectedProjectIds: [],
                 selectedSkillNames: [], // from verified list
-                template: 'modern'
             };
         }
 
         // 2. Hydrate Selected Projects
-        // If we have selected IDs, we should fetch those specific projects 
+        // If we have selected IDs, we should fetch those specific projects
         // to ensure we display up-to-date stats (commits, description)
         let hydratedProjects = [];
         if (resumeData.selectedProjectIds && resumeData.selectedProjectIds.length > 0) {
-            // Firestore 'in' query supports max 10/30 items. 
+            // Firestore 'in' query supports max 10/30 items.
             // If user has many, we might need multiple queries or just fetch all active and filter.
             // Fetching all user projects is safer/easier since N is small (<100 typ).
 
-            const projectsSnapshot = await collections.projects()
-                .where('uid', '==', userId)
-                .get();
+            const projectsSnapshot = await collections.projects().where('uid', '==', userId).get();
 
-            const allProjects = projectsSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+            const allProjects = projectsSnapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
 
             // Filter and sort by selection order if possible, or just verified list
-            hydratedProjects = allProjects.filter(p => resumeData.selectedProjectIds.includes(p.id));
+            hydratedProjects = allProjects.filter((p) => resumeData.selectedProjectIds.includes(p.id));
         }
 
         res.status(200).json({
             success: true,
             data: {
                 ...resumeData,
-                projects: hydratedProjects
-            }
+                projects: hydratedProjects,
+            },
         });
-
     } catch (error) {
         next(error);
     }
@@ -83,7 +78,19 @@ const getResume = async (req, res, next) => {
 const saveResume = async (req, res, next) => {
     try {
         const { userId } = req.auth;
-        const { basics, experience, education, skills, achievements, selectedProjectIds, selectedSkillNames, template, documentType, theme, layoutOrder } = req.body;
+        const {
+            basics,
+            experience,
+            education,
+            skills,
+            achievements,
+            selectedProjectIds,
+            selectedSkillNames,
+            template,
+            documentType,
+            theme,
+            layoutOrder,
+        } = req.body;
 
         const resumeData = {
             uid: userId,
@@ -98,8 +105,7 @@ const saveResume = async (req, res, next) => {
             achievements: achievements || [],
             selectedProjectIds: selectedProjectIds || [],
             selectedSkillNames: selectedSkillNames || [],
-            template: template || 'modern',
-            updatedAt: new Date().toISOString()
+            updatedAt: new Date().toISOString(),
         };
 
         // Upsert
@@ -108,9 +114,8 @@ const saveResume = async (req, res, next) => {
         res.status(200).json({
             success: true,
             message: 'Resume saved successfully',
-            data: resumeData
+            data: resumeData,
         });
-
     } catch (error) {
         next(error);
     }
@@ -131,11 +136,8 @@ const generateSummary = async (req, res, next) => {
         const userData = userDoc.data();
 
         // Fetch Top Projects (Verified)
-        const projectsSnapshot = await collections.projects()
-            .where('uid', '==', userId)
-            .limit(5)
-            .get();
-        const projects = projectsSnapshot.docs.map(d => d.data());
+        const projectsSnapshot = await collections.projects().where('uid', '==', userId).limit(5).get();
+        const projects = projectsSnapshot.docs.map((d) => d.data());
 
         const skills = userData.verifiedSkills || [];
 
@@ -147,7 +149,7 @@ const generateSummary = async (req, res, next) => {
 
         res.status(200).json({
             success: true,
-            data: { summary: result.summary }
+            data: { summary: result.summary },
         });
     } catch (error) {
         next(error);
@@ -157,5 +159,5 @@ const generateSummary = async (req, res, next) => {
 module.exports = {
     getResume,
     saveResume,
-    generateSummary
+    generateSummary,
 };

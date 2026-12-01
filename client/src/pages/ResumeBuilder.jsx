@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence, Reorder } from 'framer-motion';
+import { Reorder } from 'framer-motion';
 import ResumePaper from '../components/ResumePaper';
 import {
     Save,
@@ -7,8 +7,6 @@ import {
     Plus,
     Trash2,
     GripVertical,
-    ChevronDown,
-    ChevronUp,
     FileText,
     Briefcase,
     GraduationCap,
@@ -24,7 +22,6 @@ import {
     Sparkles,
     Loader2,
     Palette,
-    Type,
 } from 'lucide-react';
 import { Linkedin, Github } from '../components/ui/BrandIcons';
 import ProfessionalLoader from '../components/ui/ProfessionalLoader';
@@ -992,62 +989,72 @@ export default function ResumeBuilder() {
                         </h2>
 
                         {/* Selected Projects (Drag to Reorder) */}
-                        {resumeData.selectedProjectIds.length > 0 && (
+                        {resumeData.selectedProjectIds.some((id) => availableProjects.some((p) => p.id === id)) && (
                             <div className="mb-4 space-y-2">
                                 <label className="text-xs text-cyan-400 font-medium uppercase">
                                     Selected (Drag to Reorder)
                                 </label>
                                 <Reorder.Group
                                     axis="y"
-                                    values={resumeData.selectedProjectIds}
-                                    onReorder={(newOrder) =>
-                                        setResumeData({ ...resumeData, selectedProjectIds: newOrder })
-                                    }
+                                    values={resumeData.selectedProjectIds.filter((id) =>
+                                        availableProjects.some((p) => p.id === id)
+                                    )}
+                                    onReorder={(newOrder) => {
+                                        const hiddenIds = resumeData.selectedProjectIds.filter(
+                                            (id) => !availableProjects.some((p) => p.id === id)
+                                        );
+                                        setResumeData({
+                                            ...resumeData,
+                                            selectedProjectIds: [...newOrder, ...hiddenIds],
+                                        });
+                                    }}
                                     className="space-y-2"
                                 >
-                                    {resumeData.selectedProjectIds.map((id) => {
-                                        const proj = availableProjects.find((p) => p.id === id);
-                                        if (!proj) return null;
-                                        return (
-                                            <Reorder.Item
-                                                key={id}
-                                                value={id}
-                                                className="cursor-grab active:cursor-grabbing"
-                                            >
-                                                <div className="p-3 rounded-lg border bg-cyan-900/20 border-cyan-500/50 flex justify-between items-center group">
-                                                    <div className="flex items-center gap-3">
-                                                        <GripVertical
-                                                            size={14}
-                                                            className="text-cyan-600/50 group-hover:text-cyan-400"
-                                                        />
-                                                        <div>
-                                                            <div className="font-bold text-sm text-slate-200">
-                                                                {proj.name}
-                                                            </div>
-                                                            <div className="text-xs text-slate-500">
-                                                                {proj.technologies?.slice(0, 3).join(', ')}
+                                    {resumeData.selectedProjectIds
+                                        .filter((id) => availableProjects.some((p) => p.id === id))
+                                        .map((id) => {
+                                            const proj = availableProjects.find((p) => p.id === id);
+                                            return (
+                                                <Reorder.Item
+                                                    key={id}
+                                                    value={id}
+                                                    className="cursor-grab active:cursor-grabbing"
+                                                >
+                                                    <div className="p-3 rounded-lg border bg-cyan-900/20 border-cyan-500/50 flex justify-between items-center group">
+                                                        <div className="flex items-center gap-3">
+                                                            <GripVertical
+                                                                size={14}
+                                                                className="text-cyan-600/50 group-hover:text-cyan-400"
+                                                            />
+                                                            <div>
+                                                                <div className="font-bold text-sm text-slate-200">
+                                                                    {proj.name}
+                                                                </div>
+                                                                <div className="text-xs text-slate-500">
+                                                                    {proj.technologies?.slice(0, 3).join(', ')}
+                                                                </div>
                                                             </div>
                                                         </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation(); // Prevent drag start
+                                                                setResumeData({
+                                                                    ...resumeData,
+                                                                    selectedProjectIds:
+                                                                        resumeData.selectedProjectIds.filter(
+                                                                            (pid) => pid !== id
+                                                                        ),
+                                                                });
+                                                            }}
+                                                            className="text-cyan-400 hover:text-red-400 p-1"
+                                                        >
+                                                            <CheckCircle2 size={16} />
+                                                        </button>
                                                     </div>
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation(); // Prevent drag start
-                                                            setResumeData({
-                                                                ...resumeData,
-                                                                selectedProjectIds:
-                                                                    resumeData.selectedProjectIds.filter(
-                                                                        (pid) => pid !== id
-                                                                    ),
-                                                            });
-                                                        }}
-                                                        className="text-cyan-400 hover:text-red-400 p-1"
-                                                    >
-                                                        <CheckCircle2 size={16} />
-                                                    </button>
-                                                </div>
-                                            </Reorder.Item>
-                                        );
-                                    })}
+                                                </Reorder.Item>
+                                            );
+                                        })}
                                 </Reorder.Group>
                             </div>
                         )}

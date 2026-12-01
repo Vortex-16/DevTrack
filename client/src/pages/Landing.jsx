@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { SignInButton } from '@clerk/clerk-react';
 import { publicApi } from '../services/api';
@@ -13,10 +13,8 @@ import {
     Flame,
     TrendingUp,
     ChevronDown,
-    CheckCircle2,
     ArrowRight,
     Star,
-    GitFork,
     Users,
     Award,
     Terminal,
@@ -29,12 +27,10 @@ import {
     Layers,
     Check,
     X,
-    Cpu,
     ExternalLink,
     ChevronRight,
 } from 'lucide-react';
 import { Github, Linkedin } from '../components/ui/BrandIcons';
-import { motion, AnimatePresence } from 'framer-motion';
 
 // Team members specification
 const teamMembers = [

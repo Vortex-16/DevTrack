@@ -2134,7 +2134,7 @@ Return ONLY the JSON, no other text.`;
             const commits = r.commitsThisWeek || 0;
             const stars = r.stars || 0;
             const clones = r.clones || 0;
-            let stateHint = 'UNKNOWN';
+            let stateHint;
             if (commits === 0) stateHint = 'DORMANT';
             else if (/auth|token|password|secret|env|api_key|crypto|jwt|session/.test(msgs))
                 stateHint = 'SECURITY_SENSITIVE';
@@ -2350,42 +2350,6 @@ ${repoLines}`;
                 scoringNote: 'Scores computed from raw metrics in fallback mode. AI-enhanced scoring unavailable.',
             },
             narrative: `Fallback mode active. ${weeklyCommits} commits recorded across ${repoList.length} repositories over ${weeklyStats?.weekly?.activeDays ?? 0} active days. Manual review recommended.`,
-        };
-
-        console.error('All PDF API keys failed. Returning fallback elite insights.', lastError);
-        return {
-            dashboard: {
-                momentum: 'STABLE →',
-                kpis: { commitsDelta: '+0%', prsDelta: '+0%', focusScore: 75, collaborationScore: 70 },
-                biggestWin: 'Maintained baseline contribution velocity despite API failure.',
-                biggestRisk: 'AI intelligence pipeline offline, manual review required.',
-                strategicFocus: 'Restore API connectivity for deeper analytics.',
-            },
-            intelligence: {
-                workConsistency: { status: 'Stable', interpretation: 'Standard operating capacity.', trend: '→' },
-                focusAnalysis: { status: 'Stable', interpretation: 'Focus metrics unavailable.', trend: '→' },
-                collaboration: {
-                    status: 'Warning',
-                    interpretation: 'Collaboration signals could not be parsed.',
-                    trend: '↓',
-                },
-                documentation: { status: 'Stable', interpretation: 'Documentation analysis skipped.', trend: '→' },
-            },
-            repositories: {},
-            security: [
-                {
-                    issue: 'Fallback Security Mode',
-                    severity: 'Low',
-                    confidence: 'Low',
-                    suggestion: 'Manually run dependency audits.',
-                },
-            ],
-            narrative:
-                "This week's intelligence report was generated in fallback mode due to AI connectivity issues. Base metrics indicate stable progression, but deep strategic insights and repository-level tracking are temporarily suspended. Focus on core deliverables and manual code reviews until full telemetry is restored.",
-            globalScore: {
-                total: 75,
-                breakdown: { consistency: 75, velocity: 75, security: 75, oss: 75 },
-            },
         };
     }
 

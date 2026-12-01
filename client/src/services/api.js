@@ -238,7 +238,8 @@ export const leetCodeApi = {
 };
 
 export const publicApi = {
-    getProfile: (username) => api.get(`/public/profile/${username}`),
+    getProfile: (username) =>
+        api.get(`/public/profile/${encodeURIComponent(username)}`, { params: { _t: Date.now() } }),
     getPlatformStats: () => api.get('/public/stats'),
 };
 

@@ -624,7 +624,7 @@ function CSTriviaCard({ compact }) {
                 try {
                     const cachedParsed = JSON.parse(cached);
                     const { data, timestamp } = cachedParsed;
-                    if (Date.now() - timestamp < CACHE_DURATION && !forceRefresh) {
+                    if (Date.now() - timestamp < CACHE_DURATION) {
                         setTrivia(data);
                         setLoading(false);
                         return;
