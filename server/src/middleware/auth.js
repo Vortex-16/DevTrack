@@ -5,6 +5,55 @@
 
 const { clerkClient } = require('@clerk/clerk-sdk-node');
 const { APIError } = require('./errorHandler');
+const { collections } = require('../config/firebase');
+
+const ALIAS_CACHE_TTL_MS = 5 * 60 * 1000;
+const canonicalUserCache = new Map();
+
+const clearCanonicalUserCache = (clerkUserId) => {
+    if (clerkUserId) {
+        canonicalUserCache.delete(clerkUserId);
+    }
+};
+
+/**
+ * Resolve a Clerk userId (from either dev or prod Clerk instance) to the
+ * canonical Firestore user document ID using direct lookup or clerkAliases.
+ */
+const resolveCanonicalUserId = async (clerkUserId) => {
+    if (!clerkUserId) return clerkUserId;
+
+    const cached = canonicalUserCache.get(clerkUserId);
+    if (cached && cached.expiresAt > Date.now()) {
+        return cached.canonicalId;
+    }
+
+    try {
+        const usersRef = collections.users();
+        const directSnap = await usersRef.doc(clerkUserId).get();
+        if (directSnap.exists) {
+            canonicalUserCache.set(clerkUserId, {
+                canonicalId: clerkUserId,
+                expiresAt: Date.now() + ALIAS_CACHE_TTL_MS,
+            });
+            return clerkUserId;
+        }
+
+        const aliasSnap = await usersRef.where('clerkAliases', 'array-contains', clerkUserId).limit(1).get();
+        if (!aliasSnap.empty) {
+            const canonicalId = aliasSnap.docs[0].id;
+            canonicalUserCache.set(clerkUserId, {
+                canonicalId,
+                expiresAt: Date.now() + ALIAS_CACHE_TTL_MS,
+            });
+            return canonicalId;
+        }
+    } catch {
+        // Fallback cleanly if Firebase is not initialized (e.g. unit tests) or transient read error
+    }
+
+    return clerkUserId;
+};
 
 /**
  * Middleware to verify Clerk authentication
@@ -27,10 +76,12 @@ const requireAuth = async (req, res, next) => {
         // Verify the session token with Clerk
         try {
             const sessionClaims = await clerkClient.verifyToken(token, { clockSkewInMs: 60000 });
+            const canonicalUserId = await resolveCanonicalUserId(sessionClaims.sub);
 
             // Attach user info to request
             req.auth = {
-                userId: sessionClaims.sub,
+                userId: canonicalUserId,
+                clerkUserId: sessionClaims.sub,
                 sessionId: sessionClaims.sid,
                 claims: sessionClaims,
             };
@@ -62,8 +113,10 @@ const optionalAuth = async (req, res, next) => {
 
         try {
             const sessionClaims = await clerkClient.verifyToken(token, { clockSkewInMs: 60000 });
+            const canonicalUserId = await resolveCanonicalUserId(sessionClaims.sub);
             req.auth = {
-                userId: sessionClaims.sub,
+                userId: canonicalUserId,
+                clerkUserId: sessionClaims.sub,
                 sessionId: sessionClaims.sid,
                 claims: sessionClaims,
             };
@@ -80,4 +133,6 @@ const optionalAuth = async (req, res, next) => {
 module.exports = {
     requireAuth,
     optionalAuth,
+    resolveCanonicalUserId,
+    clearCanonicalUserCache,
 };

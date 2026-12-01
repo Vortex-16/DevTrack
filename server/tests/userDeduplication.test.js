@@ -189,12 +189,28 @@ test('UserManager.mergeUserRecords: Migrates child collections and deletes dupli
     assert.equal(result.migratedCounts.logs, 1, 'Log from user_source should be migrated');
     assert.equal(result.migratedCounts.projects, 1, 'Project from user_source should be migrated');
 
-    // Check merged user tier is PRO
+    // Check merged user tier is PRO and duplicate ID is preserved in clerkAliases
     assert.equal(inMemoryData.users['user_target'].tier, TIERS.PRO);
+    assert.ok(inMemoryData.users['user_target'].clerkAliases.includes('user_source'));
     // Duplicate user should be deleted
     assert.equal(inMemoryData.users['user_source'], undefined);
     // Log uid should now point to user_target
     assert.equal(inMemoryData.logs['log_1'].uid, 'user_target');
     // Project uid should now point to user_target
     assert.equal(inMemoryData.projects['proj_1'].uid, 'user_target');
+});
+
+test('UserEntity.mergeWith: Preserves clerkAliases from both canonical and duplicate records', () => {
+    const canonical = new UserEntity(
+        { email: 'dev@example.com', clerkAliases: ['user_old_dev'] },
+        'user_prod'
+    );
+    const duplicate = new UserEntity(
+        { email: 'dev@example.com', clerkAliases: ['user_other_dev'] },
+        'user_dev'
+    );
+
+    const merged = canonical.mergeWith(duplicate);
+    assert.deepEqual(merged.clerkAliases.sort(), ['user_dev', 'user_old_dev', 'user_other_dev']);
+    assert.equal(merged.clerkAliases.includes('user_prod'), false);
 });
