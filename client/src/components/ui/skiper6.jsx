@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Github, Linkedin, ExternalLink, Sparkles } from 'lucide-react';
+import { ExternalLink, Sparkles } from 'lucide-react';
+import { Github, Linkedin } from './BrandIcons';
 import { cn } from '@/lib/utils';
 
 const defaultMembers = [

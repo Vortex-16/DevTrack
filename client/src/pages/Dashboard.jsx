@@ -12,7 +12,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useUser } from '@clerk/clerk-react';
 import {
     Brain,
-    Github,
     GitCommitHorizontal,
     Lightbulb,
     BookOpen,
@@ -24,6 +23,7 @@ import {
     Download,
     Globe,
 } from 'lucide-react';
+import { Github } from '../components/ui/BrandIcons';
 import { useCache } from '../context/CacheContext';
 import { ReactLenis } from 'lenis/react';
 import Skeleton, { SkeletonCard, SkeletonActivity, SkeletonStats } from '../components/ui/Skeleton';

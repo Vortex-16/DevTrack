@@ -89,7 +89,8 @@ test('paymentController.handleWebhook rejects requests without stripe-signature 
     await paymentController.handleWebhook(mockReq, mockRes, mockNext);
 
     assert.equal(responseStatus, 400);
-    assert.ok(String(responseBody).includes('Missing stripe-signature header'));
+    assert.equal(responseBody?.success, false);
+    assert.ok(String(responseBody?.error).includes('Webhook'));
 });
 
 test('PaymentService: _handleCheckoutCompleted upgrades tier and stores payment records', async () => {

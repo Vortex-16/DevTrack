@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    Github,
     MapPin,
     Calendar,
     Code2,
@@ -32,6 +31,7 @@ import {
     Flame,
     Activity,
 } from 'lucide-react';
+import { Github } from '../components/ui/BrandIcons';
 import ProfessionalLoader from '../components/ui/ProfessionalLoader';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
@@ -572,23 +572,37 @@ const BentoCard = ({ children, className = '', title, icon: Icon, delay = 0 }) =
     </motion.div>
 );
 
+const isAllowedHost = (urlStr, allowedHosts) => {
+    try {
+        const parsed = new URL(urlStr.startsWith('http') ? urlStr : `https://${urlStr}`);
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+        const host = parsed.hostname.toLowerCase();
+        return allowedHosts.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
+    } catch {
+        return false;
+    }
+};
+
 const SocialLink = ({ href, icon: Icon, label, platform }) => {
     if (!href) return null;
 
-    // Normalize URL
-    let url = href;
-    if (!href.startsWith('http')) {
-        const cleanHref = href.replace('@', '').trim();
-        if (platform === 'twitter' && !href.includes('twitter.com') && !href.includes('x.com')) {
+    // Normalize URL safely via hostname validation
+    let url = href.trim();
+    if (!/^https?:\/\//i.test(url)) {
+        const cleanHref = url.replace(/^@+/, '');
+        if (platform === 'twitter' && !isAllowedHost(cleanHref, ['twitter.com', 'x.com'])) {
             url = `https://x.com/${cleanHref}`;
-        } else if (platform === 'linkedin' && !href.includes('linkedin.com')) {
+        } else if (platform === 'linkedin' && !isAllowedHost(cleanHref, ['linkedin.com'])) {
             url = `https://linkedin.com/in/${cleanHref}`;
-        } else if (platform === 'github' && !href.includes('github.com')) {
+        } else if (platform === 'github' && !isAllowedHost(cleanHref, ['github.com'])) {
             url = `https://github.com/${cleanHref}`;
         } else {
-            url = `https://${href}`;
+            url = `https://${cleanHref}`;
         }
     }
+
+    // Block non-http(s) schemes (e.g. javascript:, data:)
+    if (!/^https?:\/\//i.test(url)) return null;
 
     return (
         <motion.a

@@ -588,7 +588,10 @@ Each repo insight must be UNIQUE and directly reference its actual commit messag
             const lowerMsg = userMessage.toLowerCase();
 
             // Identity Interceptor (Enhanced)
-            if (/who.*creat|who.*made|your.*creator|who.*built|who.*develop/i.test(lowerMsg)) {
+            if (
+                (/\bwho\b/i.test(lowerMsg) && /\b(creat|made|built|develop)/i.test(lowerMsg)) ||
+                /your\s+creator/i.test(lowerMsg)
+            ) {
                 return {
                     success: true,
                     message: `## 🚀 About Me

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence, Reorder } from 'framer-motion'
-import ResumePaper from '../components/ResumePaper'
+import { useState, useEffect } from 'react';
+import { motion, AnimatePresence, Reorder } from 'framer-motion';
+import ResumePaper from '../components/ResumePaper';
 import {
     Save,
     Download,
@@ -17,21 +17,20 @@ import {
     MapPin,
     Mail,
     Globe,
-    Linkedin,
     Phone,
-    Github,
     CheckCircle2,
     Trophy,
     Link as LinkIcon,
     Sparkles,
     Loader2,
     Palette,
-    Type
-} from 'lucide-react'
-import ProfessionalLoader from '../components/ui/ProfessionalLoader'
-import { resumeApi, projectsApi, authApi } from '../services/api'
-import confetti from 'canvas-confetti'
-import { generateResumeDocx } from '../utils/docxExport'
+    Type,
+} from 'lucide-react';
+import { Linkedin, Github } from '../components/ui/BrandIcons';
+import ProfessionalLoader from '../components/ui/ProfessionalLoader';
+import { resumeApi, projectsApi, authApi } from '../services/api';
+import confetti from 'canvas-confetti';
+import { generateResumeDocx } from '../utils/docxExport';
 
 // ==========================================
 // PREVIEW COMPONENT (The "God Level" Resume)
@@ -39,11 +38,15 @@ import { generateResumeDocx } from '../utils/docxExport'
 // ==========================================
 const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
     return (
-        <div id="resume-preview" className="relative bg-white text-slate-800 w-[210mm] min-h-[297mm] p-0 shadow-2xl mx-auto origin-top transform scale-[0.6] lg:scale-[0.75] xl:scale-[0.85] transition-transform duration-300 print:transform-none print:scale-100 print:shadow-none print:m-0 print:w-full print:h-auto font-sans overflow-hidden">
-
+        <div
+            id="resume-preview"
+            className="relative bg-white text-slate-800 w-[210mm] min-h-[297mm] p-0 shadow-2xl mx-auto origin-top transform scale-[0.6] lg:scale-[0.75] xl:scale-[0.85] transition-transform duration-300 print:transform-none print:scale-100 print:shadow-none print:m-0 print:w-full print:h-auto font-sans overflow-hidden"
+        >
             {/* Visual Page Break Guide (Screen Only) */}
             <div className="absolute top-[297mm] left-0 w-full border-b-2 border-red-400 border-dashed opacity-50 pointer-events-none print:hidden z-50 flex items-end justify-end pr-2 pb-1">
-                <span className="text-[10px] text-red-500 font-bold uppercase tracking-widest bg-white/80 px-1 rounded">End of Page 1</span>
+                <span className="text-[10px] text-red-500 font-bold uppercase tracking-widest bg-white/80 px-1 rounded">
+                    End of Page 1
+                </span>
             </div>
 
             {/* Header Block (Full Width) */}
@@ -52,17 +55,23 @@ const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
                     {data.basics.name}
                 </h1>
                 <p className="text-xl text-slate-600 font-medium tracking-wide mb-6">
-                    {data.basics.headline || "Full Stack Developer"}
+                    {data.basics.headline || 'Full Stack Developer'}
                 </p>
 
                 <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-slate-600">
                     {data.basics.email && (
-                        <a href={`mailto:${data.basics.email}`} className="flex items-center gap-2 hover:text-cyan-600 transition-colors">
+                        <a
+                            href={`mailto:${data.basics.email}`}
+                            className="flex items-center gap-2 hover:text-cyan-600 transition-colors"
+                        >
                             <Mail size={16} className="text-slate-900" /> {data.basics.email}
                         </a>
                     )}
                     {data.basics.phone && (
-                        <a href={`tel:${data.basics.phone}`} className="flex items-center gap-2 hover:text-cyan-600 transition-colors">
+                        <a
+                            href={`tel:${data.basics.phone}`}
+                            className="flex items-center gap-2 hover:text-cyan-600 transition-colors"
+                        >
                             <Phone size={16} className="text-slate-900" /> {data.basics.phone}
                         </a>
                     )}
@@ -73,32 +82,47 @@ const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
                     )}
                     {data.basics.linkedin && (
                         <a
-                            href={data.basics.linkedin.startsWith('http') ? data.basics.linkedin : `https://${data.basics.linkedin}`}
+                            href={
+                                data.basics.linkedin.startsWith('http')
+                                    ? data.basics.linkedin
+                                    : `https://${data.basics.linkedin}`
+                            }
                             target="_blank"
                             rel="noreferrer"
                             className="flex items-center gap-2 hover:text-cyan-600 transition-colors"
                         >
-                            <Linkedin size={16} className="text-slate-900" /> {data.basics.linkedin.replace(/^https?:\/\//, '')}
+                            <Linkedin size={16} className="text-slate-900" />{' '}
+                            {data.basics.linkedin.replace(/^https?:\/\//, '')}
                         </a>
                     )}
                     {data.basics.github && (
                         <a
-                            href={data.basics.github.startsWith('http') ? data.basics.github : `https://${data.basics.github}`}
+                            href={
+                                data.basics.github.startsWith('http')
+                                    ? data.basics.github
+                                    : `https://${data.basics.github}`
+                            }
                             target="_blank"
                             rel="noreferrer"
                             className="flex items-center gap-2 hover:text-cyan-600 transition-colors"
                         >
-                            <Github size={16} className="text-slate-900" /> {data.basics.github.replace(/^https?:\/\//, '')}
+                            <Github size={16} className="text-slate-900" />{' '}
+                            {data.basics.github.replace(/^https?:\/\//, '')}
                         </a>
                     )}
                     {data.basics.website && (
                         <a
-                            href={data.basics.website.startsWith('http') ? data.basics.website : `https://${data.basics.website}`}
+                            href={
+                                data.basics.website.startsWith('http')
+                                    ? data.basics.website
+                                    : `https://${data.basics.website}`
+                            }
                             target="_blank"
                             rel="noreferrer"
                             className="flex items-center gap-2 hover:text-cyan-600 transition-colors"
                         >
-                            <Globe size={16} className="text-slate-900" /> {data.basics.website.replace(/^https?:\/\//, '')}
+                            <Globe size={16} className="text-slate-900" />{' '}
+                            {data.basics.website.replace(/^https?:\/\//, '')}
                         </a>
                     )}
                 </div>
@@ -106,10 +130,8 @@ const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
 
             {/* Main Content Grid */}
             <div className="grid grid-cols-12 gap-8 px-10 pb-10 min-h-[800px] print:block print:px-8">
-
                 {/* LEFT COLUMN (Span 4) - Float for Print */}
                 <div className="col-span-4 space-y-8 pr-6 border-r border-slate-200 relative print:w-[32%] print:float-left print:pr-4 print:border-r-2 print:border-slate-200">
-
                     {/* Education */}
                     {data.education.length > 0 && (
                         <section className="print:break-inside-avoid">
@@ -135,8 +157,11 @@ const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
                                 Verified Skills
                             </h3>
                             <div className="flex flex-wrap gap-2">
-                                {data.selectedSkillNames.map(name => (
-                                    <span key={name} className="font-semibold text-slate-800 text-sm border-b border-slate-200 pb-0.5">
+                                {data.selectedSkillNames.map((name) => (
+                                    <span
+                                        key={name}
+                                        className="font-semibold text-slate-800 text-sm border-b border-slate-200 pb-0.5"
+                                    >
                                         {name}
                                     </span>
                                 ))}
@@ -148,7 +173,10 @@ const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
                                     <h4 className="text-xs font-bold text-slate-400 uppercase mb-2">Additional</h4>
                                     <div className="flex flex-wrap gap-2">
                                         {data.skills.map((skill, i) => (
-                                            <span key={i} className="text-xs text-slate-600 bg-slate-50 px-2 py-1 rounded border border-slate-100">
+                                            <span
+                                                key={i}
+                                                className="text-xs text-slate-600 bg-slate-50 px-2 py-1 rounded border border-slate-100"
+                                            >
                                                 {skill}
                                             </span>
                                         ))}
@@ -188,16 +216,13 @@ const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
 
                 {/* RIGHT COLUMN (Span 8) - Float for Print */}
                 <div className="col-span-8 space-y-8 print:w-[65%] print:float-right print:pl-4">
-
                     {/* Summary */}
                     {data.basics.summary && (
                         <section className="print:break-inside-avoid">
                             <h3 className="text-sm font-bold uppercase tracking-widest text-slate-500 mb-4 border-b border-slate-200 pb-2">
                                 Professional Profile
                             </h3>
-                            <p className="text-sm leading-relaxed text-slate-700 text-justify">
-                                {data.basics.summary}
-                            </p>
+                            <p className="text-sm leading-relaxed text-slate-700 text-justify">{data.basics.summary}</p>
                         </section>
                     )}
 
@@ -212,7 +237,9 @@ const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
                                     <div key={i} className="group print:break-inside-avoid">
                                         <div className="flex justify-between items-baseline mb-1">
                                             <h4 className="text-lg font-bold text-slate-900">{exp.role}</h4>
-                                            <span className="text-sm font-medium text-slate-500 ml-4">{exp.startDate} – {exp.endDate}</span>
+                                            <span className="text-sm font-medium text-slate-500 ml-4">
+                                                {exp.startDate} – {exp.endDate}
+                                            </span>
                                         </div>
                                         <div className="text-sm font-semibold text-slate-600 mb-2">{exp.company}</div>
                                         <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line pl-1 border-l-2 border-slate-100">
@@ -236,7 +263,10 @@ const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
 
                             <div className="space-y-8">
                                 {projects.map((proj) => (
-                                    <div key={proj.id} className="relative pl-4 border-l-2 border-slate-200 print:break-inside-avoid">
+                                    <div
+                                        key={proj.id}
+                                        className="relative pl-4 border-l-2 border-slate-200 print:break-inside-avoid"
+                                    >
                                         <div className="flex justify-between items-baseline mb-2">
                                             <h4 className="text-lg font-bold text-slate-900">{proj.name}</h4>
                                             <div className="flex gap-2">
@@ -254,7 +284,12 @@ const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
 
                                         <div className="flex gap-4 text-xs font-medium text-slate-500">
                                             {proj.repositoryUrl && (
-                                                <a href={proj.repositoryUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-cyan-600 transition-colors">
+                                                <a
+                                                    href={proj.repositoryUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="flex items-center gap-1 hover:text-cyan-600 transition-colors"
+                                                >
                                                     <Github size={12} /> Source Available
                                                 </a>
                                             )}
@@ -270,18 +305,18 @@ const OldResumePaper = ({ data, projects, verifiedSkills = [] }) => {
                 </div>
             </div>
         </div>
-    )
-}
+    );
+};
 
 // ==========================================
 // MAIN BUILDER PAGE
 // ==========================================
 export default function ResumeBuilder() {
-    const [loading, setLoading] = useState(true)
-    const [saving, setSaving] = useState(false)
-    const [generatingSummary, setGeneratingSummary] = useState(false)
-    const [activeTab, setActiveTab] = useState('basics') // basics, experience, education, projects, skills
-    const [mobileTab, setMobileTab] = useState('editor') // 'editor' | 'preview'
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [generatingSummary, setGeneratingSummary] = useState(false);
+    const [activeTab, setActiveTab] = useState('basics'); // basics, experience, education, projects, skills
+    const [mobileTab, setMobileTab] = useState('editor'); // 'editor' | 'preview'
 
     // Core Data State
     const [resumeData, setResumeData] = useState({
@@ -294,56 +329,54 @@ export default function ResumeBuilder() {
         achievements: [], // New Achievements array
         selectedProjectIds: [],
         selectedSkillNames: [],
-    })
-
-
+    });
 
     // Context Data (Available Projects/Skills)
-    const [availableProjects, setAvailableProjects] = useState([])
-    const [availableVerifiedSkills, setAvailableVerifiedSkills] = useState([])
-    const [user, setUser] = useState(null)
+    const [availableProjects, setAvailableProjects] = useState([]);
+    const [availableVerifiedSkills, setAvailableVerifiedSkills] = useState([]);
+    const [user, setUser] = useState(null);
 
     // Hydrated Projects for Preview
-    const [previewProjects, setPreviewProjects] = useState([])
+    const [previewProjects, setPreviewProjects] = useState([]);
 
     useEffect(() => {
-        loadData()
-    }, [])
+        loadData();
+    }, []);
 
     // Hydrate preview projects when selected IDs change - RESPECT ORDER
     useEffect(() => {
         if (availableProjects.length > 0) {
             // Map selected IDs to project objects to preserve order
             const hydration = resumeData.selectedProjectIds
-                .map(id => availableProjects.find(p => p.id === id))
+                .map((id) => availableProjects.find((p) => p.id === id))
                 .filter(Boolean); // Remove any undefined (deleted projects)
-            setPreviewProjects(hydration)
+            setPreviewProjects(hydration);
         }
-    }, [resumeData.selectedProjectIds, availableProjects])
+    }, [resumeData.selectedProjectIds, availableProjects]);
 
     const loadData = async () => {
         try {
-            setLoading(true)
+            setLoading(true);
 
             // Parallel fetches
             const [resumeRes, projectsRes, userRes] = await Promise.all([
                 resumeApi.get(),
                 projectsApi.getAll({ limit: 100 }), // Fetch all (or at least 100)
-                authApi.getMe()
-            ])
+                authApi.getMe(),
+            ]);
 
-            setUser(userRes.data.user)
+            setUser(userRes.data.user);
 
             // 1. Setup Resume Data
             // 1. Setup Resume Data
-            const backendData = resumeRes.data.data
+            const backendData = resumeRes.data.data;
 
             // Initialize Achievements with migration (String -> Object)
             if (!backendData.achievements) {
                 backendData.achievements = [];
             } else {
                 // Determine if migration is needed (if any element is a string)
-                backendData.achievements = backendData.achievements.map(a =>
+                backendData.achievements = backendData.achievements.map((a) =>
                     typeof a === 'string' ? { text: a, url: '' } : a
                 );
             }
@@ -351,27 +384,27 @@ export default function ResumeBuilder() {
             if (!backendData.theme) backendData.theme = { color: '#435260', font: 'font-sans' };
 
             // Ensure basics are populated if empty (First time load or missing fields)
-            if (!backendData.basics.name) backendData.basics.name = userRes.data.user.name || ''
-            if (!backendData.basics.email) backendData.basics.email = userRes.data.user.email || ''
-            if (!backendData.basics.location) backendData.basics.location = userRes.data.user.location || ''
+            if (!backendData.basics.name) backendData.basics.name = userRes.data.user.name || '';
+            if (!backendData.basics.email) backendData.basics.email = userRes.data.user.email || '';
+            if (!backendData.basics.location) backendData.basics.location = userRes.data.user.location || '';
 
             // Auto-generate Headline if missing
             if (!backendData.basics.headline) {
                 // Try to guess from top Verified Skill or default
                 const topSkill = userRes.data.user.verifiedSkills?.[0]?.name;
-                backendData.basics.headline = topSkill ? `${topSkill} Developer` : "Full Stack Developer";
+                backendData.basics.headline = topSkill ? `${topSkill} Developer` : 'Full Stack Developer';
             }
 
             // Auto-generate Headline if missing
             if (!backendData.basics.headline) {
                 // Try to guess from top Verified Skill or default
                 const topSkill = userRes.data.user.verifiedSkills?.[0]?.name;
-                backendData.basics.headline = topSkill ? `${topSkill} Developer` : "Full Stack Developer";
+                backendData.basics.headline = topSkill ? `${topSkill} Developer` : 'Full Stack Developer';
             }
 
             // Auto-fill Socials if missing in Resume but present in User Profile
             if (!backendData.basics.linkedin && userRes.data.user.socials?.linkedin) {
-                backendData.basics.linkedin = userRes.data.user.socials.linkedin
+                backendData.basics.linkedin = userRes.data.user.socials.linkedin;
             }
             if (!backendData.basics.github) {
                 if (userRes.data.user.githubUsername) {
@@ -382,24 +415,27 @@ export default function ResumeBuilder() {
             }
 
             // 2. Setup Available Projects (Verified sources)
-            const projects = projectsRes.data.data.projects || []
+            const projects = projectsRes.data.data.projects || [];
 
             // SORTING: Rank by Impact (Stars > Forks > User Commits)
             const sortedProjects = [...projects].sort((a, b) => {
                 const commitsA = a.userCommits || a.commits || 0;
                 const commitsB = b.userCommits || b.commits || 0;
 
-                const scoreA = ((a.githubData?.stars || 0) * 2) + ((a.githubData?.forks || 0) * 3) + (commitsA * 0.1);
-                const scoreB = ((b.githubData?.stars || 0) * 2) + ((b.githubData?.forks || 0) * 3) + (commitsB * 0.1);
+                const scoreA = (a.githubData?.stars || 0) * 2 + (a.githubData?.forks || 0) * 3 + commitsA * 0.1;
+                const scoreB = (b.githubData?.stars || 0) * 2 + (b.githubData?.forks || 0) * 3 + commitsB * 0.1;
                 return scoreB - scoreA;
             });
 
-            setAvailableProjects(sortedProjects)
+            setAvailableProjects(sortedProjects);
 
             // Auto-select top projects if none selected
-            if ((!backendData.selectedProjectIds || backendData.selectedProjectIds.length === 0) && sortedProjects.length > 0) {
+            if (
+                (!backendData.selectedProjectIds || backendData.selectedProjectIds.length === 0) &&
+                sortedProjects.length > 0
+            ) {
                 // Auto-select top 3 projects from the sorted list
-                const topProjects = sortedProjects.slice(0, 3).map(p => p.id);
+                const topProjects = sortedProjects.slice(0, 3).map((p) => p.id);
                 backendData.selectedProjectIds = topProjects;
             }
 
@@ -410,9 +446,9 @@ export default function ResumeBuilder() {
             // Always calculate counts from current project list to ensure proficiency dots are accurate
             if (projects.length > 0) {
                 const skillCounts = {};
-                projects.forEach(p => {
+                projects.forEach((p) => {
                     if (p.technologies && Array.isArray(p.technologies)) {
-                        p.technologies.forEach(tech => {
+                        p.technologies.forEach((tech) => {
                             skillCounts[tech] = (skillCounts[tech] || 0) + 1;
                         });
                     }
@@ -422,198 +458,219 @@ export default function ResumeBuilder() {
                     .map(([name, count]) => ({
                         name,
                         count,
-                        verified: true // Derived from verified projects
+                        verified: true, // Derived from verified projects
                     }))
                     .sort((a, b) => b.count - a.count);
             } else if (userVerifiedSkills.length > 0) {
                 // Fallback to DB skills if no projects (unlikely in this flow but safe)
-                validVerifiedSkills = userVerifiedSkills.filter(s => s.verified);
+                validVerifiedSkills = userVerifiedSkills.filter((s) => s.verified);
             }
 
-            setAvailableVerifiedSkills(validVerifiedSkills)
+            setAvailableVerifiedSkills(validVerifiedSkills);
 
             // Auto-select verified skills if none selected
-            if ((!backendData.selectedSkillNames || backendData.selectedSkillNames.length === 0) && validVerifiedSkills.length > 0) {
-                const verifiedNames = validVerifiedSkills.map(s => s.name);
+            if (
+                (!backendData.selectedSkillNames || backendData.selectedSkillNames.length === 0) &&
+                validVerifiedSkills.length > 0
+            ) {
+                const verifiedNames = validVerifiedSkills.map((s) => s.name);
                 backendData.selectedSkillNames = verifiedNames;
             }
 
-            setResumeData(backendData)
-
+            setResumeData(backendData);
         } catch (error) {
-            console.error('Failed to load builder:', error)
+            console.error('Failed to load builder:', error);
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
-    }
+    };
 
     const handleSave = async () => {
         try {
-            setSaving(true)
+            setSaving(true);
 
             // 1. Save to Database (Primary)
-            await resumeApi.save(resumeData)
+            await resumeApi.save(resumeData);
 
             // 2. Save to Local Storage (Backup/Offline)
-            localStorage.setItem('devtrack_resume_backup', JSON.stringify({
-                ...resumeData,
-                savedAt: new Date().toISOString()
-            }));
+            localStorage.setItem(
+                'devtrack_resume_backup',
+                JSON.stringify({
+                    ...resumeData,
+                    savedAt: new Date().toISOString(),
+                })
+            );
 
             confetti({
                 particleCount: 80,
                 spread: 60,
                 origin: { y: 0.9 },
-                colors: ['#22d3ee', '#ffffff'] // cyan & white
-            })
+                colors: ['#22d3ee', '#ffffff'], // cyan & white
+            });
         } catch (error) {
-            console.error('Save failed:', error)
+            console.error('Save failed:', error);
 
             // Fallback: Save to Local Storage on network error
             try {
-                localStorage.setItem('devtrack_resume_backup', JSON.stringify({
-                    ...resumeData,
-                    savedAt: new Date().toISOString(),
-                    offline: true
-                }));
-                alert("Network error. Saved locally to browser storage.");
+                localStorage.setItem(
+                    'devtrack_resume_backup',
+                    JSON.stringify({
+                        ...resumeData,
+                        savedAt: new Date().toISOString(),
+                        offline: true,
+                    })
+                );
+                alert('Network error. Saved locally to browser storage.');
             } catch (storageErr) {
-                console.error("Local storage failed:", storageErr);
+                console.error('Local storage failed:', storageErr);
             }
-
         } finally {
-            setSaving(false)
+            setSaving(false);
         }
-    }
+    };
 
     const handlePrint = () => {
-        window.print()
-    }
+        window.print();
+    };
 
     const handleGenerateSummary = async () => {
         try {
-            setGeneratingSummary(true)
+            setGeneratingSummary(true);
             const response = await resumeApi.generateSummary({
-                experience: resumeData.experience
-            })
+                experience: resumeData.experience,
+            });
 
             if (response.data.success) {
-                updateBasics('summary', response.data.data.summary)
+                updateBasics('summary', response.data.data.summary);
                 confetti({
                     particleCount: 50,
                     spread: 40,
                     origin: { x: 0.2, y: 0.5 },
-                    colors: ['#A855F7', '#ffffff'] // purple & white
-                })
+                    colors: ['#A855F7', '#ffffff'], // purple & white
+                });
             }
         } catch (error) {
-            console.error('Failed to generate summary:', error)
+            console.error('Failed to generate summary:', error);
         } finally {
-            setGeneratingSummary(false)
+            setGeneratingSummary(false);
         }
-    }
+    };
 
     // --- Form Handlers ---
 
     const updateBasics = (field, value) => {
-        setResumeData(prev => ({
+        setResumeData((prev) => ({
             ...prev,
-            basics: { ...prev.basics, [field]: value }
-        }))
-    }
+            basics: { ...prev.basics, [field]: value },
+        }));
+    };
 
     const addExperience = () => {
-        setResumeData(prev => ({
+        setResumeData((prev) => ({
             ...prev,
-            experience: [...prev.experience, { company: '', role: '', startDate: '', endDate: '', description: '' }]
-        }))
-    }
+            experience: [...prev.experience, { company: '', role: '', startDate: '', endDate: '', description: '' }],
+        }));
+    };
 
     const updateExperience = (index, field, value) => {
-        const newExp = [...resumeData.experience]
-        newExp[index][field] = value
-        setResumeData(prev => ({ ...prev, experience: newExp }))
-    }
+        const newExp = [...resumeData.experience];
+        newExp[index][field] = value;
+        setResumeData((prev) => ({ ...prev, experience: newExp }));
+    };
 
     const removeExperience = (index) => {
-        setResumeData(prev => ({
+        setResumeData((prev) => ({
             ...prev,
-            experience: prev.experience.filter((_, i) => i !== index)
-        }))
-    }
+            experience: prev.experience.filter((_, i) => i !== index),
+        }));
+    };
 
     const addEducation = () => {
-        setResumeData(prev => ({
+        setResumeData((prev) => ({
             ...prev,
-            education: [...prev.education, { school: '', degree: '', year: '' }]
-        }))
-    }
+            education: [...prev.education, { school: '', degree: '', year: '' }],
+        }));
+    };
 
     const updateEducation = (index, field, value) => {
-        const newEdu = [...resumeData.education]
-        newEdu[index][field] = value
-        setResumeData(prev => ({ ...prev, education: newEdu }))
-    }
+        const newEdu = [...resumeData.education];
+        newEdu[index][field] = value;
+        setResumeData((prev) => ({ ...prev, education: newEdu }));
+    };
 
     const removeEducation = (index) => {
-        setResumeData(prev => ({
+        setResumeData((prev) => ({
             ...prev,
-            education: prev.education.filter((_, i) => i !== index)
-        }))
-    }
+            education: prev.education.filter((_, i) => i !== index),
+        }));
+    };
 
     const toggleProject = (projectId) => {
-        setResumeData(prev => {
-            const current = prev.selectedProjectIds
+        setResumeData((prev) => {
+            const current = prev.selectedProjectIds;
             if (current.includes(projectId)) {
-                return { ...prev, selectedProjectIds: current.filter(id => id !== projectId) }
+                return { ...prev, selectedProjectIds: current.filter((id) => id !== projectId) };
             } else {
                 if (current.length >= 5) return prev; // Limit to 5
-                return { ...prev, selectedProjectIds: [...current, projectId] }
+                return { ...prev, selectedProjectIds: [...current, projectId] };
             }
-        })
-    }
+        });
+    };
 
     const toggleSkill = (skillName) => {
-        setResumeData(prev => {
-            const current = prev.selectedSkillNames
+        setResumeData((prev) => {
+            const current = prev.selectedSkillNames;
             if (current.includes(skillName)) {
-                return { ...prev, selectedSkillNames: current.filter(s => s !== skillName) }
+                return { ...prev, selectedSkillNames: current.filter((s) => s !== skillName) };
             } else {
-                return { ...prev, selectedSkillNames: [...current, skillName] }
+                return { ...prev, selectedSkillNames: [...current, skillName] };
             }
-        })
-    }
+        });
+    };
 
     const updateCustomSkills = (value) => {
-        const skillsArray = value.split(',').map(s => s.trim()).filter(Boolean)
-        setResumeData(prev => ({ ...prev, skills: skillsArray }))
-    }
+        const skillsArray = value
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+        setResumeData((prev) => ({ ...prev, skills: skillsArray }));
+    };
 
     const calculateAtsScore = () => {
-        let score = 88; 
+        let score = 88;
         if (resumeData.basics.summary?.length > 10) score += 4;
         if (resumeData.experience?.length > 0) score += 3;
         if (resumeData.selectedProjectIds?.length > 0) score += 3;
         if (resumeData.education?.length > 0) score += 1;
-        return Math.min(score, 99); 
+        return Math.min(score, 99);
     };
 
-
-    if (loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center"><ProfessionalLoader /></div>
+    if (loading)
+        return (
+            <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+                <ProfessionalLoader />
+            </div>
+        );
 
     return (
         <div className="min-h-screen bg-slate-950 text-slate-200 flex font-inter overflow-hidden pb-[60px] md:pb-0">
-
             {/* LEFT SIDEBAR (Controls) */}
-            <div className={`w-full md:w-[500px] flex-col border-r border-slate-800 bg-slate-950 h-screen z-10 print:hidden shadow-2xl ${mobileTab === 'editor' ? 'flex' : 'hidden md:flex'}`}>
+            <div
+                className={`w-full md:w-[500px] flex-col border-r border-slate-800 bg-slate-950 h-screen z-10 print:hidden shadow-2xl ${mobileTab === 'editor' ? 'flex' : 'hidden md:flex'}`}
+            >
                 {/* Header */}
                 <div className="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-900/50">
                     <div className="flex items-center gap-2">
                         <FileText className="text-cyan-400" size={20} />
                         <h1 className="font-bold">Builder</h1>
-                        <div className="ml-2 px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/30 rounded-full flex items-center gap-1 cursor-help group relative" title="ATS Score calculated dynamically. 99% is recommended by top recruiters.">
-                            <CheckCircle2 size={12} className="text-emerald-400 group-hover:scale-110 transition-transform" />
+                        <div
+                            className="ml-2 px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/30 rounded-full flex items-center gap-1 cursor-help group relative"
+                            title="ATS Score calculated dynamically. 99% is recommended by top recruiters."
+                        >
+                            <CheckCircle2
+                                size={12}
+                                className="text-emerald-400 group-hover:scale-110 transition-transform"
+                            />
                             <span className="text-xs font-bold text-emerald-400">ATS: {calculateAtsScore()}%</span>
                         </div>
                     </div>
@@ -642,7 +699,9 @@ export default function ResumeBuilder() {
                                 <Download size={14} /> PDF
                             </button>
                             <button
-                                onClick={() => generateResumeDocx(resumeData, previewProjects, availableVerifiedSkills, user)}
+                                onClick={() =>
+                                    generateResumeDocx(resumeData, previewProjects, availableVerifiedSkills, user)
+                                }
                                 title="Download Editable DOCX"
                                 className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded-md text-white transition-colors flex items-center gap-1.5 text-xs font-bold"
                             >
@@ -653,8 +712,10 @@ export default function ResumeBuilder() {
                 </div>
 
                 {/* Content Editor */}
-                <div data-lenis-prevent className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6 overscroll-contain relative z-30 pointer-events-auto touch-pan-y">
-
+                <div
+                    data-lenis-prevent
+                    className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6 overscroll-contain relative z-30 pointer-events-auto touch-pan-y"
+                >
                     {/* Appearance / Theme */}
                     <div className="space-y-4 pb-6 border-b border-slate-800">
                         <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2">
@@ -662,24 +723,40 @@ export default function ResumeBuilder() {
                         </h2>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Accent Color</label>
+                                <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                                    Accent Color
+                                </label>
                                 <div className="flex gap-2">
-                                    {['#435260', '#0ea5e9', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#18181b'].map(color => (
-                                        <button
-                                            key={color}
-                                            onClick={() => setResumeData({ ...resumeData, theme: { ...resumeData.theme, color } })}
-                                            className={`w-6 h-6 rounded-full border-2 transition-transform shadow-lg ${resumeData.theme?.color === color ? 'border-white scale-110' : 'border-transparent hover:scale-105'}`}
-                                            style={{ backgroundColor: color }}
-                                            title={color}
-                                        />
-                                    ))}
+                                    {['#435260', '#0ea5e9', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#18181b'].map(
+                                        (color) => (
+                                            <button
+                                                key={color}
+                                                onClick={() =>
+                                                    setResumeData({
+                                                        ...resumeData,
+                                                        theme: { ...resumeData.theme, color },
+                                                    })
+                                                }
+                                                className={`w-6 h-6 rounded-full border-2 transition-transform shadow-lg ${resumeData.theme?.color === color ? 'border-white scale-110' : 'border-transparent hover:scale-105'}`}
+                                                style={{ backgroundColor: color }}
+                                                title={color}
+                                            />
+                                        )
+                                    )}
                                 </div>
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Typography</label>
+                                <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                                    Typography
+                                </label>
                                 <select
                                     value={resumeData.theme?.font || 'font-sans'}
-                                    onChange={(e) => setResumeData({ ...resumeData, theme: { ...resumeData.theme, font: e.target.value } })}
+                                    onChange={(e) =>
+                                        setResumeData({
+                                            ...resumeData,
+                                            theme: { ...resumeData.theme, font: e.target.value },
+                                        })
+                                    }
                                     className="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1.5 text-xs focus:border-cyan-500 outline-none"
                                 >
                                     <option value="font-sans">Modern (Sans)</option>
@@ -688,13 +765,15 @@ export default function ResumeBuilder() {
                                 </select>
                             </div>
                             <div className="space-y-2 col-span-2">
-                                <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Template Style</label>
+                                <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                                    Template Style
+                                </label>
                                 <div className="grid grid-cols-3 gap-2">
                                     {[
                                         { id: 'modern', label: 'Modern' },
                                         { id: 'professional', label: 'Professional' },
-                                        { id: 'creative', label: 'Creative' }
-                                    ].map(tpl => (
+                                        { id: 'creative', label: 'Creative' },
+                                    ].map((tpl) => (
                                         <button
                                             key={tpl.id}
                                             onClick={() => setResumeData({ ...resumeData, template: tpl.id })}
@@ -713,20 +792,49 @@ export default function ResumeBuilder() {
                         <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2">
                             <GripVertical size={12} /> Section Layout Manager
                         </h2>
-                        <p className="text-xs text-slate-500 mb-2">Drag and drop to reorder how sections appear on your resume.</p>
+                        <p className="text-xs text-slate-500 mb-2">
+                            Drag and drop to reorder how sections appear on your resume.
+                        </p>
 
                         <Reorder.Group
                             axis="y"
-                            values={resumeData.layoutOrder || ['summary', 'experience', 'projects', 'education', 'skills', 'achievements']}
+                            values={
+                                resumeData.layoutOrder || [
+                                    'summary',
+                                    'experience',
+                                    'projects',
+                                    'education',
+                                    'skills',
+                                    'achievements',
+                                ]
+                            }
                             onReorder={(newOrder) => setResumeData({ ...resumeData, layoutOrder: newOrder })}
                             className="space-y-2"
                         >
-                            {(resumeData.layoutOrder || ['summary', 'experience', 'projects', 'education', 'skills', 'achievements']).map(sectionId => (
-                                <Reorder.Item key={sectionId} value={sectionId} className="cursor-grab active:cursor-grabbing">
+                            {(
+                                resumeData.layoutOrder || [
+                                    'summary',
+                                    'experience',
+                                    'projects',
+                                    'education',
+                                    'skills',
+                                    'achievements',
+                                ]
+                            ).map((sectionId) => (
+                                <Reorder.Item
+                                    key={sectionId}
+                                    value={sectionId}
+                                    className="cursor-grab active:cursor-grabbing"
+                                >
                                     <div className="p-2 rounded border bg-slate-900 border-slate-800 flex justify-between items-center group hover:border-slate-600 transition-colors">
                                         <div className="flex items-center gap-3">
-                                            <GripVertical size={14} className="text-slate-600 group-hover:text-cyan-400" />
-                                            <span className="text-sm font-medium text-slate-300 capitalize">{sectionId.replace(/([A-Z])/g, ' $1').trim()}</span>
+                                            <GripVertical
+                                                size={14}
+                                                className="text-slate-600 group-hover:text-cyan-400"
+                                            />
+                                            <span className="text-sm font-medium text-slate-300 capitalize">
+                                                {sectionId.replace(/([A-Z])/g, ' $1').trim()}
+                                            </span>
                                         </div>
                                     </div>
                                 </Reorder.Item>
@@ -747,7 +855,9 @@ export default function ResumeBuilder() {
                                 onChange={(e) => updateBasics('name', e.target.value)}
                             />
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-1">Professional Title</label>
+                                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider ml-1">
+                                    Professional Title
+                                </label>
                                 <input
                                     placeholder="e.g. Senior React Developer"
                                     className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-sm focus:border-cyan-500 outline-none transition-colors"
@@ -828,7 +938,10 @@ export default function ResumeBuilder() {
                         </div>
                         <div className="space-y-6">
                             {resumeData.experience.map((exp, i) => (
-                                <div key={i} className="bg-slate-900/50 rounded-lg p-4 space-y-3 relative group border border-slate-800">
+                                <div
+                                    key={i}
+                                    className="bg-slate-900/50 rounded-lg p-4 space-y-3 relative group border border-slate-800"
+                                >
                                     <button
                                         onClick={() => removeExperience(i)}
                                         className="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -881,24 +994,39 @@ export default function ResumeBuilder() {
                         {/* Selected Projects (Drag to Reorder) */}
                         {resumeData.selectedProjectIds.length > 0 && (
                             <div className="mb-4 space-y-2">
-                                <label className="text-xs text-cyan-400 font-medium uppercase">Selected (Drag to Reorder)</label>
+                                <label className="text-xs text-cyan-400 font-medium uppercase">
+                                    Selected (Drag to Reorder)
+                                </label>
                                 <Reorder.Group
                                     axis="y"
                                     values={resumeData.selectedProjectIds}
-                                    onReorder={(newOrder) => setResumeData({ ...resumeData, selectedProjectIds: newOrder })}
+                                    onReorder={(newOrder) =>
+                                        setResumeData({ ...resumeData, selectedProjectIds: newOrder })
+                                    }
                                     className="space-y-2"
                                 >
-                                    {resumeData.selectedProjectIds.map(id => {
-                                        const proj = availableProjects.find(p => p.id === id);
+                                    {resumeData.selectedProjectIds.map((id) => {
+                                        const proj = availableProjects.find((p) => p.id === id);
                                         if (!proj) return null;
                                         return (
-                                            <Reorder.Item key={id} value={id} className="cursor-grab active:cursor-grabbing">
+                                            <Reorder.Item
+                                                key={id}
+                                                value={id}
+                                                className="cursor-grab active:cursor-grabbing"
+                                            >
                                                 <div className="p-3 rounded-lg border bg-cyan-900/20 border-cyan-500/50 flex justify-between items-center group">
                                                     <div className="flex items-center gap-3">
-                                                        <GripVertical size={14} className="text-cyan-600/50 group-hover:text-cyan-400" />
+                                                        <GripVertical
+                                                            size={14}
+                                                            className="text-cyan-600/50 group-hover:text-cyan-400"
+                                                        />
                                                         <div>
-                                                            <div className="font-bold text-sm text-slate-200">{proj.name}</div>
-                                                            <div className="text-xs text-slate-500">{proj.technologies?.slice(0, 3).join(', ')}</div>
+                                                            <div className="font-bold text-sm text-slate-200">
+                                                                {proj.name}
+                                                            </div>
+                                                            <div className="text-xs text-slate-500">
+                                                                {proj.technologies?.slice(0, 3).join(', ')}
+                                                            </div>
                                                         </div>
                                                     </div>
                                                     <button
@@ -906,8 +1034,11 @@ export default function ResumeBuilder() {
                                                             e.stopPropagation(); // Prevent drag start
                                                             setResumeData({
                                                                 ...resumeData,
-                                                                selectedProjectIds: resumeData.selectedProjectIds.filter(pid => pid !== id)
-                                                            })
+                                                                selectedProjectIds:
+                                                                    resumeData.selectedProjectIds.filter(
+                                                                        (pid) => pid !== id
+                                                                    ),
+                                                            });
                                                         }}
                                                         className="text-cyan-400 hover:text-red-400 p-1"
                                                     >
@@ -915,7 +1046,7 @@ export default function ResumeBuilder() {
                                                     </button>
                                                 </div>
                                             </Reorder.Item>
-                                        )
+                                        );
                                     })}
                                 </Reorder.Group>
                             </div>
@@ -926,27 +1057,30 @@ export default function ResumeBuilder() {
                             <label className="text-xs text-slate-500 font-medium uppercase">Available Projects</label>
                             <div className="grid grid-cols-1 gap-2">
                                 {availableProjects
-                                    .filter(p => !resumeData.selectedProjectIds.includes(p.id))
-                                    .map(proj => (
+                                    .filter((p) => !resumeData.selectedProjectIds.includes(p.id))
+                                    .map((proj) => (
                                         <div
                                             key={proj.id}
                                             onClick={() => {
                                                 if (resumeData.selectedProjectIds.length >= 5) return; // Max 5
                                                 setResumeData({
                                                     ...resumeData,
-                                                    selectedProjectIds: [...resumeData.selectedProjectIds, proj.id]
-                                                })
+                                                    selectedProjectIds: [...resumeData.selectedProjectIds, proj.id],
+                                                });
                                             }}
                                             className="p-3 rounded-lg border cursor-pointer transition-all flex justify-between items-center bg-[#1a1a1a] border-white/5 hover:border-white/20 hover:bg-white/5"
                                         >
                                             <div>
                                                 <div className="font-bold text-sm text-slate-200">{proj.name}</div>
                                                 <div className="text-xs text-slate-500">
-                                                    {((proj.githubData?.stars || 0) * 2) + ((proj.githubData?.forks || 0) * 3) + ((proj.commits || 0) * 0.1) > 0 &&
+                                                    {(proj.githubData?.stars || 0) * 2 +
+                                                        (proj.githubData?.forks || 0) * 3 +
+                                                        (proj.commits || 0) * 0.1 >
+                                                        0 && (
                                                         <span className="text-amber-500/80 mr-2">
                                                             ★ {proj.githubData?.stars || 0}
                                                         </span>
-                                                    }
+                                                    )}
                                                     {proj.technologies?.slice(0, 3).join(', ')}
                                                 </div>
                                             </div>
@@ -970,24 +1104,30 @@ export default function ResumeBuilder() {
                             <Code2 size={12} /> Verified Skills
                         </h2>
                         <div className="flex flex-wrap gap-2">
-                            {availableVerifiedSkills.filter(s => s.verified).map((skill, i) => (
-                                <button
-                                    key={i}
-                                    onClick={() => toggleSkill(skill.name)}
-                                    className={`
+                            {availableVerifiedSkills
+                                .filter((s) => s.verified)
+                                .map((skill, i) => (
+                                    <button
+                                        key={i}
+                                        onClick={() => toggleSkill(skill.name)}
+                                        className={`
                                         px-3 py-1 rounded-full text-xs border transition-all
-                                        ${resumeData.selectedSkillNames.includes(skill.name)
-                                            ? 'bg-cyan-500 text-black border-cyan-500 font-bold'
-                                            : 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-700'}
+                                        ${
+                                            resumeData.selectedSkillNames.includes(skill.name)
+                                                ? 'bg-cyan-500 text-black border-cyan-500 font-bold'
+                                                : 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-700'
+                                        }
                                     `}
-                                >
-                                    {skill.name}
-                                </button>
-                            ))}
+                                    >
+                                        {skill.name}
+                                    </button>
+                                ))}
                         </div>
 
                         <div className="pt-2">
-                            <label className="text-xs text-slate-500 block mb-1">Additional Skills (Comma separated)</label>
+                            <label className="text-xs text-slate-500 block mb-1">
+                                Additional Skills (Comma separated)
+                            </label>
                             <input
                                 className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-sm focus:border-cyan-500 outline-none"
                                 value={resumeData.skills.join(', ')}
@@ -1008,7 +1148,10 @@ export default function ResumeBuilder() {
                         </div>
                         <div className="space-y-4">
                             {resumeData.education.map((edu, i) => (
-                                <div key={i} className="bg-slate-900/50 rounded-lg p-4 space-y-3 relative group border border-slate-800">
+                                <div
+                                    key={i}
+                                    className="bg-slate-900/50 rounded-lg p-4 space-y-3 relative group border border-slate-800"
+                                >
                                     <button
                                         onClick={() => removeEducation(i)}
                                         className="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -1051,29 +1194,36 @@ export default function ResumeBuilder() {
                                 const url = typeof item === 'string' ? '' : item.url || '';
 
                                 return (
-                                    <div key={index} className="flex flex-col gap-2 p-3 bg-slate-900/50 rounded-lg border border-slate-800">
+                                    <div
+                                        key={index}
+                                        className="flex flex-col gap-2 p-3 bg-slate-900/50 rounded-lg border border-slate-800"
+                                    >
                                         <div className="flex gap-2 items-center">
                                             <input
                                                 type="text"
                                                 value={text}
                                                 onChange={(e) => {
-                                                    const newAchievements = [...resumeData.achievements]
-                                                    const current = typeof newAchievements[index] === 'string'
-                                                        ? { text: newAchievements[index], url: '' }
-                                                        : { ...newAchievements[index] };
+                                                    const newAchievements = [...resumeData.achievements];
+                                                    const current =
+                                                        typeof newAchievements[index] === 'string'
+                                                            ? { text: newAchievements[index], url: '' }
+                                                            : { ...newAchievements[index] };
                                                     current.text = e.target.value;
                                                     newAchievements[index] = current;
-                                                    setResumeData(prev => ({ ...prev, achievements: newAchievements }))
+                                                    setResumeData((prev) => ({
+                                                        ...prev,
+                                                        achievements: newAchievements,
+                                                    }));
                                                 }}
                                                 placeholder="Achievement (e.g. Winner of Smart India Hackathon)"
                                                 className="flex-1 bg-slate-900 border border-slate-800 rounded px-3 py-2 text-sm focus:border-cyan-500 outline-none"
                                             />
                                             <button
                                                 onClick={() => {
-                                                    setResumeData(prev => ({
+                                                    setResumeData((prev) => ({
                                                         ...prev,
-                                                        achievements: prev.achievements.filter((_, i) => i !== index)
-                                                    }))
+                                                        achievements: prev.achievements.filter((_, i) => i !== index),
+                                                    }));
                                                 }}
                                                 className="p-2 text-slate-600 hover:text-red-400 rounded transition-colors"
                                             >
@@ -1086,42 +1236,58 @@ export default function ResumeBuilder() {
                                                 type="text"
                                                 value={url}
                                                 onChange={(e) => {
-                                                    const newAchievements = [...resumeData.achievements]
-                                                    const current = typeof newAchievements[index] === 'string'
-                                                        ? { text: newAchievements[index], url: '' }
-                                                        : { ...newAchievements[index] };
+                                                    const newAchievements = [...resumeData.achievements];
+                                                    const current =
+                                                        typeof newAchievements[index] === 'string'
+                                                            ? { text: newAchievements[index], url: '' }
+                                                            : { ...newAchievements[index] };
                                                     current.url = e.target.value;
                                                     newAchievements[index] = current;
-                                                    setResumeData(prev => ({ ...prev, achievements: newAchievements }))
+                                                    setResumeData((prev) => ({
+                                                        ...prev,
+                                                        achievements: newAchievements,
+                                                    }));
                                                 }}
                                                 placeholder="Credential URL (Optional)"
                                                 className="flex-1 bg-transparent border-b border-slate-800 focus:border-cyan-500/50 outline-none text-xs py-1 text-slate-400 focus:text-cyan-400 placeholder:text-slate-700 transition-colors"
                                             />
                                         </div>
                                     </div>
-                                )
+                                );
                             })}
                             <button
-                                onClick={() => setResumeData(prev => ({ ...prev, achievements: [...prev.achievements, { text: '', url: '' }] }))}
+                                onClick={() =>
+                                    setResumeData((prev) => ({
+                                        ...prev,
+                                        achievements: [...prev.achievements, { text: '', url: '' }],
+                                    }))
+                                }
                                 className="text-sm font-medium text-purple-400 hover:text-purple-300 flex items-center gap-1"
                             >
                                 <Plus size={14} /> Add Achievement
                             </button>
                         </div>
                     </div>
-
                 </div>
             </div>
 
             {/* RIGHT PREVIEW (Real-time) */}
-            <div data-lenis-prevent className={`flex-1 bg-slate-900 h-screen overflow-y-auto items-start justify-center pt-8 pb-8 print:p-0 print:h-auto print:w-auto print:bg-white print:flex print:overflow-visible overscroll-contain relative z-30 pointer-events-auto touch-pan-y ${mobileTab === 'preview' ? 'flex' : 'hidden md:flex'}`}>
+            <div
+                data-lenis-prevent
+                className={`flex-1 bg-slate-900 h-screen overflow-y-auto items-start justify-center pt-8 pb-8 print:p-0 print:h-auto print:w-auto print:bg-white print:flex print:overflow-visible overscroll-contain relative z-30 pointer-events-auto touch-pan-y ${mobileTab === 'preview' ? 'flex' : 'hidden md:flex'}`}
+            >
                 <div className="print:hidden mb-4 absolute top-4 right-8 flex gap-2 z-50">
                     <div className="bg-slate-800/80 backdrop-blur rounded-lg px-4 py-2 text-xs text-slate-400 border border-slate-700 hidden md:block">
                         {resumeData.documentType === 'resume' ? 'A4 1-Page Preview' : 'A4 Multi-Page Preview'}
                     </div>
                 </div>
 
-                <ResumePaper data={resumeData} projects={previewProjects} verifiedSkills={availableVerifiedSkills} user={user} />
+                <ResumePaper
+                    data={resumeData}
+                    projects={previewProjects}
+                    verifiedSkills={availableVerifiedSkills}
+                    user={user}
+                />
             </div>
 
             {/* Mobile Bottom Navigation */}
@@ -1142,5 +1308,5 @@ export default function ResumeBuilder() {
                 </button>
             </div>
         </div>
-    )
+    );
 }

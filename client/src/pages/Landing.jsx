@@ -3,8 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { SignInButton } from '@clerk/clerk-react';
 import { publicApi } from '../services/api';
 import {
-    Github,
-    Linkedin,
     Lock,
     Code2,
     BarChart3,
@@ -35,6 +33,7 @@ import {
     ExternalLink,
     ChevronRight,
 } from 'lucide-react';
+import { Github, Linkedin } from '../components/ui/BrandIcons';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // Team members specification

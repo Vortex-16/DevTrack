@@ -95,7 +95,7 @@ const handleWebhook = async (req, res, next) => {
         return res.status(200).json({ received: true, ...result });
     } catch (error) {
         logger.error('Webhook error handler caught exception', { error: error.message });
-        return res.status(400).send(`Webhook Error: ${error.message}`);
+        return res.status(400).json({ success: false, error: 'Webhook verification failed' });
     }
 };
 

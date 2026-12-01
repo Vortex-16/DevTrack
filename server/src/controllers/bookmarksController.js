@@ -20,18 +20,19 @@ const addBookmark = async (req, res, next) => {
         }
 
         // Store in a subcollection 'bookmarks' under the user document
-        await collections.users()
+        await collections
+            .users()
             .doc(userId)
             .collection('bookmarks')
             .doc(repoData.id.toString())
             .set({
                 ...repoData,
-                bookmarkedAt: new Date().toISOString()
+                bookmarkedAt: new Date().toISOString(),
             });
 
         res.status(200).json({
             success: true,
-            message: 'Repository bookmarked successfully'
+            message: 'Repository bookmarked successfully',
         });
     } catch (error) {
         next(error);
@@ -51,15 +52,11 @@ const removeBookmark = async (req, res, next) => {
             throw new APIError('Repository ID is required', 400);
         }
 
-        await collections.users()
-            .doc(userId)
-            .collection('bookmarks')
-            .doc(repoId)
-            .delete();
+        await collections.users().doc(userId).collection('bookmarks').doc(repoId).delete();
 
         res.status(200).json({
             success: true,
-            message: 'Bookmark removed successfully'
+            message: 'Bookmark removed successfully',
         });
     } catch (error) {
         next(error);
@@ -74,20 +71,21 @@ const getBookmarks = async (req, res, next) => {
     try {
         const { userId } = req.auth;
 
-        const snapshot = await collections.users()
+        const snapshot = await collections
+            .users()
             .doc(userId)
             .collection('bookmarks')
             .orderBy('bookmarkedAt', 'desc')
             .get();
 
         const bookmarks = [];
-        snapshot.forEach(doc => {
+        snapshot.forEach((doc) => {
             bookmarks.push(doc.data());
         });
 
         res.status(200).json({
             success: true,
-            data: bookmarks
+            data: bookmarks,
         });
     } catch (error) {
         next(error);
@@ -108,30 +106,35 @@ const checkStatus = async (req, res, next) => {
             throw new APIError('repoIds must be an array', 400);
         }
 
-        const statusMap = {};
-        
+        const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+        const statusMap = Object.create(null);
+
         // This could be optimized for large arrays, but for UI usage (10-20 items) it's fine
         // Alternatively we could fetch all IDs from the subcollection if the list is small enough
-        
+
         // Let's fetch all bookmarks to minimize reads/queries if checking multiple
-        const snapshot = await collections.users()
+        const snapshot = await collections
+            .users()
             .doc(userId)
             .collection('bookmarks')
             .select('id') // Only fetch ID field
             .get();
 
         const bookmarkedIds = new Set();
-        snapshot.forEach(doc => {
+        snapshot.forEach((doc) => {
             bookmarkedIds.add(doc.id);
         });
 
-        repoIds.forEach(id => {
-            statusMap[id] = bookmarkedIds.has(id.toString());
+        repoIds.forEach((id) => {
+            const key = String(id);
+            if (!FORBIDDEN_KEYS.has(key)) {
+                statusMap[key] = bookmarkedIds.has(key);
+            }
         });
 
         res.status(200).json({
             success: true,
-            data: statusMap
+            data: statusMap,
         });
     } catch (error) {
         next(error);
@@ -142,5 +145,5 @@ module.exports = {
     addBookmark,
     removeBookmark,
     getBookmarks,
-    checkStatus
+    checkStatus,
 };

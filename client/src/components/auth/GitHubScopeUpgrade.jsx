@@ -20,7 +20,8 @@
 import { useState } from 'react';
 import { useClerk } from '@clerk/clerk-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Lock, Github, ArrowRight, X, Shield, Zap, Eye } from 'lucide-react';
+import { Lock, ArrowRight, X, Shield, Zap, Eye } from 'lucide-react';
+import { Github } from '../ui/BrandIcons';
 
 const FEATURE_ICONS = {
     'private-repos': Eye,
@@ -84,8 +85,7 @@ const GitHubScopeUpgrade = ({
             >
                 <Lock className="h-4 w-4 flex-shrink-0 text-violet-400" />
                 <p className="text-sm text-slate-300 flex-1">
-                    <span className="font-medium text-violet-300">{feature}</span>
-                    {' '}requires GitHub private access.
+                    <span className="font-medium text-violet-300">{feature}</span> requires GitHub private access.
                 </p>
                 <button
                     onClick={handleUpgrade}
@@ -129,12 +129,8 @@ const GitHubScopeUpgrade = ({
                         <Icon className="h-6 w-6 text-violet-400" />
                     </div>
                     <div>
-                        <h3 className="text-base font-semibold text-white mb-1">
-                            {feature} Requires GitHub Access
-                        </h3>
-                        <p className="text-sm text-slate-400 leading-relaxed">
-                            {description}
-                        </p>
+                        <h3 className="text-base font-semibold text-white mb-1">{feature} Requires GitHub Access</h3>
+                        <p className="text-sm text-slate-400 leading-relaxed">{description}</p>
                     </div>
                 </div>
 
@@ -159,7 +155,7 @@ const GitHubScopeUpgrade = ({
                 {/* Required scopes badge */}
                 <div className="mb-5 flex flex-wrap gap-2">
                     <span className="text-xs text-slate-500">Requires:</span>
-                    {requiredScopes.map(scope => (
+                    {requiredScopes.map((scope) => (
                         <span
                             key={scope}
                             className="rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs text-slate-300"
