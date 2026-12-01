@@ -3,13 +3,14 @@
  * Handles user authentication and profile management
  */
 
-const { collections } = require('../config/firebase');
+const { collections, admin } = require('../config/firebase');
 const { clerkClient } = require('@clerk/clerk-sdk-node');
 const { APIError } = require('../middleware/errorHandler');
 const { TIERS } = require('../config/constants');
 const { fetchGitHubAvatar } = require('../services/profileSyncService');
 const { isPermanentProUser } = require('../config/adminAccess');
 const { userManager } = require('../services/userService');
+const { clearCanonicalUserCache } = require('../middleware/auth');
 const logger = require('../utils/logger');
 const {
     getActiveGithubToken,
@@ -80,10 +81,11 @@ const buildSafeUserResponse = async (userData = {}) => {
  */
 const syncUser = async (req, res, next) => {
     try {
-        const { userId } = req.auth;
+        const clerkUserId = req.auth.clerkUserId || req.auth.userId;
+        let targetUserId = req.auth.userId;
 
         // Get user details from Clerk
-        const clerkUser = await clerkClient.users.getUser(userId);
+        const clerkUser = await clerkClient.users.getUser(clerkUserId);
 
         if (!clerkUser) {
             throw new APIError('User not found in Clerk', 404);
@@ -135,8 +137,37 @@ const syncUser = async (req, res, next) => {
         let githubAccessUpdate = null;
         const now = new Date();
 
-        const userRef = collections.users().doc(userId);
-        const existingUser = await userRef.get();
+        let userRef = collections.users().doc(targetUserId);
+        let existingUser = await userRef.get();
+
+        // If this Clerk userId has no doc yet, check for an existing canonical user by email/GitHub
+        // (e.g. signing in from dev Clerk vs prod Clerk on the same Firestore DB) and link via clerkAliases.
+        if (!existingUser.exists) {
+            const candidateEmail = clerkUser.emailAddresses?.[0]?.emailAddress || null;
+            let priorUser = null;
+
+            if (candidateEmail) {
+                const sameEmail = await userManager.findUsersByEmail(candidateEmail);
+                priorUser = sameEmail.find((u) => u.id !== clerkUserId);
+            }
+            if (!priorUser && githubUsername) {
+                const sameGh = await userManager.findUsersByGithub(githubUsername);
+                priorUser = sameGh.find((u) => u.id !== clerkUserId);
+            }
+
+            if (priorUser) {
+                targetUserId = priorUser.id;
+                userRef = collections.users().doc(targetUserId);
+                await userRef.update({
+                    clerkAliases: admin.firestore.FieldValue.arrayUnion(clerkUserId),
+                    updatedAt: now.toISOString(),
+                });
+                clearCanonicalUserCache(clerkUserId);
+                existingUser = await userRef.get();
+                logger.info('Linked Clerk alias to existing canonical user', { canonicalUserId: targetUserId });
+            }
+        }
+
         const existingData = existingUser.exists ? existingUser.data() : null;
 
         if (existingData && hasGithubAccessExpired(existingData, now)) {
@@ -160,7 +191,7 @@ const syncUser = async (req, res, next) => {
         try {
             if (canAutoFetchToken) {
                 // Get OAuth access token from Clerk (provider key can vary by setup)
-                githubAccessToken = await getClerkGithubOauthToken(userId);
+                githubAccessToken = await getClerkGithubOauthToken(clerkUserId);
 
                 if (githubAccessToken && hasRepoScope) {
                     // Only persist as private-repo token when repo scope is present.
@@ -189,7 +220,7 @@ const syncUser = async (req, res, next) => {
         }
 
         const userData = {
-            clerkId: userId,
+            clerkId: targetUserId,
             email: clerkUser.emailAddresses?.[0]?.emailAddress || null,
             name: `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || null,
             avatarUrl: clerkUser.imageUrl || null,
@@ -231,6 +262,10 @@ const syncUser = async (req, res, next) => {
             await userRef.update({
                 ...userData,
                 ...(githubAccessUpdate || {}),
+                ...(clerkUserId !== targetUserId
+                    ? { clerkAliases: admin.firestore.FieldValue.arrayUnion(clerkUserId) }
+                    : {}),
+                clerkId: existing.clerkId || targetUserId,
                 tier: currentTier,
                 tierExpiresAt: currentTierExpiresAt,
                 isExemptFromDowngrade: isPermanentPro || existing.isExemptFromDowngrade || false,
@@ -241,31 +276,12 @@ const syncUser = async (req, res, next) => {
                 lastEndTime: existing.lastEndTime,
             });
         } else {
-            // Check if another user document exists with the same email or githubUsername (OOP deduplication)
+            // Create new user with 30-day Pro trial grandfathering
             const userEmail = clerkUser.emailAddresses?.[0]?.emailAddress || userData.email;
-            let priorUser = null;
-
-            if (userEmail) {
-                const sameEmail = await userManager.findUsersByEmail(userEmail);
-                priorUser = sameEmail.find((u) => u.id !== userId);
-            }
-            if (!priorUser && githubUsername) {
-                const sameGh = await userManager.findUsersByGithub(githubUsername);
-                priorUser = sameGh.find((u) => u.id !== userId);
-            }
-
-            if (priorUser) {
-                logger.info(`Deduplication on sync: Merging prior user ${priorUser.id} into current user ${userId}`);
-                await userManager.mergeUserRecords(userId, priorUser.id);
-            }
-
-            // Create new user with 30-day Pro trial grandfathering (or retain Pro if merged)
-            const isPermanentPro =
-                isPermanentProUser({
-                    githubUsername,
-                    email: userEmail,
-                }) ||
-                (priorUser && priorUser.isExemptFromDowngrade);
+            const isPermanentPro = isPermanentProUser({
+                githubUsername,
+                email: userEmail,
+            });
 
             const proTrialExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
             let githubAvatarUrl = null;
@@ -275,11 +291,11 @@ const syncUser = async (req, res, next) => {
 
             const newUserData = {
                 ...userData,
-                tier: priorUser && priorUser.isPro ? TIERS.PRO : TIERS.PRO,
+                tier: TIERS.PRO,
                 tierExpiresAt: isPermanentPro ? null : proTrialExpiry,
                 isExemptFromDowngrade: Boolean(isPermanentPro),
                 tierTrialStartedAt: new Date().toISOString(),
-                createdAt: priorUser ? priorUser.createdAt : userData.createdAt,
+                createdAt: userData.createdAt,
             };
 
             await userRef.set(newUserData, { merge: true });
@@ -313,6 +329,7 @@ const syncUser = async (req, res, next) => {
 const renewGithubAccess = async (req, res, next) => {
     try {
         const { userId } = req.auth;
+        const clerkUserId = req.auth.clerkUserId || userId;
         const userRef = collections.users().doc(userId);
         const userDoc = await userRef.get();
 
@@ -320,7 +337,7 @@ const renewGithubAccess = async (req, res, next) => {
             throw new APIError('User not found', 404);
         }
 
-        const token = await getClerkGithubOauthToken(userId);
+        const token = await getClerkGithubOauthToken(clerkUserId);
 
         if (!token) {
             throw new APIError('No GitHub OAuth token found. Please reconnect GitHub access.', 400);

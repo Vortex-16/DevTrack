@@ -41,6 +41,7 @@ class UserEntity {
         this.fcmTokens = Array.isArray(data.fcmTokens) ? data.fcmTokens : [];
         this.preferences = data.preferences || {};
         this.verifiedSkills = Array.isArray(data.verifiedSkills) ? data.verifiedSkills : [];
+        this.clerkAliases = Array.isArray(data.clerkAliases) ? data.clerkAliases : [];
         this.raw = { ...data };
     }
 
@@ -80,6 +81,13 @@ class UserEntity {
 
         // Merge arrays uniquely
         const mergedScopes = Array.from(new Set([...this.grantedGithubScopes, ...duplicate.grantedGithubScopes]));
+        const mergedAliases = Array.from(
+            new Set(
+                [...this.clerkAliases, ...duplicate.clerkAliases, duplicate.id, duplicate.clerkId].filter(
+                    (aliasId) => aliasId && aliasId !== this.id
+                )
+            )
+        );
         const mergedFcmTokens = Array.from(
             new Set([...this.fcmTokens, ...duplicate.fcmTokens, this.fcmToken, duplicate.fcmToken].filter(Boolean))
         );
@@ -123,6 +131,7 @@ class UserEntity {
             fcmToken: this.fcmToken || duplicate.fcmToken || mergedFcmTokens[0] || null,
             notifications: mergedNotifications,
             preferences: mergedPreferences,
+            clerkAliases: mergedAliases,
         };
 
         return new UserEntity(mergedData, this.id);
