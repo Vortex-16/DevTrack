@@ -26,6 +26,7 @@
     "dependencies": {
         "@clerk/clerk-sdk-node": "^5.0.0",
         "@getbrevo/brevo": "^6.2.0",
+        "@google-cloud/firestore": "^9.4.1",
         "@google/generative-ai": "^0.21.0",
         "cloudinary": "^2.8.0",
         "cors": "^2.8.6",
@@ -49,6 +50,6 @@
         "nodemon": "^3.1.14"
     },
     "engines": {
-        "node": ">=18.0.0"
+        "node": ">=22.0.0"
     }
 }
