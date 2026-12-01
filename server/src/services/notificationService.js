@@ -19,8 +19,11 @@ const MAX_IN_APP_NOTIFICATIONS = 50;
 
 class NotificationService {
     constructor() {
-        this.messaging = admin.messaging();
         this.groq = getGroqNotificationService();
+    }
+
+    get messaging() {
+        return admin.messaging();
     }
 
     // =========================================================================
@@ -44,9 +47,7 @@ class NotificationService {
                     body: notification.body,
                 },
                 data: {
-                    ...Object.fromEntries(
-                        Object.entries(data).map(([k, v]) => [k, String(v)])
-                    ),
+                    ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)])),
                     click_action: 'OPEN_APP',
                 },
                 webpush: {
@@ -56,7 +57,8 @@ class NotificationService {
                         vibrate: [200, 100, 200],
                     },
                     fcmOptions: {
-                        link: data.link || process.env.CLIENT_URL || process.env.CORS_ORIGIN || 'https://devtrackweb.xyz',
+                        link:
+                            data.link || process.env.CLIENT_URL || process.env.CORS_ORIGIN || 'https://devtrackweb.xyz',
                     },
                 },
             };
@@ -159,7 +161,7 @@ class NotificationService {
                     await userRef.update({
                         fcmTokens: admin.firestore.FieldValue.arrayRemove(...invalidTokens),
                         // Migration: clear legacy single token if it was one of the invalid ones
-                        ...(user.fcmToken && invalidTokens.includes(user.fcmToken) ? { fcmToken: null } : {})
+                        ...(user.fcmToken && invalidTokens.includes(user.fcmToken) ? { fcmToken: null } : {}),
                     });
                 }
             }
@@ -167,8 +169,8 @@ class NotificationService {
             return {
                 success: true,
                 notification: notif,
-                pushCount: pushResults.filter(r => r.success).length,
-                totalDevices: tokens.length
+                pushCount: pushResults.filter((r) => r.success).length,
+                totalDevices: tokens.length,
             };
         } catch (error) {
             console.error(`❌ send(${type}) failed for ${userId}:`, error.message);
@@ -190,12 +192,13 @@ class NotificationService {
         return this.send(
             userId,
             'consistency_reminder',
-            () => this.groq.generateConsistencyReminder({
-                userGoal: user.userGoal || 'coding',
-                streak: user.streak || 0,
-                reminderMode: prefs.reminderMode || 'adaptive',
-                lastActive: user.updatedAt,
-            }),
+            () =>
+                this.groq.generateConsistencyReminder({
+                    userGoal: user.userGoal || 'coding',
+                    streak: user.streak || 0,
+                    reminderMode: prefs.reminderMode || 'adaptive',
+                    lastActive: user.updatedAt,
+                }),
             { type: 'consistency_reminder', userGoal: user.userGoal || '', link: '/dashboard' },
             { title: '🔥 Time to Code!', body: 'Keep your streak alive. Open your editor and ship something!' }
         );
@@ -210,10 +213,11 @@ class NotificationService {
         return this.send(
             userId,
             'streak_milestone',
-            () => this.groq.generateStreakMilestone({
-                userGoal: user.userGoal || 'coding',
-                streak,
-            }),
+            () =>
+                this.groq.generateStreakMilestone({
+                    userGoal: user.userGoal || 'coding',
+                    streak,
+                }),
             { type: 'streak_milestone', streak: String(streak), link: '/dashboard' },
             { title: `🏆 ${streak}-Day Streak!`, body: `You've been consistent for ${streak} days. Incredible!` }
         );
@@ -226,7 +230,10 @@ class NotificationService {
             'showcase_star',
             () => this.groq.generateShowcaseStar({ projectName, starredByName, totalStars }),
             { type: 'showcase_star', showcaseId, projectName, link: `/showcase?id=${showcaseId}` },
-            { title: `⭐ ${starredByName} starred ${projectName}!`, body: `Your project now has ${totalStars} star${totalStars !== 1 ? 's' : ''}.` }
+            {
+                title: `⭐ ${starredByName} starred ${projectName}!`,
+                body: `Your project now has ${totalStars} star${totalStars !== 1 ? 's' : ''}.`,
+            }
         );
     }
 
@@ -237,7 +244,10 @@ class NotificationService {
             'showcase_comment',
             () => this.groq.generateShowcaseComment({ projectName, commenterName, commentSnippet }),
             { type: 'showcase_comment', showcaseId, projectName, link: `/showcase?id=${showcaseId}` },
-            { title: `💬 ${commenterName} commented on ${projectName}`, body: commentSnippet || 'New comment on your showcase.' }
+            {
+                title: `💬 ${commenterName} commented on ${projectName}`,
+                body: commentSnippet || 'New comment on your showcase.',
+            }
         );
     }
 
@@ -250,11 +260,12 @@ class NotificationService {
         return this.send(
             userId,
             'github_no_commits',
-            () => this.groq.generateNoCommitsAlert({
-                userGoal: user.userGoal || 'coding',
-                streak: user.streak || 0,
-                githubUsername: user.githubUsername || '',
-            }),
+            () =>
+                this.groq.generateNoCommitsAlert({
+                    userGoal: user.userGoal || 'coding',
+                    streak: user.streak || 0,
+                    githubUsername: user.githubUsername || '',
+                }),
             { type: 'github_no_commits', link: '/github-insights' },
             { title: '⚡ No Commits Yet Today', body: 'Push at least 1 commit to keep your streak alive!' }
         );
@@ -271,7 +282,7 @@ class NotificationService {
             'project_revival',
             () => this.groq.generateProjectRevival({ projectName, lastPushed, userGoal: user.userGoal || 'coding' }),
             { type: 'project_revival', projectName, lastPushed: lastPushed || '', link: '/projects' },
-            { title: `🚀 Remember ${projectName}?`, body: 'It\'s been a while. One commit could reignite the momentum!' }
+            { title: `🚀 Remember ${projectName}?`, body: "It's been a while. One commit could reignite the momentum!" }
         );
     }
 
@@ -336,9 +347,7 @@ class NotificationService {
 
             console.log(`⏰ [Reminders] Checking at ${currentTime}`);
 
-            const snapshot = await collections.users()
-                .where('fcmToken', '!=', null)
-                .get();
+            const snapshot = await collections.users().where('fcmToken', '!=', null).get();
 
             const results = [];
 
@@ -440,7 +449,7 @@ class NotificationService {
                 if (user.preferences?.notifications === false) continue;
 
                 try {
-                    const tasksSnap = await collections.tasks
+                    const tasksSnap = (await collections.tasks)
                         ? collections.tasks().where('uid', '==', userId).where('priority', '==', 'high').get()
                         : null;
 
@@ -503,12 +512,15 @@ class NotificationService {
 
     async registerToken(userId, token) {
         try {
-            await collections.users().doc(userId).update({
-                fcmTokens: admin.firestore.FieldValue.arrayUnion(token),
-                fcmTokenUpdatedAt: new Date().toISOString(),
-                // Keep fcmToken for backward compatibility/migration
-                fcmToken: token
-            });
+            await collections
+                .users()
+                .doc(userId)
+                .update({
+                    fcmTokens: admin.firestore.FieldValue.arrayUnion(token),
+                    fcmTokenUpdatedAt: new Date().toISOString(),
+                    // Keep fcmToken for backward compatibility/migration
+                    fcmToken: token,
+                });
             return { success: true, message: 'Device registered for notifications' };
         } catch (error) {
             return { success: false, error: error.message };
@@ -522,7 +534,7 @@ class NotificationService {
             const data = userDoc.data();
 
             const updates = {
-                fcmTokenUpdatedAt: new Date().toISOString()
+                fcmTokenUpdatedAt: new Date().toISOString(),
             };
 
             // If token provided, remove specific one
@@ -552,7 +564,7 @@ class NotificationService {
             if (!userDoc.exists) return { success: false, error: 'User not found' };
 
             const notifications = (userDoc.data().notifications || []).slice(0, limit);
-            const unreadCount = notifications.filter(n => !n.read).length;
+            const unreadCount = notifications.filter((n) => !n.read).length;
 
             return { success: true, notifications, unreadCount };
         } catch (error) {
@@ -566,7 +578,7 @@ class NotificationService {
             const userDoc = await userRef.get();
             if (!userDoc.exists) return { success: false, error: 'User not found' };
 
-            const notifications = (userDoc.data().notifications || []).map(n =>
+            const notifications = (userDoc.data().notifications || []).map((n) =>
                 n.id === notificationId ? { ...n, read: true } : n
             );
 
@@ -583,7 +595,7 @@ class NotificationService {
             const userDoc = await userRef.get();
             if (!userDoc.exists) return { success: false, error: 'User not found' };
 
-            const notifications = (userDoc.data().notifications || []).map(n => ({ ...n, read: true }));
+            const notifications = (userDoc.data().notifications || []).map((n) => ({ ...n, read: true }));
             await userRef.update({ notifications });
             return { success: true };
         } catch (error) {
@@ -597,7 +609,7 @@ class NotificationService {
             const userDoc = await userRef.get();
             if (!userDoc.exists) return { success: false, error: 'User not found' };
 
-            const notifications = (userDoc.data().notifications || []).filter(n => n.id !== notificationId);
+            const notifications = (userDoc.data().notifications || []).filter((n) => n.id !== notificationId);
             await userRef.update({ notifications });
             return { success: true };
         } catch (error) {
@@ -622,10 +634,7 @@ class NotificationService {
 
     async checkTodayLogs(userId, todayStr) {
         try {
-            const snap = await collections.logs()
-                .where('uid', '==', userId)
-                .where('date', '==', todayStr)
-                .get();
+            const snap = await collections.logs().where('uid', '==', userId).where('date', '==', todayStr).get();
             return !snap.empty;
         } catch {
             return true;
