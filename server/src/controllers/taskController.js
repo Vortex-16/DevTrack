@@ -125,10 +125,7 @@ const createTask = async (req, res, next) => {
                         },
                         'created'
                     );
-                    console.log(
-                        '📱 FCM notification sent for high priority task:',
-                        String(title || '').replace(/[\r\n]/g, ' ')
-                    );
+                    console.log('📱 FCM notification sent for high priority task:', docRef.id);
                 }
             } catch (notifErr) {
                 console.warn('⚠️ Failed to send FCM notification:', notifErr.message);
