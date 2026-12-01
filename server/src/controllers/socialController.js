@@ -30,7 +30,8 @@ const vouchProject = async (req, res, next) => {
         }
 
         // Check if already vouched for this category
-        const existingVouch = await collections.endorsements()
+        const existingVouch = await collections
+            .endorsements()
             .where('fromUid', '==', fromUid)
             .where('projectId', '==', projectId)
             .where('category', '==', category)
@@ -43,7 +44,7 @@ const vouchProject = async (req, res, next) => {
             return res.json({
                 success: true,
                 message: 'Vouch removed',
-                action: 'removed'
+                action: 'removed',
             });
         }
 
@@ -53,7 +54,7 @@ const vouchProject = async (req, res, next) => {
             toUid,
             projectId,
             category,
-            timestamp: admin.firestore.FieldValue.serverTimestamp()
+            timestamp: admin.firestore.FieldValue.serverTimestamp(),
         };
 
         const docRef = await collections.endorsements().add(vouchData);
@@ -62,9 +63,8 @@ const vouchProject = async (req, res, next) => {
             success: true,
             message: 'Vouched successfully',
             action: 'added',
-            data: { id: docRef.id, ...vouchData }
+            data: { id: docRef.id, ...vouchData },
         });
-
     } catch (error) {
         next(error);
     }
@@ -78,15 +78,13 @@ const getEndorsements = async (req, res, next) => {
     try {
         const { userId } = req.params;
 
-        const snapshot = await collections.endorsements()
-            .where('toUid', '==', userId)
-            .get();
+        const snapshot = await collections.endorsements().where('toUid', '==', userId).get();
 
-        const endorsements = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const endorsements = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
 
         res.json({
             success: true,
-            data: endorsements
+            data: endorsements,
         });
     } catch (error) {
         next(error);
@@ -102,18 +100,36 @@ const updateCollaborationStatus = async (req, res, next) => {
         const { userId } = req.auth;
         const { status, seekingStack, goal } = req.body;
 
-        await collections.users().doc(userId).update({
-            'social.collaboration': {
-                status: status || 'inactive',
-                seekingStack: seekingStack || [],
-                goal: goal || '',
-                updatedAt: admin.firestore.FieldValue.serverTimestamp()
-            }
-        });
+        const normalizedStack = Array.isArray(seekingStack)
+            ? seekingStack.map((item) => String(item).trim()).filter(Boolean)
+            : typeof seekingStack === 'string'
+              ? seekingStack
+                    .split(',')
+                    .map((item) => item.trim())
+                    .filter(Boolean)
+              : [];
+
+        await collections
+            .users()
+            .doc(userId)
+            .set(
+                {
+                    social: {
+                        collaboration: {
+                            status: status === 'active' ? 'active' : 'inactive',
+                            seekingStack: normalizedStack,
+                            goal: typeof goal === 'string' ? goal.trim() : '',
+                            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                        },
+                    },
+                    updatedAt: new Date().toISOString(),
+                },
+                { merge: true }
+            );
 
         res.json({
             success: true,
-            message: 'Collaboration status updated'
+            message: 'Collaboration status updated',
         });
     } catch (error) {
         next(error);
@@ -123,5 +139,5 @@ const updateCollaborationStatus = async (req, res, next) => {
 module.exports = {
     vouchProject,
     getEndorsements,
-    updateCollaborationStatus
+    updateCollaborationStatus,
 };

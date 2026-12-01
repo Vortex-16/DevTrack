@@ -15,12 +15,10 @@ import {
     Plus,
     Loader2,
     X,
-    Image as ImageIcon,
     Send,
     TrendingUp,
     Users,
     Sparkles,
-    ChevronDown,
     Upload,
     Eye,
     Clock,
@@ -417,6 +415,7 @@ function SubmitShowcaseModal({ isOpen, onClose, projects, onSubmit, onRefresh, i
         openToBuildGoal: '',
     });
     const [imagePreview, setImagePreview] = useState(null);
+    const [isDraggingImage, setIsDraggingImage] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
 
@@ -429,21 +428,49 @@ function SubmitShowcaseModal({ isOpen, onClose, projects, onSubmit, onRefresh, i
         { id: 'api', name: 'API/Backend', icon: '⚡' },
     ];
 
-    const handleImageUpload = (e) => {
-        const file = e.target.files?.[0];
+    const processImageFile = (file) => {
         if (!file) return;
-
+        if (!file.type?.startsWith('image/')) {
+            setError('Please upload an image file (PNG, JPG, WebP, GIF)');
+            return;
+        }
         if (file.size > 5 * 1024 * 1024) {
             setError('Image must be less than 5MB');
             return;
         }
 
+        setError('');
         const reader = new FileReader();
         reader.onload = () => {
-            setFormData({ ...formData, imageBase64: reader.result });
+            setFormData((prev) => ({ ...prev, imageBase64: reader.result }));
             setImagePreview(reader.result);
         };
         reader.readAsDataURL(file);
+    };
+
+    const handleImageUpload = (e) => {
+        const file = e.target.files?.[0];
+        processImageFile(file);
+    };
+
+    const handleImageDragOver = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!isDraggingImage) setIsDraggingImage(true);
+    };
+
+    const handleImageDragLeave = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDraggingImage(false);
+    };
+
+    const handleImageDrop = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDraggingImage(false);
+        const file = e.dataTransfer?.files?.[0];
+        processImageFile(file);
     };
 
     const handleSubmit = async () => {
@@ -728,9 +755,25 @@ function SubmitShowcaseModal({ isOpen, onClose, projects, onSubmit, onRefresh, i
                                         </button>
                                     </div>
                                 ) : (
-                                    <label className="flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed border-white/10 hover:border-purple-500/50 cursor-pointer transition-colors">
-                                        <Upload className="w-8 h-8 text-slate-500 mb-2" />
-                                        <span className="text-slate-400 text-sm">Click to upload image</span>
+                                    <label
+                                        onDragOver={handleImageDragOver}
+                                        onDragEnter={handleImageDragOver}
+                                        onDragLeave={handleImageDragLeave}
+                                        onDrop={handleImageDrop}
+                                        className={`flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
+                                            isDraggingImage
+                                                ? 'border-purple-400 bg-purple-500/10'
+                                                : 'border-white/10 hover:border-purple-500/50'
+                                        }`}
+                                    >
+                                        <Upload
+                                            className={`w-8 h-8 mb-2 ${isDraggingImage ? 'text-purple-400' : 'text-slate-500'}`}
+                                        />
+                                        <span className="text-slate-400 text-sm">
+                                            {isDraggingImage
+                                                ? 'Drop image here'
+                                                : 'Drag & drop or click to upload image'}
+                                        </span>
                                         <span className="text-slate-500 text-xs">Max 5MB</span>
                                         <input
                                             type="file"

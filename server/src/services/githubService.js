@@ -89,9 +89,12 @@ class GitHubService {
 
             if (contributors && contributors.length > 0) {
                 const totalCommits = contributors.reduce((sum, c) => sum + (c.contributions || 0), 0);
-                console.log(
-                    `📊 True commit count for ${owner}/${repo}: ${totalCommits} (from ${contributors.length} contributors)`
-                );
+                console.log('📊 True commit count fetched:', {
+                    owner: String(owner ?? '').replace(/[\r\n]/g, ''),
+                    repo: String(repo ?? '').replace(/[\r\n]/g, ''),
+                    totalCommits,
+                    contributors: contributors.length,
+                });
                 return totalCommits;
             }
 
@@ -1253,7 +1256,10 @@ class GitHubService {
      */
     async getCompleteRepoInfo(owner, repo) {
         try {
-            console.log(`📊 Fetching complete repo info for ${owner}/${repo}...`);
+            console.log('📊 Fetching complete repo info:', {
+                owner: String(owner ?? '').replace(/[\r\n]/g, ''),
+                repo: String(repo ?? '').replace(/[\r\n]/g, ''),
+            });
 
             // Fetch all data in parallel
             const [
@@ -1493,7 +1499,7 @@ class GitHubService {
             queryParts.push('fork:false');
 
             const searchQuery = queryParts.join(' ');
-            console.log('Searching GitHub repositories:', String(searchQuery).replace(/[\r\n\t]/g, ' '));
+            console.log(`🔍 Searching GitHub with ${queryParts.length} filter criteria`);
 
             const { data } = await this.octokit.rest.search.repos({
                 q: searchQuery,

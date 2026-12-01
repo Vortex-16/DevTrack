@@ -22,12 +22,9 @@ const getTasks = async (req, res, next) => {
             query = query.where('completed', '==', completed === 'true');
         }
 
-        const snapshot = await query
-            .orderBy('dueDate', 'asc')
-            .limit(parseInt(limit))
-            .get();
+        const snapshot = await query.orderBy('dueDate', 'asc').limit(parseInt(limit)).get();
 
-        const tasks = snapshot.docs.map(doc => ({
+        const tasks = snapshot.docs.map((doc) => ({
             id: doc.id,
             ...doc.data(),
         }));
@@ -54,14 +51,15 @@ const getTasksByRange = async (req, res, next) => {
             throw new APIError('Start and end dates are required', 400);
         }
 
-        const snapshot = await collections.tasks()
+        const snapshot = await collections
+            .tasks()
             .where('uid', '==', userId)
             .where('dueDate', '>=', start)
             .where('dueDate', '<=', end)
             .orderBy('dueDate', 'asc')
             .get();
 
-        const tasks = snapshot.docs.map(doc => ({
+        const tasks = snapshot.docs.map((doc) => ({
             id: doc.id,
             ...doc.data(),
         }));
@@ -117,14 +115,20 @@ const createTask = async (req, res, next) => {
 
                 if (dueDate === todayStr || dueDate === tomorrowStr) {
                     const notificationService = getNotificationService();
-                    const notificationType = dueDate === todayStr ? 'due_today' : 'due_tomorrow';
-                    await notificationService.sendTaskNotification(userId, {
-                        id: docRef.id,
-                        title,
-                        dueDate,
-                        priority,
-                    }, 'created');
-                    console.log(`📱 FCM notification sent for high priority task: ${title}`);
+                    await notificationService.sendTaskNotification(
+                        userId,
+                        {
+                            id: docRef.id,
+                            title,
+                            dueDate,
+                            priority,
+                        },
+                        'created'
+                    );
+                    console.log(
+                        '📱 FCM notification sent for high priority task:',
+                        String(title || '').replace(/[\r\n]/g, ' ')
+                    );
                 }
             } catch (notifErr) {
                 console.warn('⚠️ Failed to send FCM notification:', notifErr.message);

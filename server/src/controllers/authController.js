@@ -167,7 +167,7 @@ const syncUser = async (req, res, next) => {
                     githubAccessUpdate = buildGithubAccessUpdate(githubAccessToken, existingData || {}, now);
 
                     // If we got a token but no username, try to fetch from GitHub API
-                    if (!githubUsername && githubAccessToken) {
+                    if (!githubUsername) {
                         try {
                             const { Octokit } = require('octokit');
                             const octokit = new Octokit({ auth: githubAccessToken });
