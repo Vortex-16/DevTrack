@@ -120,12 +120,13 @@ const checkStatus = async (req, res, next) => {
         });
 
         const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-        const statusMap = Object.create(null);
+        const statusEntries = new Map();
         titles.forEach((title) => {
             if (typeof title === 'string' && !FORBIDDEN_KEYS.has(title)) {
-                statusMap[title] = savedTitles.has(title);
+                statusEntries.set(title, savedTitles.has(title));
             }
         });
+        const statusMap = Object.fromEntries(statusEntries);
 
         res.status(200).json({
             success: true,

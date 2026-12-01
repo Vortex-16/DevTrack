@@ -107,7 +107,7 @@ const checkStatus = async (req, res, next) => {
         }
 
         const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-        const statusMap = Object.create(null);
+        const statusEntries = new Map();
 
         // This could be optimized for large arrays, but for UI usage (10-20 items) it's fine
         // Alternatively we could fetch all IDs from the subcollection if the list is small enough
@@ -128,9 +128,10 @@ const checkStatus = async (req, res, next) => {
         repoIds.forEach((id) => {
             const key = String(id);
             if (!FORBIDDEN_KEYS.has(key)) {
-                statusMap[key] = bookmarkedIds.has(key);
+                statusEntries.set(key, bookmarkedIds.has(key));
             }
         });
+        const statusMap = Object.fromEntries(statusEntries);
 
         res.status(200).json({
             success: true,

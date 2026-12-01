@@ -38,8 +38,7 @@ function openFile(file) {
     const platform = process.platform;
     try {
         if (platform === 'win32') {
-            // 'start' is a cmd builtin; empty title arg avoids quoting issues
-            spawn('cmd', ['/c', 'start', '', file], { detached: true, stdio: 'ignore' }).unref();
+            spawn('explorer.exe', [file], { detached: true, stdio: 'ignore' }).unref();
         } else if (platform === 'darwin') {
             spawn('open', [file], { detached: true, stdio: 'ignore' }).unref();
         } else {

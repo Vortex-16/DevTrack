@@ -11,6 +11,8 @@ permissions:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Ping DevTrack backend
         run: |

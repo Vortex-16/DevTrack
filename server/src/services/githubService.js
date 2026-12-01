@@ -1393,7 +1393,11 @@ class GitHubService {
             };
         } catch (error) {
             const isRestricted = error.message.includes('push access') || error.status === 403;
-            console.warn(`Could not fetch clone data for ${owner}/${repo}:`, error.message);
+            console.warn('Could not fetch clone data:', {
+                owner: String(owner ?? '').replace(/[\r\n\t]/g, ' '),
+                repo: String(repo ?? '').replace(/[\r\n\t]/g, ' '),
+                error: error.message,
+            });
             return { totalClones: 0, uniqueClones: 0, cloneDays: [], restricted: isRestricted };
         }
     }
@@ -1417,7 +1421,11 @@ class GitHubService {
             };
         } catch (error) {
             const isRestricted = error.message.includes('push access') || error.status === 403;
-            console.warn(`Could not fetch view data for ${owner}/${repo}:`, error.message);
+            console.warn('Could not fetch view data:', {
+                owner: String(owner ?? '').replace(/[\r\n\t]/g, ' '),
+                repo: String(repo ?? '').replace(/[\r\n\t]/g, ' '),
+                error: error.message,
+            });
             return { totalViews: 0, uniqueViews: 0, viewDays: [], restricted: isRestricted };
         }
     }
@@ -1485,7 +1493,7 @@ class GitHubService {
             queryParts.push('fork:false');
 
             const searchQuery = queryParts.join(' ');
-            console.log(`🔍 Searching GitHub for: ${searchQuery}`);
+            console.log('Searching GitHub repositories:', String(searchQuery).replace(/[\r\n\t]/g, ' '));
 
             const { data } = await this.octokit.rest.search.repos({
                 q: searchQuery,

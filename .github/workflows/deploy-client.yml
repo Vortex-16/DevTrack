@@ -18,6 +18,8 @@ jobs:
   deploy:
     name: Deploy Client Application
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
