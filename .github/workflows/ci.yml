@@ -21,6 +21,8 @@ jobs:
   code-quality:
     name: Code Quality & Lint
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout Code
@@ -51,6 +53,8 @@ jobs:
     name: Build & Test
     needs: code-quality
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout Code

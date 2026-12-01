@@ -10,11 +10,6 @@
  *    safe for server-side use, matching OWASP recommendations.
  */
 
-// Characters/patterns that are dangerous in HTML context
-const HTML_TAG_RE = /<\/?[a-zA-Z][^>]{0,1000}>/g;
-const EVENT_HANDLER_RE = /\bon\w{1,30}\s*=\s*["'][^"']{0,500}["']/gi;
-const JAVASCRIPT_PROTO_RE = /javascript\s*:/gi;
-const DATA_PROTO_RE = /data\s*:\s*text\/html/gi;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 // Prompt injection patterns (protect AI endpoints)
@@ -45,6 +40,47 @@ const stripScriptBlocks = (input) => {
 };
 
 /**
+ * Strip remaining HTML tags (<tag...>) iteratively using linear string scanning.
+ */
+const stripHtmlTags = (input) => {
+    let result = input;
+    let idx = result.indexOf('<');
+    while (idx !== -1) {
+        const nextChar = result[idx + 1];
+        const isTagStart =
+            nextChar &&
+            ((nextChar >= 'a' && nextChar <= 'z') || (nextChar >= 'A' && nextChar <= 'Z') || nextChar === '/');
+        if (isTagStart) {
+            const close = result.indexOf('>', idx + 1);
+            if (close !== -1) {
+                result = result.slice(0, idx) + result.slice(close + 1);
+                idx = result.indexOf('<', idx);
+                continue;
+            }
+        }
+        idx = result.indexOf('<', idx + 1);
+    }
+    return result;
+};
+
+/**
+ * Remove dangerous URI schemes case-insensitively without regex backtracking.
+ */
+const stripDangerousProtocols = (input) => {
+    let result = input;
+    for (const prefix of ['javascript:', 'data:text/html']) {
+        let lower = result.toLowerCase();
+        let pos = lower.indexOf(prefix);
+        while (pos !== -1) {
+            result = result.slice(0, pos) + result.slice(pos + prefix.length);
+            lower = result.toLowerCase();
+            pos = lower.indexOf(prefix);
+        }
+    }
+    return result;
+};
+
+/**
  * Sanitize a single string value.
  * @param {string} value - Raw input string
  * @param {object} options
@@ -57,16 +93,7 @@ const sanitizeString = (value, options = {}) => {
 
     const maxLength = options.maxLength ?? 10000;
 
-    let sanitized = stripScriptBlocks(value);
-    let prev;
-    do {
-        prev = sanitized;
-        sanitized = sanitized
-            .replace(EVENT_HANDLER_RE, '')
-            .replace(JAVASCRIPT_PROTO_RE, '')
-            .replace(DATA_PROTO_RE, '')
-            .replace(HTML_TAG_RE, '');
-    } while (sanitized !== prev);
+    let sanitized = stripDangerousProtocols(stripHtmlTags(stripScriptBlocks(value)));
 
     if (options.stripPromptInjection) {
         sanitized = sanitized.replace(PROMPT_INJECTION_RE, '[REDACTED]');
@@ -99,17 +126,17 @@ const sanitizeObject = (obj, options = {}) => {
     }
 
     if (typeof obj === 'object') {
-        const sanitized = Object.create(null);
+        const sanitizedMap = new Map();
         for (const [key, value] of Object.entries(obj)) {
             if (FORBIDDEN_KEYS.has(key)) continue;
             // Skip binary/buffer-like fields and large nested data structures
             if (key === 'githubData' || key === 'aiAnalysis' || key === 'pdfBuffer') {
-                sanitized[key] = value; // Pass through pre-validated complex objects
+                sanitizedMap.set(key, value); // Pass through pre-validated complex objects
             } else {
-                sanitized[key] = sanitizeObject(value, options);
+                sanitizedMap.set(key, sanitizeObject(value, options));
             }
         }
-        return sanitized;
+        return Object.fromEntries(sanitizedMap);
     }
 
     return obj; // numbers, booleans, etc. pass through unchanged
