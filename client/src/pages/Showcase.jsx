@@ -12,7 +12,6 @@ import {
     Star,
     MessageCircle,
     ExternalLink,
-    Github,
     Plus,
     Loader2,
     X,
@@ -29,6 +28,7 @@ import {
     ShieldCheck,
     RefreshCw,
 } from 'lucide-react';
+import { Github } from '../components/ui/BrandIcons';
 import { projectsApi, showcaseApi } from '../services/api';
 import Button from '../components/ui/Button';
 

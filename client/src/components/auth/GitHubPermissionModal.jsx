@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { Github, Lock, Database, ArrowRight, X, Loader2, Key } from 'lucide-react';
+import { Lock, Database, ArrowRight, X, Loader2, Key } from 'lucide-react';
+import { Github } from '../ui/BrandIcons';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useGitHubScopes } from '../../hooks/useGitHubScopes';
@@ -11,12 +12,12 @@ export default function GitHubPermissionModal({ isOpen, onClose }) {
     // Global Scroll Lock
     useEffect(() => {
         if (isOpen) {
-            document.body.style.overflow = "hidden";
+            document.body.style.overflow = 'hidden';
         } else {
-            document.body.style.overflow = "unset";
+            document.body.style.overflow = 'unset';
         }
         return () => {
-            document.body.style.overflow = "unset";
+            document.body.style.overflow = 'unset';
         };
     }, [isOpen]);
 
@@ -26,9 +27,9 @@ export default function GitHubPermissionModal({ isOpen, onClose }) {
         setIsLoading(true);
         try {
             await requestRepoAccess();
-            // onClose(); 
+            // onClose();
         } catch (error) {
-            console.error("Error requesting repo access:", error);
+            console.error('Error requesting repo access:', error);
             setIsLoading(false);
         }
     };
@@ -46,12 +47,12 @@ export default function GitHubPermissionModal({ isOpen, onClose }) {
                     className="w-full max-w-[420px] rounded-2xl border border-white/10 overflow-hidden relative"
                     style={{
                         background: 'linear-gradient(180deg, rgba(24, 24, 27, 0.95) 0%, rgba(14, 14, 17, 0.98) 100%)',
-                        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255,255,255,0.05)'
+                        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255,255,255,0.05)',
                     }}
                     initial={{ opacity: 0, scale: 0.96, y: 15 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.96, y: 15 }}
-                    transition={{ type: "spring", bounce: 0, duration: 0.4 }}
+                    transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
                     onClick={(e) => e.stopPropagation()}
                 >
                     {/* Top Subtle Highlight */}
@@ -95,7 +96,8 @@ export default function GitHubPermissionModal({ isOpen, onClose }) {
                                 <div className="flex-1">
                                     <h4 className="text-sm font-medium text-slate-200 mb-0.5">Read & Write Access</h4>
                                     <p className="text-[13px] text-slate-500 leading-snug">
-                                        Required to analyze repositories and commit generated documents (like READMEs). GitHub does not offer a read-only scope for private repositories.
+                                        Required to analyze repositories and commit generated documents (like READMEs).
+                                        GitHub does not offer a read-only scope for private repositories.
                                     </p>
                                 </div>
                             </div>
@@ -107,7 +109,8 @@ export default function GitHubPermissionModal({ isOpen, onClose }) {
                                 <div className="flex-1">
                                     <h4 className="text-sm font-medium text-slate-200 mb-0.5">Secure By Default</h4>
                                     <p className="text-[13px] text-slate-500 leading-snug">
-                                        We never use these permissions without your explicit action. Your code remains private and secure.
+                                        We never use these permissions without your explicit action. Your code remains
+                                        private and secure.
                                     </p>
                                 </div>
                             </div>

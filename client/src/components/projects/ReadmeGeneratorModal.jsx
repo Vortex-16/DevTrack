@@ -1,10 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-    X, FileText, Copy, Download, GitCommitHorizontal,
-    Loader2, Check, Eye, Code, RefreshCcw, Github
-} from 'lucide-react';
+import { X, FileText, Copy, Download, GitCommitHorizontal, Loader2, Check, Eye, Code, RefreshCcw } from 'lucide-react';
+import { Github } from '../ui/BrandIcons';
 import { readmeApi } from '../../services/api';
 import { ReactLenis, useLenis } from 'lenis/react';
 
@@ -56,8 +54,6 @@ export default function ReadmeGeneratorModal({ isOpen, onClose, project }) {
             document.body.style.overflow = 'unset';
         };
     }, [isOpen, globalLenis]);
-
-
 
     const generateReadme = async () => {
         if (!project?.id) return;
@@ -141,16 +137,25 @@ export default function ReadmeGeneratorModal({ isOpen, onClose, project }) {
             // Italic
             .replace(/\*(.*?)\*/g, '<em>$1</em>')
             // Code blocks
-            .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre class="bg-black/40 rounded-lg p-4 my-3 overflow-x-auto text-sm"><code class="text-green-400">$2</code></pre>')
+            .replace(
+                /```(\w*)\n([\s\S]*?)```/g,
+                '<pre class="bg-black/40 rounded-lg p-4 my-3 overflow-x-auto text-sm"><code class="text-green-400">$2</code></pre>'
+            )
             // Inline code
             .replace(/`([^`]+)`/g, '<code class="bg-black/30 px-1.5 py-0.5 rounded text-purple-300 text-sm">$1</code>')
             // Lists
             .replace(/^\- (.*$)/gm, '<li class="ml-4 text-slate-300">• $1</li>')
             .replace(/^\d+\. (.*$)/gm, '<li class="ml-4 text-slate-300">$1</li>')
             // Links
-            .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="text-purple-400 hover:text-purple-300 underline">$1</a>')
+            .replace(
+                /\[([^\]]+)\]\(([^)]+)\)/g,
+                '<a href="$2" target="_blank" class="text-purple-400 hover:text-purple-300 underline">$1</a>'
+            )
             // Blockquotes
-            .replace(/^> (.*$)/gm, '<blockquote class="border-l-4 border-purple-500 pl-4 my-2 text-slate-400 italic">$1</blockquote>')
+            .replace(
+                /^> (.*$)/gm,
+                '<blockquote class="border-l-4 border-purple-500 pl-4 my-2 text-slate-400 italic">$1</blockquote>'
+            )
             // Horizontal rule
             .replace(/^---$/gm, '<hr class="border-white/10 my-6" />')
             // Paragraphs (preserve line breaks)
@@ -184,7 +189,7 @@ export default function ReadmeGeneratorModal({ isOpen, onClose, project }) {
                         type: 'spring',
                         damping: 30,
                         stiffness: 400,
-                        mass: 0.8
+                        mass: 0.8,
                     }}
                     onClick={(e) => e.stopPropagation()}
                     className="relative w-[95%] md:w-[85%] max-w-4xl max-h-[85vh] bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-2xl border border-white/10 shadow-2xl overflow-hidden flex flex-col"
@@ -202,10 +207,7 @@ export default function ReadmeGeneratorModal({ isOpen, onClose, project }) {
                                 </p>
                             </div>
                         </div>
-                        <button
-                            onClick={onClose}
-                            className="p-2 rounded-lg hover:bg-white/10 transition-colors"
-                        >
+                        <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/10 transition-colors">
                             <X className="w-5 h-5 text-slate-400" />
                         </button>
                     </div>
@@ -216,20 +218,22 @@ export default function ReadmeGeneratorModal({ isOpen, onClose, project }) {
                             <div className="flex gap-2 flex-shrink-0">
                                 <button
                                     onClick={() => setActiveTab('preview')}
-                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${activeTab === 'preview'
-                                        ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
-                                        : 'text-slate-400 hover:bg-white/5'
-                                        }`}
+                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${
+                                        activeTab === 'preview'
+                                            ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                                            : 'text-slate-400 hover:bg-white/5'
+                                    }`}
                                 >
                                     <Eye className="w-4 h-4" />
                                     Preview
                                 </button>
                                 <button
                                     onClick={() => setActiveTab('raw')}
-                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${activeTab === 'raw'
-                                        ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
-                                        : 'text-slate-400 hover:bg-white/5'
-                                        }`}
+                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${
+                                        activeTab === 'raw'
+                                            ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                                            : 'text-slate-400 hover:bg-white/5'
+                                    }`}
                                 >
                                     <Code className="w-4 h-4" />
                                     Raw
@@ -248,7 +252,11 @@ export default function ReadmeGeneratorModal({ isOpen, onClose, project }) {
                                     onClick={handleCopy}
                                     className="px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 bg-white/5 hover:bg-white/10 text-slate-300 transition-colors"
                                 >
-                                    {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
+                                    {copied ? (
+                                        <Check className="w-4 h-4 text-green-400" />
+                                    ) : (
+                                        <Copy className="w-4 h-4" />
+                                    )}
                                     {copied ? 'Copied!' : 'Copy'}
                                 </button>
                                 <button
@@ -261,10 +269,11 @@ export default function ReadmeGeneratorModal({ isOpen, onClose, project }) {
                                 <button
                                     onClick={() => setShowCommitDialog(true)}
                                     disabled={committed}
-                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${committed
-                                        ? 'bg-green-500/20 text-green-300 border border-green-500/30'
-                                        : 'bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white'
-                                        }`}
+                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${
+                                        committed
+                                            ? 'bg-green-500/20 text-green-300 border border-green-500/30'
+                                            : 'bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white'
+                                    }`}
                                 >
                                     {committed ? (
                                         <>
@@ -299,7 +308,10 @@ export default function ReadmeGeneratorModal({ isOpen, onClose, project }) {
                             {loading ? (
                                 <div className="flex flex-col items-center justify-center py-16">
                                     <div className="relative">
-                                        <div className="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-cyan-500 animate-spin" style={{ animationDuration: '3s' }}>
+                                        <div
+                                            className="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-cyan-500 animate-spin"
+                                            style={{ animationDuration: '3s' }}
+                                        >
                                             <div className="absolute inset-1 bg-slate-900 rounded-full" />
                                         </div>
                                         <FileText className="w-6 h-6 text-purple-400 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
@@ -379,9 +391,7 @@ export default function ReadmeGeneratorModal({ isOpen, onClose, project }) {
                                 </h3>
 
                                 <div className="mb-4">
-                                    <label className="block text-sm text-slate-400 mb-2">
-                                        Commit Message
-                                    </label>
+                                    <label className="block text-sm text-slate-400 mb-2">Commit Message</label>
                                     <input
                                         type="text"
                                         value={commitMessage}

@@ -23,20 +23,21 @@ const saveIdea = async (req, res, next) => {
         const ideaId = Buffer.from(ideaData.title).toString('base64').replace(/[/+=]/g, '_').substring(0, 50);
 
         // Store in a subcollection 'savedIdeas' under the user document
-        await collections.users()
+        await collections
+            .users()
             .doc(userId)
             .collection('savedIdeas')
             .doc(ideaId)
             .set({
                 ...ideaData,
                 id: ideaId,
-                savedAt: new Date().toISOString()
+                savedAt: new Date().toISOString(),
             });
 
         res.status(200).json({
             success: true,
             message: 'Project idea saved successfully',
-            data: { id: ideaId }
+            data: { id: ideaId },
         });
     } catch (error) {
         next(error);
@@ -56,15 +57,11 @@ const removeIdea = async (req, res, next) => {
             throw new APIError('Idea ID is required', 400);
         }
 
-        await collections.users()
-            .doc(userId)
-            .collection('savedIdeas')
-            .doc(ideaId)
-            .delete();
+        await collections.users().doc(userId).collection('savedIdeas').doc(ideaId).delete();
 
         res.status(200).json({
             success: true,
-            message: 'Saved idea removed successfully'
+            message: 'Saved idea removed successfully',
         });
     } catch (error) {
         next(error);
@@ -79,20 +76,21 @@ const getSavedIdeas = async (req, res, next) => {
     try {
         const { userId } = req.auth;
 
-        const snapshot = await collections.users()
+        const snapshot = await collections
+            .users()
             .doc(userId)
             .collection('savedIdeas')
             .orderBy('savedAt', 'desc')
             .get();
 
         const ideas = [];
-        snapshot.forEach(doc => {
+        snapshot.forEach((doc) => {
             ideas.push(doc.data());
         });
 
         res.status(200).json({
             success: true,
-            data: ideas
+            data: ideas,
         });
     } catch (error) {
         next(error);
@@ -113,26 +111,25 @@ const checkStatus = async (req, res, next) => {
             throw new APIError('titles must be an array', 400);
         }
 
-        const snapshot = await collections.users()
-            .doc(userId)
-            .collection('savedIdeas')
-            .select('title')
-            .get();
+        const snapshot = await collections.users().doc(userId).collection('savedIdeas').select('title').get();
 
         const savedTitles = new Set();
-        snapshot.forEach(doc => {
+        snapshot.forEach((doc) => {
             const data = doc.data();
             if (data.title) savedTitles.add(data.title);
         });
 
-        const statusMap = {};
-        titles.forEach(title => {
-            statusMap[title] = savedTitles.has(title);
+        const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+        const statusMap = Object.create(null);
+        titles.forEach((title) => {
+            if (typeof title === 'string' && !FORBIDDEN_KEYS.has(title)) {
+                statusMap[title] = savedTitles.has(title);
+            }
         });
 
         res.status(200).json({
             success: true,
-            data: statusMap
+            data: statusMap,
         });
     } catch (error) {
         next(error);
@@ -143,5 +140,5 @@ module.exports = {
     saveIdea,
     removeIdea,
     getSavedIdeas,
-    checkStatus
+    checkStatus,
 };

@@ -11,15 +11,38 @@
  */
 
 // Characters/patterns that are dangerous in HTML context
-const HTML_TAG_RE = /<\/?[a-zA-Z][^>]*>/g;
-const SCRIPT_CONTENT_RE = /<script[\s\S]*?<\/script>/gi;
-const EVENT_HANDLER_RE = /\bon\w+\s*=\s*["'][^"']*["']/gi;
+const HTML_TAG_RE = /<\/?[a-zA-Z][^>]{0,1000}>/g;
+const EVENT_HANDLER_RE = /\bon\w{1,30}\s*=\s*["'][^"']{0,500}["']/gi;
 const JAVASCRIPT_PROTO_RE = /javascript\s*:/gi;
 const DATA_PROTO_RE = /data\s*:\s*text\/html/gi;
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 // Prompt injection patterns (protect AI endpoints)
 const PROMPT_INJECTION_RE =
     /(\bignore\s+(all\s+)?(previous|prior|above)\s+instructions?\b|\bsystem\s+prompt\b|\bact\s+as\s+(if\s+you\s+are|a\s+new)\b)/gi;
+
+/**
+ * Remove <script>...</script> blocks iteratively without nested/exponential regex backtracking.
+ */
+const stripScriptBlocks = (input) => {
+    let result = input;
+    let lower = result.toLowerCase();
+    let start = lower.indexOf('<script');
+    while (start !== -1) {
+        const endTag = lower.indexOf('</script', start + 7);
+        if (endTag === -1) {
+            const gt = result.indexOf('>', start);
+            result = gt === -1 ? result.slice(0, start) : result.slice(0, start) + result.slice(gt + 1);
+        } else {
+            const closeGt = result.indexOf('>', endTag + 8);
+            const cutEnd = closeGt === -1 ? result.length : closeGt + 1;
+            result = result.slice(0, start) + result.slice(cutEnd);
+        }
+        lower = result.toLowerCase();
+        start = lower.indexOf('<script');
+    }
+    return result;
+};
 
 /**
  * Sanitize a single string value.
@@ -34,12 +57,16 @@ const sanitizeString = (value, options = {}) => {
 
     const maxLength = options.maxLength ?? 10000;
 
-    let sanitized = value
-        .replace(SCRIPT_CONTENT_RE, '') // Remove full <script>…</script> blocks
-        .replace(EVENT_HANDLER_RE, '') // Remove on* event handlers
-        .replace(JAVASCRIPT_PROTO_RE, '') // Remove javascript: URIs
-        .replace(DATA_PROTO_RE, '') // Remove data:text/html URIs
-        .replace(HTML_TAG_RE, ''); // Strip remaining HTML tags
+    let sanitized = stripScriptBlocks(value);
+    let prev;
+    do {
+        prev = sanitized;
+        sanitized = sanitized
+            .replace(EVENT_HANDLER_RE, '')
+            .replace(JAVASCRIPT_PROTO_RE, '')
+            .replace(DATA_PROTO_RE, '')
+            .replace(HTML_TAG_RE, '');
+    } while (sanitized !== prev);
 
     if (options.stripPromptInjection) {
         sanitized = sanitized.replace(PROMPT_INJECTION_RE, '[REDACTED]');
@@ -72,8 +99,9 @@ const sanitizeObject = (obj, options = {}) => {
     }
 
     if (typeof obj === 'object') {
-        const sanitized = {};
+        const sanitized = Object.create(null);
         for (const [key, value] of Object.entries(obj)) {
+            if (FORBIDDEN_KEYS.has(key)) continue;
             // Skip binary/buffer-like fields and large nested data structures
             if (key === 'githubData' || key === 'aiAnalysis' || key === 'pdfBuffer') {
                 sanitized[key] = value; // Pass through pre-validated complex objects

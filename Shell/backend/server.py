@@ -257,4 +257,4 @@ def history():
 if __name__ == "__main__":
     init_db()
     print("🚀 Activity Intelligence Server running on http://localhost:5000")
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=os.environ.get("FLASK_DEBUG") == "1")

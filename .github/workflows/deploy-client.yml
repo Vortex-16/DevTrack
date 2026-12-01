@@ -7,6 +7,9 @@ on:
       - 'client/**'
       - '.github/workflows/deploy-client.yml'
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Deploy Client Application

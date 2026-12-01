@@ -38,9 +38,9 @@ import {
     ArrowLeft,
     ChevronDown,
     Projector,
-    Github,
     Download,
 } from 'lucide-react';
+import { Github } from '../components/ui/BrandIcons';
 import SimilarProjectsModal from '../components/projects/SimilarProjectsModal';
 import SavedProjectsModal from '../components/projects/SavedProjectsModal';
 import SavedIdeasModal from '../components/projects/SavedIdeasModal';

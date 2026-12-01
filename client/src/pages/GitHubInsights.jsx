@@ -1,8 +1,7 @@
-import { ReactLenis } from 'lenis/react'
-import { useState, useEffect, useMemo } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { ReactLenis } from 'lenis/react';
+import { useState, useEffect, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
-    Github,
     Zap,
     Star,
     GitFork,
@@ -20,18 +19,19 @@ import {
     Calendar,
     UserPlus,
     History,
-    MessageSquare
-} from 'lucide-react'
-import { githubApi } from '../services/api'
-import ProfessionalLoader from '../components/ui/ProfessionalLoader'
-import { useCache } from '../context/CacheContext'
+    MessageSquare,
+} from 'lucide-react';
+import { Github } from '../components/ui/BrandIcons';
+import { githubApi } from '../services/api';
+import ProfessionalLoader from '../components/ui/ProfessionalLoader';
+import { useCache } from '../context/CacheContext';
 
-const BentoCard = ({ children, className = "", delay = 0 }) => (
+const BentoCard = ({ children, className = '', delay = 0 }) => (
     <motion.div
-// ... (keep BentoCard and StatMini as is, referencing them by skipping)
-// Actually, sticking to smaller chunks is safer.
-// Let's just do imports first, then the logic.
-// I'll do imports and top of component.
+        // ... (keep BentoCard and StatMini as is, referencing them by skipping)
+        // Actually, sticking to smaller chunks is safer.
+        // Let's just do imports first, then the logic.
+        // I'll do imports and top of component.
 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -40,7 +40,7 @@ const BentoCard = ({ children, className = "", delay = 0 }) => (
     >
         {children}
     </motion.div>
-)
+);
 
 const StatMini = ({ icon: Icon, label, value, color }) => (
     <div className="flex items-center gap-2 p-2 rounded-xl bg-white/5 border border-white/5">
@@ -52,49 +52,49 @@ const StatMini = ({ icon: Icon, label, value, color }) => (
             <p className="text-xs font-black text-white">{value}</p>
         </div>
     </div>
-)
+);
 
 export default function GitHubInsights() {
-    const { getCachedData, setCachedData } = useCache()
-    const insightsCacheKey = 'github_insights_v2'
-    const [loading, setLoading] = useState(!getCachedData(insightsCacheKey))
-    const [error, setError] = useState(null)
-    const [data, setData] = useState(getCachedData(insightsCacheKey) || null)
+    const { getCachedData, setCachedData } = useCache();
+    const insightsCacheKey = 'github_insights_v2';
+    const [loading, setLoading] = useState(!getCachedData(insightsCacheKey));
+    const [error, setError] = useState(null);
+    const [data, setData] = useState(getCachedData(insightsCacheKey) || null);
 
     useEffect(() => {
         const fetchInsights = async () => {
             try {
-                setError(null)
-                if (!data) setLoading(true)
-                const response = await githubApi.getInsights()
-                const insightsData = response.data.data
-                setData(insightsData)
-                setCachedData(insightsCacheKey, insightsData)
+                setError(null);
+                if (!data) setLoading(true);
+                const response = await githubApi.getInsights();
+                const insightsData = response.data.data;
+                setData(insightsData);
+                setCachedData(insightsCacheKey, insightsData);
             } catch (err) {
-                console.error('Error fetching insights:', err)
+                console.error('Error fetching insights:', err);
                 if (!data) {
-                    setError(err.response?.data?.error || 'Failed to fetch GitHub insights')
+                    setError(err.response?.data?.error || 'Failed to fetch GitHub insights');
                 }
             } finally {
-                setLoading(false)
+                setLoading(false);
             }
-        }
+        };
 
-        fetchInsights()
-    }, [setCachedData])
+        fetchInsights();
+    }, [setCachedData]);
 
     const accountAge = useMemo(() => {
-        if (!data?.profile?.createdAt) return null
-        const created = new Date(data.profile.createdAt)
-        const now = new Date()
-        const diffTime = Math.abs(now - created)
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-        const years = Math.floor(diffDays / 365)
-        const months = Math.floor((diffDays % 365) / 30)
+        if (!data?.profile?.createdAt) return null;
+        const created = new Date(data.profile.createdAt);
+        const now = new Date();
+        const diffTime = Math.abs(now - created);
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        const years = Math.floor(diffDays / 365);
+        const months = Math.floor((diffDays % 365) / 30);
 
-        if (years > 0) return `${years}y ${months}m`
-        return `${months}m`
-    }, [data])
+        if (years > 0) return `${years}y ${months}m`;
+        return `${months}m`;
+    }, [data]);
 
     if (loading) {
         return (
@@ -108,7 +108,7 @@ export default function GitHubInsights() {
                     Extracting GitHub DNA...
                 </motion.p>
             </div>
-        )
+        );
     }
 
     if (error) {
@@ -126,14 +126,14 @@ export default function GitHubInsights() {
                     Try Again
                 </button>
             </div>
-        )
+        );
     }
 
-    const { profile, stats, rank, languages, badges } = data
+    const { profile, stats, rank, languages, badges } = data;
 
     return (
         <div className="relative h-auto lg:h-[calc(100vh-4rem)] bg-slate-950 lg:overflow-hidden">
-            <ReactLenis 
+            <ReactLenis
                 root={false}
                 id="github-insights-scroll-container"
                 className="relative z-10 w-full h-full lg:overflow-y-auto px-4 md:px-6 py-6 lg:py-0 lg:overflow-visible flex flex-col"
@@ -162,16 +162,19 @@ export default function GitHubInsights() {
                             <p className="text-purple-400 font-bold text-sm tracking-wide">@{profile.username}</p>
                         </div>
                         <div className="flex items-center justify-center md:justify-start gap-3 mt-2 text-slate-400 text-xs">
-                            <span className="flex items-center gap-1.5"><Calendar size={14} className="text-purple-500" /> Member for {accountAge}</span>
+                            <span className="flex items-center gap-1.5">
+                                <Calendar size={14} className="text-purple-500" /> Member for {accountAge}
+                            </span>
                             <span className="flex items-center gap-1.5">•</span>
-                            <span className="flex items-center gap-1.5"><UserPlus size={14} className="text-blue-500" /> {profile.followers} Followers</span>
+                            <span className="flex items-center gap-1.5">
+                                <UserPlus size={14} className="text-blue-500" /> {profile.followers} Followers
+                            </span>
                         </div>
                     </div>
                 </div>
 
                 {/* Main Bento Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 lg:grid-rows-4 gap-4 auto-rows-[minmax(130px,auto)]">
-
                     {/* Rank Card - Slightly Smaller Focus */}
                     <BentoCard className="md:col-span-2 lg:col-span-2 lg:row-span-2 flex flex-col justify-between overflow-hidden relative group">
                         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
@@ -191,8 +194,12 @@ export default function GitHubInsights() {
                                     {rank.grade}
                                 </span>
                                 <div className="flex flex-col">
-                                    <span className="text-lg font-black text-white">{rank.grade.includes('S') ? 'Elite Legend' : 'Advanced'}</span>
-                                    <span className="text-slate-400 text-[10px] font-bold uppercase tracking-tighter">Level {rank.level}</span>
+                                    <span className="text-lg font-black text-white">
+                                        {rank.grade.includes('S') ? 'Elite Legend' : 'Advanced'}
+                                    </span>
+                                    <span className="text-slate-400 text-[10px] font-bold uppercase tracking-tighter">
+                                        Level {rank.level}
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -216,7 +223,9 @@ export default function GitHubInsights() {
                     <BentoCard className="md:col-span-2 lg:col-span-4 lg:row-span-1 border-purple-500/20">
                         <div className="flex items-center gap-2 mb-3">
                             <History className="text-purple-400" size={14} />
-                            <h3 className="text-[10px] font-black text-white uppercase tracking-widest">Activity DNA</h3>
+                            <h3 className="text-[10px] font-black text-white uppercase tracking-widest">
+                                Activity DNA
+                            </h3>
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                             <StatMini icon={History} label="Commits" value={stats.totalCommits} color="blue" />
@@ -230,7 +239,9 @@ export default function GitHubInsights() {
                     <BentoCard className="md:col-span-2 lg:col-span-4 lg:row-span-1 border-blue-500/20">
                         <div className="flex items-center gap-2 mb-3">
                             <Lock className="text-blue-400" size={14} />
-                            <h3 className="text-[10px] font-black text-white uppercase tracking-widest">Source Inventory</h3>
+                            <h3 className="text-[10px] font-black text-white uppercase tracking-widest">
+                                Source Inventory
+                            </h3>
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                             <StatMini icon={Code2} label="Total" value={stats.totalRepos} color="slate" />
@@ -242,10 +253,15 @@ export default function GitHubInsights() {
 
                     {/* Tech Stack Cards - Dynamic & Floating */}
                     <BentoCard className="md:col-span-1 lg:col-span-2 lg:row-span-1">
-                        <h3 className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] mb-3">Primary Stack</h3>
+                        <h3 className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] mb-3">
+                            Primary Stack
+                        </h3>
                         <div className="flex flex-wrap gap-1.5">
                             {languages.map((lang, i) => (
-                                <span key={lang.name} className="px-2 py-0.5 rounded-md bg-white/5 border border-white/5 text-[9px] font-bold text-slate-300">
+                                <span
+                                    key={lang.name}
+                                    className="px-2 py-0.5 rounded-md bg-white/5 border border-white/5 text-[9px] font-bold text-slate-300"
+                                >
                                     {lang.name}
                                 </span>
                             ))}
@@ -258,7 +274,9 @@ export default function GitHubInsights() {
                             <TrendingUp size={24} />
                         </div>
                         <span className="text-3xl font-black text-white">{stats.totalContributions}</span>
-                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Total Contributions</p>
+                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                            Total Contributions
+                        </p>
                     </BentoCard>
 
                     {/* Social Stats */}
@@ -285,19 +303,26 @@ export default function GitHubInsights() {
                             <ShieldCheck size={80} />
                         </div>
                         <p className="text-xs leading-relaxed relative z-10 pl-3 border-l-2 border-purple-500/30">
-                            "{profile.bio || "Full-stack developer architecting scalable solutions."}"
+                            "{profile.bio || 'Full-stack developer architecting scalable solutions.'}"
                         </p>
-                        <div className="mt-2 text-[8px] font-black uppercase text-purple-500/50">Verified GitHub Identity</div>
+                        <div className="mt-2 text-[8px] font-black uppercase text-purple-500/50">
+                            Verified GitHub Identity
+                        </div>
                     </BentoCard>
 
                     {/* Achievements Unlocked */}
                     <BentoCard className="md:col-span-2 lg:col-span-4 lg:row-span-1 bg-gradient-to-br from-indigo-950/30 to-purple-950/30 border-purple-500/20 !overflow-visible z-20">
                         <div className="flex items-center justify-between">
                             <div>
-                                <h3 className="text-xs font-black text-white uppercase tracking-widest mb-3">Milestones & Relics</h3>
+                                <h3 className="text-xs font-black text-white uppercase tracking-widest mb-3">
+                                    Milestones & Relics
+                                </h3>
                                 <div className="flex gap-2">
                                     {badges.map((badge) => (
-                                        <div key={badge.id} className="p-2 rounded-xl bg-white/5 border border-white/5 group relative cursor-default">
+                                        <div
+                                            key={badge.id}
+                                            className="p-2 rounded-xl bg-white/5 border border-white/5 group relative cursor-default"
+                                        >
                                             <span className="text-xl">{badge.icon}</span>
                                             <div className="absolute -top-10 left-1/2 -translate-x-1/2 px-2 py-1 bg-slate-800 text-white text-[8px] font-black rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
                                                 {badge.name}
@@ -311,9 +336,8 @@ export default function GitHubInsights() {
                             </div>
                         </div>
                     </BentoCard>
-
                 </div>
             </ReactLenis>
         </div>
-    )
+    );
 }
