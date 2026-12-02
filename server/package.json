@@ -42,7 +42,7 @@
         "node-cache": "^5.1.2",
         "node-cron": "^4.2.1",
         "nodemailer": "^10.6.2",
-        "octokit": "^4.0.2",
+        "octokit": "^5.0.5",
         "pdfkit": "^0.17.2",
         "stripe": "^23.2.0"
     },
