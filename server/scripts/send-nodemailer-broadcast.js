@@ -30,7 +30,6 @@ async function broadcastWithNodemailer() {
                 continue;
             }
 
-            const githubUsername = (userData.githubUsername || '').toLowerCase();
             const isExempt = isPermanentProUser({
                 githubUsername: userData.githubUsername,
                 email,

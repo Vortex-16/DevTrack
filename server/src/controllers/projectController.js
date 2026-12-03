@@ -20,14 +20,10 @@ const getProjects = async (req, res, next) => {
         const { userId } = req.auth;
         const { page = 1, limit = 20 } = req.query;
 
-        const pageNum = parseInt(page);
         const limitNum = parseInt(limit);
-        const offset = (pageNum - 1) * limitNum;
 
         // Get projects for user (simple query - no ordering to avoid index requirement)
-        const projectsRef = collections.projects()
-            .where('uid', '==', userId)
-            .limit(limitNum);
+        const projectsRef = collections.projects().where('uid', '==', userId).limit(limitNum);
 
         const snapshot = await projectsRef.get();
 
@@ -37,10 +33,7 @@ const getProjects = async (req, res, next) => {
         }));
 
         // Get total count for pagination
-        const countSnapshot = await collections.projects()
-            .where('uid', '==', userId)
-            .count()
-            .get();
+        const countSnapshot = await collections.projects().where('uid', '==', userId).count().get();
 
         const total = countSnapshot.data().count;
 
@@ -97,13 +90,25 @@ const getProject = async (req, res, next) => {
 /**
  * Create a new project
  * POST /api/projects
- * 
+ *
  * OPTIMIZED: Returns immediately, runs GitHub/AI analysis in background
  */
 const createProject = async (req, res, next) => {
     try {
         const { userId } = req.auth;
-        const { name, description, projectIdea, status, repositoryUrl, liveUrl, technologies, progress, commits, githubData, aiAnalysis } = req.body;
+        const {
+            name,
+            description,
+            projectIdea,
+            status,
+            repositoryUrl,
+            liveUrl,
+            technologies,
+            progress,
+            commits,
+            githubData,
+            aiAnalysis,
+        } = req.body;
 
         const GitHubService = require('../services/githubService');
 
@@ -128,7 +133,11 @@ const createProject = async (req, res, next) => {
 
             let githubAccessToken = getActiveGithubToken(userData);
             if (!githubAccessToken && hasGithubAccessExpired(userData)) {
-                collections.users().doc(userId).update(buildGithubAccessClearUpdate()).catch(() => null);
+                collections
+                    .users()
+                    .doc(userId)
+                    .update(buildGithubAccessClearUpdate())
+                    .catch(() => null);
             }
 
             // 3. Check if user owns or is a contributor to the repo
@@ -164,7 +173,7 @@ const createProject = async (req, res, next) => {
 
                     const contributors = contributorsResponse.data || [];
                     const isContributor = contributors.some(
-                        contributor => contributor.login.toLowerCase() === userGithubUsername.toLowerCase()
+                        (contributor) => contributor.login.toLowerCase() === userGithubUsername.toLowerCase()
                     );
 
                     if (!isContributor) {
@@ -186,14 +195,14 @@ const createProject = async (req, res, next) => {
             }
 
             // Get all user projects since we need to compare normalized URLs reliably
-            const allProjectsSnapshot = await collections.projects()
-                .where('uid', '==', userId)
-                .get();
-                
+            const allProjectsSnapshot = await collections.projects().where('uid', '==', userId).get();
+
             const normalizeRepoUrl = (url) => {
                 if (!url) return '';
                 try {
-                    return url.toLowerCase().trim()
+                    return url
+                        .toLowerCase()
+                        .trim()
                         .replace(/^https?:\/\/(www\.)?/, '')
                         .replace(/\.git$/, '')
                         .replace(/\/$/, '')
@@ -204,7 +213,7 @@ const createProject = async (req, res, next) => {
             };
 
             const providedNormalized = normalizeRepoUrl(repositoryUrl);
-            const isDuplicate = allProjectsSnapshot.docs.some(doc => {
+            const isDuplicate = allProjectsSnapshot.docs.some((doc) => {
                 const dbUrl = normalizeRepoUrl(doc.data().repositoryUrl);
                 return dbUrl && dbUrl === providedNormalized;
             });
@@ -224,7 +233,7 @@ const createProject = async (req, res, next) => {
 
                 const contributors = contributorsResponse.data || [];
                 const userContributor = contributors.find(
-                    contributor => contributor.login.toLowerCase() === userGithubUsername.toLowerCase()
+                    (contributor) => contributor.login.toLowerCase() === userGithubUsername.toLowerCase()
                 );
 
                 if (userContributor) {
@@ -287,9 +296,9 @@ const createProject = async (req, res, next) => {
                     if (parsed) {
                         // console.log(`[Background] Fetching GitHub data for ${parsed.owner}/${parsed.repo}...`);
 
-                        // Re-fetch user to get token safely inside async context if needed, 
-                        // but strictly we can rely on existing checks. 
-                        // Note: We need a fresh service instance or reuse one. 
+                        // Re-fetch user to get token safely inside async context if needed,
+                        // but strictly we can rely on existing checks.
+                        // Note: We need a fresh service instance or reuse one.
                         // Ideally we pass the token. fetching user again is safest for long running text
                         const userSnapshot = await collections.users().doc(userId).get();
                         const token = userSnapshot.exists ? getActiveGithubToken(userSnapshot.data()) : null;
@@ -303,22 +312,31 @@ const createProject = async (req, res, next) => {
 
                         // Handle cumulative traffic stats
                         const oldGithubData = {}; // For a new project, there is no old data to merge
-                        const mergedViews = mergeTrafficHistory(oldGithubData.viewHistory, fetchedGithubData.viewHistory);
-                        const mergedClones = mergeTrafficHistory(oldGithubData.cloneHistory, fetchedGithubData.cloneHistory);
-                        
+                        const mergedViews = mergeTrafficHistory(
+                            oldGithubData.viewHistory,
+                            fetchedGithubData.viewHistory
+                        );
+                        const mergedClones = mergeTrafficHistory(
+                            oldGithubData.cloneHistory,
+                            fetchedGithubData.cloneHistory
+                        );
+
                         fetchedGithubData.allTimeViews = mergedViews.reduce((sum, d) => sum + (d.count || 0), 0);
                         fetchedGithubData.allTimeClones = mergedClones.reduce((sum, d) => sum + (d.count || 0), 0);
 
                         // Update project with analyzed data
-                        await collections.projects().doc(projectId).update({
-                            githubData: fetchedGithubData,
-                            aiAnalysis: fetchedAiAnalysis,
-                            progress: fetchedAiAnalysis?.progressPercentage || 0,
-                            commits: fetchedGithubData?.totalCommits || 0,
-                            technologies: fetchedGithubData?.languages?.map(l => l.name) || technologies || [],
-                            isAnalyzing: false,
-                            updatedAt: new Date().toISOString(),
-                        });
+                        await collections
+                            .projects()
+                            .doc(projectId)
+                            .update({
+                                githubData: fetchedGithubData,
+                                aiAnalysis: fetchedAiAnalysis,
+                                progress: fetchedAiAnalysis?.progressPercentage || 0,
+                                commits: fetchedGithubData?.totalCommits || 0,
+                                technologies: fetchedGithubData?.languages?.map((l) => l.name) || technologies || [],
+                                isAnalyzing: false,
+                                updatedAt: new Date().toISOString(),
+                            });
 
                         // console.log(`[Background] Project ${projectId} analysis complete`);
 
@@ -387,7 +405,7 @@ const updateProject = async (req, res, next) => {
                 viewHistory: mergedViews,
                 cloneHistory: mergedClones,
                 allTimeViews: mergedViews.reduce((sum, d) => sum + (d.count || 0), 0),
-                allTimeClones: mergedClones.reduce((sum, d) => sum + (d.count || 0), 0)
+                allTimeClones: mergedClones.reduce((sum, d) => sum + (d.count || 0), 0),
             };
         }
 
@@ -474,7 +492,7 @@ const reanalyzeProject = async (req, res, next) => {
             aiAnalysis: fetchedAiAnalysis,
             progress: fetchedAiAnalysis?.progressPercentage || 0,
             commits: fetchedGithubData?.totalCommits || 0,
-            technologies: fetchedGithubData?.languages?.map(l => l.name) || project.technologies || [],
+            technologies: fetchedGithubData?.languages?.map((l) => l.name) || project.technologies || [],
             isAnalyzing: false,
             analysisError: null,
             lastManualRefreshAt: new Date().toISOString(),
@@ -552,12 +570,13 @@ const getStats = async (req, res, next) => {
             return res.status(200).json({
                 success: true,
                 data: cachedStats,
-                fromCache: true
+                fromCache: true,
             });
         }
 
         // Optimized query: select only needed fields
-        const projectsSnapshot = await collections.projects()
+        const projectsSnapshot = await collections
+            .projects()
             .where('uid', '==', userId)
             .select('status', 'commits', 'updatedAt', 'technologies', 'githubData')
             .get();
@@ -565,11 +584,17 @@ const getStats = async (req, res, next) => {
         const projects = projectsSnapshot.docs.map((doc) => doc.data());
 
         const totalProjects = projects.length;
-        const activeProjects = projects.filter(p => p.status === 'Active').length;
-        const completedProjects = projects.filter(p => p.status === 'Completed').length;
+        const activeProjects = projects.filter((p) => p.status === 'Active').length;
+        const completedProjects = projects.filter((p) => p.status === 'Completed').length;
         const totalCommits = projects.reduce((sum, p) => sum + (p.commits || 0), 0);
-        const totalClones = projects.reduce((sum, p) => sum + (p.githubData?.allTimeClones || p.githubData?.clones || 0), 0);
-        const totalViews = projects.reduce((sum, p) => sum + (p.githubData?.allTimeViews || p.githubData?.views || 0), 0);
+        const totalClones = projects.reduce(
+            (sum, p) => sum + (p.githubData?.allTimeClones || p.githubData?.clones || 0),
+            0
+        );
+        const totalViews = projects.reduce(
+            (sum, p) => sum + (p.githubData?.allTimeViews || p.githubData?.views || 0),
+            0
+        );
 
         // Calculate commit growth based on project update times as a proxy
         const oneWeekAgo = new Date();
@@ -577,14 +602,18 @@ const getStats = async (req, res, next) => {
         const twoWeeksAgo = new Date();
         twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
 
-        const recentActiveProjects = projects.filter(p => new Date(p.updatedAt) >= oneWeekAgo).length;
-        const previousActiveProjects = projects.filter(p => new Date(p.updatedAt) >= twoWeeksAgo && new Date(p.updatedAt) < oneWeekAgo).length;
+        const recentActiveProjects = projects.filter((p) => new Date(p.updatedAt) >= oneWeekAgo).length;
+        const previousActiveProjects = projects.filter(
+            (p) => new Date(p.updatedAt) >= twoWeeksAgo && new Date(p.updatedAt) < oneWeekAgo
+        ).length;
 
         let totalCommitGrowth = 0;
         if (previousActiveProjects === 0) {
             totalCommitGrowth = recentActiveProjects > 0 ? 15 : 0;
         } else {
-            totalCommitGrowth = Math.round(((recentActiveProjects - previousActiveProjects) / previousActiveProjects) * 100);
+            totalCommitGrowth = Math.round(
+                ((recentActiveProjects - previousActiveProjects) / previousActiveProjects) * 100
+            );
             if (totalCommitGrowth === 0 && recentActiveProjects > 0) totalCommitGrowth = 5;
         }
 
@@ -630,17 +659,16 @@ const getStats = async (req, res, next) => {
 const mergeTrafficHistory = (oldHistory = [], newHistory = []) => {
     if (!Array.isArray(oldHistory)) oldHistory = [];
     if (!Array.isArray(newHistory)) newHistory = [];
-    
+
     const historyMap = new Map();
-    oldHistory.forEach(item => {
+    oldHistory.forEach((item) => {
         if (item && item.timestamp) historyMap.set(item.timestamp, item);
     });
-    newHistory.forEach(item => {
+    newHistory.forEach((item) => {
         if (item && item.timestamp) historyMap.set(item.timestamp, item);
     });
 
-    return Array.from(historyMap.values())
-        .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    return Array.from(historyMap.values()).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 };
 
 /**
@@ -652,17 +680,20 @@ const cleanupProjects = async (req, res, next) => {
         const { userId } = req.auth;
 
         // Fetch all user projects
-        const snapshot = await collections.projects()
-            .where('uid', '==', userId)
-            .get();
+        const snapshot = await collections.projects().where('uid', '==', userId).get();
 
-        const allProjects = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        const projectsWithRepo = allProjects.filter(p => p.repositoryUrl);
+        const allProjects = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        const projectsWithRepo = allProjects.filter((p) => p.repositoryUrl);
 
         if (projectsWithRepo.length === 0) {
             return res.status(200).json({
                 success: true,
-                data: { deletedRepos: 0, duplicatesRemoved: 0, totalRemoved: 0, message: 'No linked projects to check.' }
+                data: {
+                    deletedRepos: 0,
+                    duplicatesRemoved: 0,
+                    totalRemoved: 0,
+                    message: 'No linked projects to check.',
+                },
             });
         }
 
@@ -683,7 +714,12 @@ const cleanupProjects = async (req, res, next) => {
         if (!githubAccessToken) {
             return res.status(200).json({
                 success: true,
-                data: { deletedRepos: 0, duplicatesRemoved: 0, totalRemoved: 0, message: 'No GitHub token available — skipping cleanup.' }
+                data: {
+                    deletedRepos: 0,
+                    duplicatesRemoved: 0,
+                    totalRemoved: 0,
+                    message: 'No GitHub token available — skipping cleanup.',
+                },
             });
         }
 
@@ -695,18 +731,20 @@ const cleanupProjects = async (req, res, next) => {
         const normalizeRepoUrl = (url) => {
             if (!url) return '';
             try {
-                return url.toLowerCase().trim()
+                return url
+                    .toLowerCase()
+                    .trim()
                     .replace(/^https?:\/\/(www\.)?/, '')
                     .replace(/\.git$/, '')
                     .replace(/\/$/, '')
                     .replace(/^github\.com\//, '');
-            } catch (e) { return url.toLowerCase().trim(); }
+            } catch (e) {
+                return url.toLowerCase().trim();
+            }
         };
 
         // Sort by createdAt ascending so we keep the oldest
-        const sorted = [...projectsWithRepo].sort((a, b) =>
-            new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
-        );
+        const sorted = [...projectsWithRepo].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
 
         for (const p of sorted) {
             const key = normalizeRepoUrl(p.repositoryUrl);
@@ -720,7 +758,7 @@ const cleanupProjects = async (req, res, next) => {
         }
 
         // --- Pass 2: Check each unique repo against GitHub ---
-        const uniqueProjects = projectsWithRepo.filter(p => !toDelete.has(p.id));
+        const uniqueProjects = projectsWithRepo.filter((p) => !toDelete.has(p.id));
         const checkPromises = uniqueProjects.map(async (project) => {
             const parsed = GitHubService.parseGitHubUrl(project.repositoryUrl);
             if (!parsed) return;
@@ -729,7 +767,9 @@ const cleanupProjects = async (req, res, next) => {
                 // Repo exists — keep it
             } catch (err) {
                 if (err.status === 404) {
-                    console.log(`Repo deleted on GitHub: ${parsed.owner}/${parsed.repo} — removing project ${project.id}`);
+                    console.log(
+                        `Repo deleted on GitHub: ${parsed.owner}/${parsed.repo} — removing project ${project.id}`
+                    );
                     toDelete.add(project.id);
                 }
                 // Other errors (403, 500) — skip, don't delete
@@ -740,7 +780,7 @@ const cleanupProjects = async (req, res, next) => {
 
         // --- Delete all flagged projects ---
         if (toDelete.size > 0) {
-            await Promise.all([...toDelete].map(id => collections.projects().doc(id).delete()));
+            await Promise.all([...toDelete].map((id) => collections.projects().doc(id).delete()));
             console.log(`Cleanup removed ${toDelete.size} project(s) for user ${userId}`);
 
             // Invalidate stats cache
@@ -748,7 +788,7 @@ const cleanupProjects = async (req, res, next) => {
         }
 
         // Compute split for response
-        const duplicatesRemoved = projectsWithRepo.filter(p => {
+        const duplicatesRemoved = projectsWithRepo.filter((p) => {
             if (!toDelete.has(p.id)) return false;
             const key = normalizeRepoUrl(p.repositoryUrl);
             return seenNormalized.get(key) !== p.id; // it was a dupe, not 404
@@ -761,7 +801,7 @@ const cleanupProjects = async (req, res, next) => {
                 totalRemoved: toDelete.size,
                 deletedRepos,
                 duplicatesRemoved,
-            }
+            },
         });
     } catch (error) {
         console.error('Cleanup error:', error.message);

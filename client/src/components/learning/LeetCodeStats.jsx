@@ -1,21 +1,9 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { SiLeetcode } from 'react-icons/si';
 import { leetCodeApi } from '../../services/api';
 import { useUser } from '@clerk/clerk-react';
-import {
-    Trophy,
-    Flame,
-    Target,
-    Calendar,
-    ExternalLink,
-    RefreshCw,
-    AlertTriangle,
-    Edit2,
-    Check,
-    X,
-    Zap,
-} from 'lucide-react';
+import { Flame, Target, Calendar, ExternalLink, RefreshCw, AlertTriangle, Edit2, Zap } from 'lucide-react';
 import Button from '../ui/Button';
 
 // Utility to calculate Levenshtein distance similarity
@@ -254,13 +242,6 @@ export default function LeetCodeStats() {
             </motion.div>
         );
     }
-
-    const difficultyColor = {
-        All: 'text-white',
-        Easy: 'text-emerald-500',
-        Medium: 'text-yellow-500',
-        Hard: 'text-red-500',
-    };
 
     return (
         <motion.div

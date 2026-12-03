@@ -8,7 +8,6 @@ export default function Calendar({ onExpand, compact }) {
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedDate, setSelectedDate] = useState(null);
     const [tasks, setTasks] = useState([]);
-    const [loading, setLoading] = useState(true);
     const [showModal, setShowModal] = useState(false);
     const [showMonthPicker, setShowMonthPicker] = useState(false);
     const [newTask, setNewTask] = useState({ title: '', description: '', priority: 'medium' });
@@ -91,7 +90,6 @@ export default function Calendar({ onExpand, compact }) {
     // Fetch tasks for current month
     useEffect(() => {
         const fetchTasks = async () => {
-            setLoading(true);
             try {
                 const start = getDateString(year, month, 1);
                 const end = getDateString(year, month, daysInMonth);
@@ -103,8 +101,6 @@ export default function Calendar({ onExpand, compact }) {
                 checkHighPriorityReminders(fetchedTasks);
             } catch (err) {
                 console.error('Error fetching tasks:', err);
-            } finally {
-                setLoading(false);
             }
         };
         fetchTasks();

@@ -14,7 +14,6 @@
  */
 
 const { getFirestore, collections } = require('../config/firebase');
-const { FieldValue } = require('firebase-admin/firestore');
 
 const MAX_RETRIES = 3;
 

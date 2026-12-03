@@ -99,7 +99,7 @@ def extract_domain(url):
         from urllib.parse import urlparse
         parsed = urlparse(url)
         return parsed.netloc.replace("www.", "")
-    except:
+    except Exception:
         return url
 
 # ============== API ENDPOINTS ==============

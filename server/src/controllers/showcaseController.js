@@ -36,14 +36,12 @@ const getShowcases = async (req, res, next) => {
         const userId = req.auth.userId;
         const { excludeOwn, technology, search, limit = 50 } = req.query;
 
-        let query = collections.showcases()
-            .orderBy('createdAt', 'desc')
-            .limit(parseInt(limit));
+        let query = collections.showcases().orderBy('createdAt', 'desc').limit(parseInt(limit));
 
         const snapshot = await query.get();
         let showcases = [];
 
-        snapshot.forEach(doc => {
+        snapshot.forEach((doc) => {
             const data = doc.data();
             // Exclude own showcases if requested
             if (excludeOwn === 'true' && data.userId === userId) {
@@ -62,37 +60,37 @@ const getShowcases = async (req, res, next) => {
         // Filter by technology if specified
         if (technology) {
             const techLower = technology.toLowerCase();
-            showcases = showcases.filter(s =>
-                s.technologies?.some(t => t.toLowerCase().includes(techLower))
-            );
+            showcases = showcases.filter((s) => s.technologies?.some((t) => t.toLowerCase().includes(techLower)));
         }
 
         // Filter by search term if specified
         if (search) {
             const searchLower = search.toLowerCase();
-            showcases = showcases.filter(s =>
-                s.projectName?.toLowerCase().includes(searchLower) ||
-                s.summary?.toLowerCase().includes(searchLower) ||
-                s.ownerName?.toLowerCase().includes(searchLower)
+            showcases = showcases.filter(
+                (s) =>
+                    s.projectName?.toLowerCase().includes(searchLower) ||
+                    s.summary?.toLowerCase().includes(searchLower) ||
+                    s.ownerName?.toLowerCase().includes(searchLower)
             );
         }
 
         // Enrich with Social Zone Data - Robust implementation
         let enrichedShowcases = [...showcases];
         try {
-            const projectIds = [...new Set(showcases.map(s => s.projectId).filter(Boolean))];
-            const ownerIds = [...new Set(showcases.map(s => s.userId).filter(Boolean))];
+            const projectIds = [...new Set(showcases.map((s) => s.projectId).filter(Boolean))];
+            const ownerIds = [...new Set(showcases.map((s) => s.userId).filter(Boolean))];
 
             let projectVouches = {};
             let ownerCollab = {};
 
             if (projectIds.length > 0) {
                 const subProjectIds = projectIds.slice(0, 10);
-                const endorsementsSnapshot = await collections.endorsements()
+                const endorsementsSnapshot = await collections
+                    .endorsements()
                     .where('projectId', 'in', subProjectIds)
                     .get();
 
-                endorsementsSnapshot.forEach(doc => {
+                endorsementsSnapshot.forEach((doc) => {
                     const d = doc.data();
                     projectVouches[d.projectId] = (projectVouches[d.projectId] || 0) + 1;
                 });
@@ -100,21 +98,24 @@ const getShowcases = async (req, res, next) => {
 
             if (ownerIds.length > 0) {
                 const subOwnerIds = ownerIds.slice(0, 10);
-                const ownersSnapshot = await collections.users()
+                const ownersSnapshot = await collections
+                    .users()
                     .where(admin.firestore.FieldPath.documentId(), 'in', subOwnerIds)
                     .get();
 
-                ownersSnapshot.forEach(doc => {
+                ownersSnapshot.forEach((doc) => {
                     const d = doc.data();
                     ownerCollab[doc.id] = d.social?.collaboration || { status: 'inactive' };
                 });
             }
 
-            enrichedShowcases = showcases.map(s => ({
+            enrichedShowcases = showcases.map((s) => ({
                 ...s,
                 vouchCount: projectVouches[s.projectId] || 0,
                 // collaboration badge is now per-showcase (openToBuild field), not per-user
-                collaboration: s.openToBuild ? { status: 'active', goal: s.openToBuildGoal || '', seekingStack: s.openToBuildStack || [] } : { status: 'inactive' }
+                collaboration: s.openToBuild
+                    ? { status: 'active', goal: s.openToBuildGoal || '', seekingStack: s.openToBuildStack || [] }
+                    : { status: 'inactive' },
             }));
         } catch (enrichError) {
             console.error('Social enrichment failed in getShowcases:', enrichError);
@@ -135,12 +136,10 @@ const getMyShowcases = async (req, res, next) => {
     try {
         const userId = req.auth.userId;
 
-        const snapshot = await collections.showcases()
-            .where('userId', '==', userId)
-            .get();
+        const snapshot = await collections.showcases().where('userId', '==', userId).get();
 
         let showcases = [];
-        snapshot.forEach(doc => {
+        snapshot.forEach((doc) => {
             const data = doc.data();
             showcases.push({
                 id: doc.id,
@@ -155,32 +154,30 @@ const getMyShowcases = async (req, res, next) => {
         // Enrich with Social Zone Data
         let enrichedShowcases = [...showcases];
         try {
-            const projectIds = [...new Set(showcases.map(s => s.projectId).filter(Boolean))];
+            const projectIds = [...new Set(showcases.map((s) => s.projectId).filter(Boolean))];
 
             let projectVouches = {};
 
             if (projectIds.length > 0) {
                 const subProjectIds = projectIds.slice(0, 10);
-                const endorsementsSnapshot = await collections.endorsements()
+                const endorsementsSnapshot = await collections
+                    .endorsements()
                     .where('projectId', 'in', subProjectIds)
                     .get();
 
-                endorsementsSnapshot.forEach(doc => {
+                endorsementsSnapshot.forEach((doc) => {
                     const d = doc.data();
                     projectVouches[d.projectId] = (projectVouches[d.projectId] || 0) + 1;
                 });
             }
 
-            // We know the owner info for 'mine' is the current user
-            const userDoc = await collections.users().doc(userId).get();
-            const userData = userDoc.data();
-            const collaboration = userData?.social?.collaboration || { status: 'inactive' };
-
-            enrichedShowcases = showcases.map(s => ({
+            enrichedShowcases = showcases.map((s) => ({
                 ...s,
                 vouchCount: projectVouches[s.projectId] || 0,
                 // collaboration badge is now per-showcase (openToBuild field), not per-user
-                collaboration: s.openToBuild ? { status: 'active', goal: s.openToBuildGoal || '', seekingStack: s.openToBuildStack || [] } : { status: 'inactive' }
+                collaboration: s.openToBuild
+                    ? { status: 'active', goal: s.openToBuildGoal || '', seekingStack: s.openToBuildStack || [] }
+                    : { status: 'inactive' },
             }));
         } catch (enrichError) {
             console.error('Social enrichment failed in getMyShowcases:', enrichError);
@@ -204,7 +201,8 @@ const checkShowcaseStatus = async (req, res, next) => {
         const userId = req.auth.userId;
         const { projectId } = req.params;
 
-        const snapshot = await collections.showcases()
+        const snapshot = await collections
+            .showcases()
             .where('userId', '==', userId)
             .where('projectId', '==', projectId)
             .limit(1)
@@ -247,7 +245,8 @@ const createShowcase = async (req, res, next) => {
         }
 
         // Check if project is already showcased
-        const existingCheck = await collections.showcases()
+        const existingCheck = await collections
+            .showcases()
             .where('userId', '==', userId)
             .where('projectId', '==', projectId)
             .limit(1)
@@ -264,10 +263,7 @@ const createShowcase = async (req, res, next) => {
             try {
                 const uploadResult = await cloudinary.uploader.upload(imageBase64, {
                     folder: 'devtrack-showcase',
-                    transformation: [
-                        { width: 1200, height: 630, crop: 'fill' },
-                        { quality: 'auto' },
-                    ],
+                    transformation: [{ width: 1200, height: 630, crop: 'fill' }, { quality: 'auto' }],
                 });
                 imageUrl = uploadResult.secure_url;
             } catch (uploadError) {
@@ -397,7 +393,7 @@ const toggleStar = async (req, res, next) => {
                     // Get the name of the person who starred
                     const starrerDoc = await collections.users().doc(userId).get();
                     const starrerName = starrerDoc.exists
-                        ? (starrerDoc.data().displayName || starrerDoc.data().username || 'Someone')
+                        ? starrerDoc.data().displayName || starrerDoc.data().username || 'Someone'
                         : 'Someone';
 
                     const newStarCount = stars.length + 1;
@@ -518,12 +514,10 @@ const getTrending = async (req, res, next) => {
         const oneWeekAgo = new Date();
         oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
 
-        const snapshot = await collections.showcases()
-            .where('createdAt', '>=', oneWeekAgo)
-            .get();
+        const snapshot = await collections.showcases().where('createdAt', '>=', oneWeekAgo).get();
 
         let showcases = [];
-        snapshot.forEach(doc => {
+        snapshot.forEach((doc) => {
             const data = doc.data();
             showcases.push({
                 id: doc.id,
@@ -544,19 +538,20 @@ const getTrending = async (req, res, next) => {
         // Enrich with Social Zone Data
         let enrichedTrending = [...topShowcases];
         try {
-            const projectIds = [...new Set(topShowcases.map(s => s.projectId).filter(Boolean))];
-            const ownerIds = [...new Set(topShowcases.map(s => s.userId).filter(Boolean))];
+            const projectIds = [...new Set(topShowcases.map((s) => s.projectId).filter(Boolean))];
+            const ownerIds = [...new Set(topShowcases.map((s) => s.userId).filter(Boolean))];
 
             let projectVouches = {};
             let ownerCollab = {};
 
             if (projectIds.length > 0) {
                 const subProjectIds = projectIds.slice(0, 10);
-                const endorsementsSnapshot = await collections.endorsements()
+                const endorsementsSnapshot = await collections
+                    .endorsements()
                     .where('projectId', 'in', subProjectIds)
                     .get();
 
-                endorsementsSnapshot.forEach(doc => {
+                endorsementsSnapshot.forEach((doc) => {
                     const d = doc.data();
                     projectVouches[d.projectId] = (projectVouches[d.projectId] || 0) + 1;
                 });
@@ -564,21 +559,24 @@ const getTrending = async (req, res, next) => {
 
             if (ownerIds.length > 0) {
                 const subOwnerIds = ownerIds.slice(0, 10);
-                const ownersSnapshot = await collections.users()
+                const ownersSnapshot = await collections
+                    .users()
                     .where(admin.firestore.FieldPath.documentId(), 'in', subOwnerIds)
                     .get();
 
-                ownersSnapshot.forEach(doc => {
+                ownersSnapshot.forEach((doc) => {
                     const d = doc.data();
                     ownerCollab[doc.id] = d.social?.collaboration || { status: 'inactive' };
                 });
             }
 
-            enrichedTrending = topShowcases.map(s => ({
+            enrichedTrending = topShowcases.map((s) => ({
                 ...s,
                 vouchCount: projectVouches[s.projectId] || 0,
                 // collaboration badge is now per-showcase (openToBuild field), not per-user
-                collaboration: s.openToBuild ? { status: 'active', goal: s.openToBuildGoal || '', seekingStack: s.openToBuildStack || [] } : { status: 'inactive' }
+                collaboration: s.openToBuild
+                    ? { status: 'active', goal: s.openToBuildGoal || '', seekingStack: s.openToBuildStack || [] }
+                    : { status: 'inactive' },
             }));
         } catch (enrichError) {
             console.error('Social enrichment failed in getTrending:', enrichError);
@@ -613,7 +611,7 @@ const deleteComment = async (req, res, next) => {
         const comments = showcaseData.comments || [];
 
         // Find the comment
-        const commentToDelete = comments.find(c => c.id === commentId);
+        const commentToDelete = comments.find((c) => c.id === commentId);
 
         if (!commentToDelete) {
             throw new APIError('Comment not found', 404);
@@ -625,7 +623,7 @@ const deleteComment = async (req, res, next) => {
         }
 
         // Remove the comment from the array
-        const updatedComments = comments.filter(c => c.id !== commentId);
+        const updatedComments = comments.filter((c) => c.id !== commentId);
 
         await docRef.update({
             comments: updatedComments,
@@ -667,7 +665,9 @@ const toggleOpenToBuild = async (req, res, next) => {
         res.json({
             success: true,
             openToBuild: !!openToBuild,
-            message: openToBuild ? '"Open to Build" enabled for this showcase' : '"Open to Build" disabled for this showcase',
+            message: openToBuild
+                ? '"Open to Build" enabled for this showcase'
+                : '"Open to Build" disabled for this showcase',
         });
     } catch (error) {
         next(error instanceof APIError ? error : new APIError(error.message, 500));

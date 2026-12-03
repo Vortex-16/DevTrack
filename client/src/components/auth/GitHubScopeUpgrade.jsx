@@ -38,7 +38,7 @@ const GitHubScopeUpgrade = ({
     onDismiss,
     compact = false,
 }) => {
-    const { openUserProfile, redirectToSignIn } = useClerk();
+    const { redirectToSignIn } = useClerk();
     const [isLoading, setIsLoading] = useState(false);
 
     const Icon = FEATURE_ICONS[featureKey] || FEATURE_ICONS.default;

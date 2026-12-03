@@ -1,23 +1,9 @@
 import { Link, useLocation } from 'react-router-dom';
 import { UserButton } from '@clerk/clerk-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import NotificationSettings from '../settings/NotificationSettings';
-import {
-    BookOpen,
-    Trophy,
-    FileText,
-    Map,
-    Code2,
-    Rocket,
-    Grid,
-    Users,
-    Globe,
-    ShieldCheck,
-    HelpCircle,
-    Shield,
-    Sparkles,
-} from 'lucide-react';
+import { BookOpen, FileText, Map, Code2, Rocket, Grid, Users, Globe, ShieldCheck, Sparkles } from 'lucide-react';
 
 // SVG Icon Components
 const DashboardIcon = ({ className = 'w-5 h-5' }) => (
@@ -328,13 +314,7 @@ function Sidebar({ onOpenSettings }) {
 // Mobile top navbar (pill-shaped)
 function MobileNavbar({ onOpenSettings }) {
     const location = useLocation();
-    const [isHidden, setIsHidden] = useState(false);
     const [activeGroup, setActiveGroup] = useState(null);
-
-    // Keep navbar constant on mobile (removed scroll reveal logic)
-    useEffect(() => {
-        setIsHidden(false);
-    }, []);
 
     const handleGroupClick = (group) => {
         if (group.type === 'single') return;
@@ -477,13 +457,7 @@ function MobileNavbar({ onOpenSettings }) {
                                         const ItemIcon = item.icon;
                                         const isItemActive = location.pathname.startsWith(item.path);
                                         return (
-                                            <Link
-                                                key={item.path}
-                                                to={item.path}
-                                                onClick={() => {
-                                                    setIsHidden(true); // Optionally hide nav on selection
-                                                }}
-                                            >
+                                            <Link key={item.path} to={item.path}>
                                                 <div
                                                     className={`flex items-center gap-2 p-2 rounded-xl text-sm font-medium transition-colors
                                                 ${

@@ -1,4 +1,3 @@
-import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import { logsApi, projectsApi } from '../services/api';
 import { useState, useEffect, useRef } from 'react';
@@ -12,7 +11,6 @@ import DatePicker from '../components/ui/DatePicker';
 import TimePicker from '../components/ui/TimePicker';
 import LeetCodeStats from '../components/learning/LeetCodeStats';
 import TopSkills from '../components/learning/TopSkills';
-import ActivityStats from '../components/learning/ActivityStats';
 
 import { createPortal } from 'react-dom';
 import {
@@ -309,8 +307,7 @@ export default function Learning() {
     const [verifiedSkills, setVerifiedSkills] = useState([]);
 
     const [loading, setLoading] = useState(!hasCachedData('learning_data'));
-    const [isRefreshing, setIsRefreshing] = useState(false);
-    const [error, setError] = useState(null);
+    const [, setError] = useState(null);
     const [showModal, setShowModal] = useState(false);
     const [editingEntry, setEditingEntry] = useState(null);
     const [deleteConfirm, setDeleteConfirm] = useState(null);
@@ -338,14 +335,11 @@ export default function Learning() {
         try {
             if (!hasCachedData('learning_data')) {
                 setLoading(true);
-            } else {
-                setIsRefreshing(true);
             }
 
             const token = await getToken({ skipCache: true });
             if (!token) {
                 setLoading(false);
-                setIsRefreshing(false);
                 return;
             }
 
@@ -388,7 +382,6 @@ export default function Learning() {
             setError(err.message);
         } finally {
             setLoading(false);
-            setIsRefreshing(false);
         }
     };
 

@@ -1,6 +1,5 @@
-import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
-import { projectsApi, githubApi, geminiApi, projectIdeasApi, savedIdeasApi, readmeApi } from '../services/api';
+import { projectsApi, githubApi, geminiApi, projectIdeasApi, savedIdeasApi } from '../services/api';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
@@ -18,7 +17,6 @@ import {
     Star,
     FileText,
     Bug,
-    Bot,
     RefreshCcw,
     Loader2,
     PlusSquare,
@@ -246,8 +244,6 @@ function ProjectCard({
     const formatIssueItem = (item) => {
         return toDisplayText(item, 'Issue');
     };
-
-    const maxComplexity = 10;
 
     return (
         <motion.div
@@ -1455,7 +1451,6 @@ export default function Projects() {
     // Always-current ref so closures (fetchGitHubRepos, etc.) read the latest projects list
     const projectsRef = useRef(sanitizedCachedProjects);
     const [loading, setLoading] = useState(!hasCachedData('projects_data'));
-    const [isRefreshing, setIsRefreshing] = useState(false);
     const [stats, setStats] = useState(
         cachedData.stats || {
             totalProjects: 0,
@@ -1541,8 +1536,6 @@ export default function Projects() {
         try {
             if (!hasCachedData('projects_data')) {
                 setLoading(true);
-            } else {
-                setIsRefreshing(true);
             }
 
             const [projectsRes, statsRes] = await Promise.all([
@@ -1583,7 +1576,6 @@ export default function Projects() {
             setError(err.message);
         } finally {
             setLoading(false);
-            setIsRefreshing(false);
             isFetchingRef.current = false;
         }
     };
@@ -1842,9 +1834,6 @@ export default function Projects() {
             alert('Failed to delete project');
         }
     };
-
-    // TEMPORARY FIX: Define analyzing to prevent ReferenceError if any rogue usages exist
-    const analyzing = false;
 
     const handleReanalyze = async (project) => {
         if (!project.repositoryUrl) return;

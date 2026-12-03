@@ -1,8 +1,5 @@
-import Card from '../components/ui/Card';
-import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import { logsApi, projectsApi, githubApi } from '../services/api';
-import LoadingText from '../components/ui/LoadingText';
 import Calendar from '../components/dashboard/Calendar';
 import { useState, useEffect, useRef } from 'react';
 import AppDownloadPopup from '../components/AppDownloadPopup';
@@ -10,23 +7,11 @@ import { Link } from 'react-router-dom';
 import PixelTransition from '../components/ui/PixelTransition';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useUser } from '@clerk/clerk-react';
-import {
-    Brain,
-    GitCommitHorizontal,
-    Lightbulb,
-    BookOpen,
-    Flame,
-    Anchor,
-    Rocket,
-    History,
-    ExternalLink,
-    Download,
-    Globe,
-} from 'lucide-react';
+import { Brain, GitCommitHorizontal, Lightbulb, BookOpen, Flame, Rocket, History, ExternalLink } from 'lucide-react';
 import { Github } from '../components/ui/BrandIcons';
 import { useCache } from '../context/CacheContext';
 import { ReactLenis } from 'lenis/react';
-import Skeleton, { SkeletonCard, SkeletonActivity, SkeletonStats } from '../components/ui/Skeleton';
+import Skeleton, { SkeletonActivity } from '../components/ui/Skeleton';
 
 // Helper to format dates for display
 const formatDate = (date) => {
@@ -553,46 +538,6 @@ function ActivityTable({ logs, logStats, githubCommits, compact, loading }) {
     );
 }
 
-// Promo Card - DARK themed
-function PromoCard() {
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="h-full"
-        >
-            <div
-                className="rounded-3xl p-6 h-full relative overflow-hidden border border-white/10"
-                style={{
-                    background: 'linear-gradient(135deg, #1a1b2e 0%, #0d0e1a 100%)',
-                }}
-            >
-                {/* Decorative shapes */}
-                <div className="absolute top-4 right-4 w-16 h-16 rounded-2xl bg-white/5 rotate-12" />
-                <div className="absolute bottom-8 right-8 w-12 h-12 rounded-xl bg-white/5 -rotate-6" />
-                <div className="absolute top-1/2 right-12 w-8 h-8 rounded-lg bg-purple-500/20 rotate-45" />
-
-                <div className="relative z-10">
-                    <h3 className="text-xl font-bold text-white mb-2">
-                        Track Your{' '}
-                        <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 rounded">Growth</span>
-                    </h3>
-                    <h3 className="text-xl font-bold text-white mb-4">with DevTrack!</h3>
-                    <p className="text-slate-400 text-sm mb-6 max-w-[200px]">
-                        Log your learning daily and watch your consistency grow!
-                    </p>
-                    <Link to="/learning">
-                        <Button className="bg-emerald-500 hover:bg-emerald-600 text-white px-6 py-2.5 rounded-xl font-medium">
-                            Start Now
-                        </Button>
-                    </Link>
-                </div>
-            </div>
-        </motion.div>
-    );
-}
-
 // CS Trivia Card - Fetches from Open Trivia DB (Computer Science)
 function CSTriviaCard({ compact }) {
     const [trivia, setTrivia] = useState({ question: '', answer: '' });
@@ -941,7 +886,7 @@ function GitHubIcon() {
 }
 
 export default function Dashboard() {
-    const { user, isLoaded, isSignedIn, getToken } = useUser();
+    const { user } = useUser();
     const { getCachedData, setCachedData, hasCachedData } = useCache();
 
     // Initialize from cache if available
@@ -960,9 +905,7 @@ export default function Dashboard() {
     const [statsLoading, setStatsLoading] = useState(!hasCachedData(CACHE_KEY));
     const [logsLoading, setLogsLoading] = useState(!hasCachedData(CACHE_KEY));
     const [githubLoading, setGithubLoading] = useState(!hasCachedData(CACHE_KEY));
-    const [isRefreshing, setIsRefreshing] = useState(false);
     const retriedGithub = useRef(false);
-    const scrollTracker = useRef({ lastY: 0, state: 'up' }); // Track scroll for navbar
 
     useEffect(() => {
         fetchData();
@@ -1002,14 +945,12 @@ export default function Dashboard() {
         const hasCache = hasCachedData(CACHE_KEY);
 
         // If no cache, set individual loaders to true
-        // If cache exists, we're refreshing (isRefreshing = true), so keep loaders false (optimistic)
+        // If cache exists, keep loaders false (optimistic)
         if (!hasCache) {
             setLoading(true);
             setStatsLoading(true);
             setLogsLoading(true);
             setGithubLoading(true);
-        } else {
-            setIsRefreshing(true);
         }
 
         try {
@@ -1081,7 +1022,6 @@ export default function Dashboard() {
             setStatsLoading(false);
             setLogsLoading(false);
             setGithubLoading(false);
-            setIsRefreshing(false);
         }
     };
 

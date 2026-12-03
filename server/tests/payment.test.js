@@ -137,7 +137,6 @@ test('PaymentService: _handleCheckoutCompleted upgrades tier and stores payment 
     };
 
     // Temporarily point paymentService collections to mock
-    const originalCollections = require('../src/config/firebase').collections;
     const firebaseModule = require('../src/config/firebase');
     const origUsers = firebaseModule.collections.users;
     const origSubs = firebaseModule.collections.subscriptions;

@@ -39,8 +39,6 @@ const useNotifications = () => {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
-    const pollIntervalRef = useRef(null);
-
     // ── Firebase init + auth state listener ───────────────────────────────────
     useEffect(() => {
         const app = initializeFirebase();

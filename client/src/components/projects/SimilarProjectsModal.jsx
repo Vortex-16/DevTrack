@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Star, GitFork, ExternalLink, Sparkles, Search, Loader2, Bookmark, RefreshCcw } from 'lucide-react';
+import { X, Star, GitFork, ExternalLink, Search, Bookmark, RefreshCcw } from 'lucide-react';
 import { githubApi, bookmarksApi } from '../../services/api';
 import Lenis from 'lenis';
 import { useLenis } from 'lenis/react';
@@ -15,7 +15,6 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
     const [error, setError] = useState(null);
     const [searchedLanguages, setSearchedLanguages] = useState([]);
     const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
-    const [checkingBookmarks, setCheckingBookmarks] = useState(false);
 
     const scrollWrapperRef = useRef(null);
     const scrollContentRef = useRef(null);
@@ -84,16 +83,16 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
             const response = await githubApi.getSimilarProjects(
                 userLanguages.length > 0 ? userLanguages : null,
                 null, // topics
-                100,  // minStars
-                12    // limit
+                100, // minStars
+                12 // limit
             );
             const repos = response.data?.data?.repos || [];
             setProjects(repos);
             setSearchedLanguages(userLanguages.length > 0 ? userLanguages : ['JavaScript', 'TypeScript', 'Python']);
-            
+
             // Check bookmark status for these repos
             if (repos.length > 0) {
-                checkBookmarks(repos.map(r => r.id));
+                checkBookmarks(repos.map((r) => r.id));
             }
         } catch (err) {
             console.error('Error fetching similar projects:', err);
@@ -104,11 +103,10 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
     };
 
     const checkBookmarks = async (repoIds) => {
-        setCheckingBookmarks(true);
         try {
             const response = await bookmarksApi.checkStatus(repoIds);
             const statusMap = response.data?.data || {};
-            
+
             const newBookmarkedIds = new Set();
             Object.entries(statusMap).forEach(([id, isBookmarked]) => {
                 if (isBookmarked) newBookmarkedIds.add(parseInt(id));
@@ -116,8 +114,6 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
             setBookmarkedIds(newBookmarkedIds);
         } catch (error) {
             console.error('Error checking bookmarks:', error);
-        } finally {
-            setCheckingBookmarks(false);
         }
     };
 
@@ -126,7 +122,7 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
         e.stopPropagation();
 
         const isBookmarked = bookmarkedIds.has(project.id);
-        
+
         // Optimistic update
         const newSet = new Set(bookmarkedIds);
         if (isBookmarked) {
@@ -149,13 +145,13 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
                     stars: project.stars,
                     language: project.language,
                     owner: project.owner,
-                    updatedAt: project.updatedAt
+                    updatedAt: project.updatedAt,
                 });
             }
         } catch (error) {
             console.error('Error toggling bookmark:', error);
             // Revert on error
-            setBookmarkedIds(prev => {
+            setBookmarkedIds((prev) => {
                 const reverted = new Set(prev);
                 if (isBookmarked) reverted.add(project.id);
                 else reverted.delete(project.id);
@@ -201,11 +197,11 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
                     initial={{ scale: 0.9, opacity: 0, y: 30 }}
                     animate={{ scale: 1, opacity: 1, y: 0 }}
                     exit={{ scale: 0.95, opacity: 0, y: 20 }}
-                    transition={{ 
-                        type: 'spring', 
-                        damping: 30, 
+                    transition={{
+                        type: 'spring',
+                        damping: 30,
                         stiffness: 400,
-                        mass: 0.8
+                        mass: 0.8,
                     }}
                     onClick={(e) => e.stopPropagation()}
                     className="relative w-[95%] md:w-[85%] max-w-4xl max-h-[85vh] bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-2xl border border-white/10 shadow-2xl overflow-hidden flex flex-col"
@@ -218,9 +214,7 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
                             </div>
                             <div>
                                 <h2 className="text-xl font-bold text-white">Discover Similar Projects</h2>
-                                <p className="text-sm text-slate-400">
-                                    Open-source projects matching your tech stack
-                                </p>
+                                <p className="text-sm text-slate-400">Open-source projects matching your tech stack</p>
                             </div>
                         </div>
                         <div className="flex items-center gap-2">
@@ -232,10 +226,7 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
                             >
                                 <RefreshCcw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
                             </button>
-                            <button
-                                onClick={onClose}
-                                className="p-2 rounded-lg hover:bg-white/10 transition-colors"
-                            >
+                            <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/10 transition-colors">
                                 <X className="w-5 h-5 text-slate-400" />
                             </button>
                         </div>
@@ -258,21 +249,23 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
                     )}
 
                     {/* Content - Scrollable with Lenis */}
-                    <div 
-                        ref={scrollWrapperRef}
-                        className="flex-1 overflow-y-auto custom-scrollbar"
-                    >
+                    <div ref={scrollWrapperRef} className="flex-1 overflow-y-auto custom-scrollbar">
                         <div ref={scrollContentRef} className="p-6">
                             {loading ? (
                                 <div className="flex flex-col items-center justify-center py-16">
                                     <div className="relative">
-                                        <div className="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-blue-500 animate-spin" style={{ animationDuration: '3s' }}>
+                                        <div
+                                            className="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-blue-500 animate-spin"
+                                            style={{ animationDuration: '3s' }}
+                                        >
                                             <div className="absolute inset-1 bg-slate-900 rounded-full" />
                                         </div>
                                         <Search className="w-6 h-6 text-purple-400 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
                                     </div>
                                     <p className="text-slate-400 mt-6">Analyzing your projects...</p>
-                                    <p className="text-slate-500 text-sm mt-2">Finding similar repositories on GitHub</p>
+                                    <p className="text-slate-500 text-sm mt-2">
+                                        Finding similar repositories on GitHub
+                                    </p>
                                 </div>
                             ) : error ? (
                                 <div className="flex flex-col items-center justify-center py-16">
@@ -302,13 +295,17 @@ export default function SimilarProjectsModal({ isOpen, onClose, userLanguages = 
                                             className="group block p-4 rounded-xl bg-white/5 border border-white/10 hover:border-purple-500/50 hover:bg-white/10 transition-all duration-300 relative"
                                         >
                                             {/* Bookmark Button */}
-                                            <button 
+                                            <button
                                                 onClick={(e) => toggleBookmark(e, project)}
                                                 className="absolute top-3 right-3 p-1.5 rounded-lg bg-black/20 hover:bg-purple-500/20 text-slate-400 hover:text-purple-400 transition-colors z-10"
-                                                title={bookmarkedIds.has(project.id) ? "Remove Bookmark" : "Bookmark this project"}
+                                                title={
+                                                    bookmarkedIds.has(project.id)
+                                                        ? 'Remove Bookmark'
+                                                        : 'Bookmark this project'
+                                                }
                                             >
-                                                <Bookmark 
-                                                    className={`w-4 h-4 ${bookmarkedIds.has(project.id) ? "fill-purple-400 text-purple-400" : ""}`} 
+                                                <Bookmark
+                                                    className={`w-4 h-4 ${bookmarkedIds.has(project.id) ? 'fill-purple-400 text-purple-400' : ''}`}
                                                 />
                                             </button>
 
