@@ -18,7 +18,7 @@ const {
 const getProjects = async (req, res, next) => {
     try {
         const { userId } = req.auth;
-        const { page = 1, limit = 20 } = req.query;
+        const { limit = 20 } = req.query;
 
         const limitNum = parseInt(limit);
 
