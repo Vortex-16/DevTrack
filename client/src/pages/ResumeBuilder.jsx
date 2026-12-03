@@ -12,10 +12,6 @@ import {
     GraduationCap,
     Code2,
     Terminal,
-    MapPin,
-    Mail,
-    Globe,
-    Phone,
     CheckCircle2,
     Trophy,
     Link as LinkIcon,
@@ -23,7 +19,6 @@ import {
     Loader2,
     Palette,
 } from 'lucide-react';
-import { Linkedin, Github } from '../components/ui/BrandIcons';
 import ProfessionalLoader from '../components/ui/ProfessionalLoader';
 import { resumeApi, projectsApi, authApi } from '../services/api';
 import confetti from 'canvas-confetti';

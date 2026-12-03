@@ -1,4 +1,3 @@
-import Button from '../components/ui/Button';
 import { logsApi, projectsApi, githubApi } from '../services/api';
 import Calendar from '../components/dashboard/Calendar';
 import { useState, useEffect, useRef } from 'react';
