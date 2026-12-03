@@ -3,7 +3,7 @@
  * Handles saving and retrieving bookmarked repositories
  */
 
-const { collections, admin } = require('../config/firebase');
+const { collections } = require('../config/firebase');
 const { APIError } = require('../middleware/errorHandler');
 
 /**

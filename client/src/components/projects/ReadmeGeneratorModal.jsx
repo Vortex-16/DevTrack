@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, FileText, Copy, Download, GitCommitHorizontal, Loader2, Check, Eye, Code, RefreshCcw } from 'lucide-react';

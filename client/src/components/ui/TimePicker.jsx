@@ -203,7 +203,7 @@ export default function TimePicker({ value, onChange, label, minTime }) {
                                     // Simplified: if checking PM vs MinTime, if MinTime is in PM, AM is invalid.
                                     let isValid = true;
                                     if (minTime) {
-                                        const [minH, minM] = minTime.split(':');
+                                        const [minH] = minTime.split(':');
                                         const minH24 = parseInt(minH, 10);
                                         if (p === 'AM' && minH24 >= 12) isValid = false;
                                     }

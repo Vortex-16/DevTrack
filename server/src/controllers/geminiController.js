@@ -5,7 +5,7 @@
 
 const { getGroqService } = require('../services/groqService');
 const { APIError } = require('../middleware/errorHandler');
-const { collections, getFirestore } = require('../config/firebase');
+const { collections } = require('../config/firebase');
 
 /**
  * Chat with AI

@@ -1,6 +1,6 @@
 const path = require('path');
 require('dotenv').config();
-const { initializeFirebase, collections } = require('./src/config/firebase');
+const { initializeFirebase } = require('./src/config/firebase');
 
 // Initialize Firebase
 initializeFirebase();

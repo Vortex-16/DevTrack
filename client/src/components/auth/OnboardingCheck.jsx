@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
-import { preferencesApi } from '../../services/api';
 import ProfessionalLoader from '../ui/ProfessionalLoader';
 
 /**
@@ -11,7 +10,6 @@ import ProfessionalLoader from '../ui/ProfessionalLoader';
  */
 const OnboardingCheck = ({ children }) => {
     const { isSignedIn, isLoaded } = useUser();
-    const navigate = useNavigate();
     const location = useLocation();
     const [checked, setChecked] = useState(false);
 
@@ -35,4 +33,3 @@ const OnboardingCheck = ({ children }) => {
 };
 
 export default OnboardingCheck;
-

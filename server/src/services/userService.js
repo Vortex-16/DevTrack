@@ -9,7 +9,6 @@
 
 const { collections, getFirestore } = require('../config/firebase');
 const { TIERS } = require('../config/constants');
-const { isPermanentProUser } = require('../config/adminAccess');
 const logger = require('../utils/logger');
 
 /**

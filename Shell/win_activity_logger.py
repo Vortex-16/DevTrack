@@ -1,9 +1,7 @@
 import time
 import ctypes
-from ctypes import wintypes
+import ctypes.wintypes
 import requests
-import sys
-import os
 
 # Define Windows API Requirements
 user32 = ctypes.windll.user32
@@ -24,7 +22,7 @@ def get_active_window_info():
     title = buff.value
     
     # Get Process ID
-    pid = wintypes.DWORD()
+    pid = ctypes.wintypes.DWORD()
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
     
     # Get Process Name
@@ -61,9 +59,6 @@ def main():
     print("🚀 Windows Activity Tracker Started...")
     print(f"📡 Sending data to {BACKEND_URL}")
     print("Press Ctrl+C to stop.")
-    
-    last_app = None
-    start_time = time.time()
     
     try:
         while True:

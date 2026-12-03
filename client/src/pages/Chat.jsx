@@ -1,4 +1,3 @@
-import LoadingText from '../components/ui/LoadingText';
 import PixelTransition from '../components/ui/PixelTransition';
 import { useCache } from '../context/CacheContext';
 import Button from '../components/ui/Button';
@@ -8,22 +7,7 @@ import Lenis from 'lenis';
 import ReactMarkdown from 'react-markdown';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useUser } from '@clerk/clerk-react';
-import {
-    Plus,
-    Target,
-    BookOpen,
-    Dumbbell,
-    BarChart2,
-    Zap,
-    Send,
-    User,
-    ArrowDown,
-    Bot,
-    SquarePen,
-    XCircle,
-    HandMetal,
-    Lightbulb,
-} from 'lucide-react';
+import { Plus, Target, BookOpen, Dumbbell, BarChart2, Send, User, ArrowDown, SquarePen } from 'lucide-react';
 
 // Custom styled markdown renderer
 const MarkdownMessage = ({ content }) => {
@@ -194,13 +178,11 @@ function TypingIndicator() {
 export default function Chat() {
     const [messages, setMessages] = useState([]);
     const [input, setInput] = useState('');
-    const [error, setError] = useState(null);
-    const [historyLoaded, setHistoryLoaded] = useState(false);
-    const { getCachedData, setCachedData, hasCachedData } = useCache();
+    const [, setError] = useState(null);
+    const { setCachedData, hasCachedData } = useCache();
     const [loading, setLoading] = useState(!hasCachedData('chat-history'));
     const [projects, setProjects] = useState([]);
     const [learningStats, setLearningStats] = useState({});
-    const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Sidebar removed, kept state as false to avoid layout issues if used elsewhere temporarily
     const messagesEndRef = useRef(null);
     const containerRef = useRef(null);
     const contentRef = useRef(null);
@@ -213,7 +195,6 @@ export default function Chat() {
         if (savedMessages) {
             try {
                 setMessages(JSON.parse(savedMessages));
-                setHistoryLoaded(true);
                 setLoading(false);
             } catch (e) {
                 console.error('Failed to parse saved chat', e);
@@ -312,7 +293,6 @@ export default function Chat() {
                                 },
                             ];
                 });
-                setHistoryLoaded(true);
                 setCachedData('chat-history', true);
             }
         } catch (err) {
@@ -331,41 +311,6 @@ export default function Chat() {
         } finally {
             setLoading(false);
         }
-    };
-
-    const groupHistoryByDate = () => {
-        const groups = {
-            Today: [],
-            Yesterday: [],
-            'Previous 7 Days': [],
-            Older: [],
-        };
-
-        const now = new Date();
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const yesterday = new Date(today);
-        yesterday.setDate(yesterday.getDate() - 1);
-        const lastWeek = new Date(today);
-        lastWeek.setDate(lastWeek.getDate() - 7);
-
-        messages
-            .filter((m) => m.role === 'user')
-            .forEach((msg) => {
-                const msgDate = new Date(msg.timestamp?._seconds * 1000 || msg.timestamp || now);
-                const d = new Date(msgDate.getFullYear(), msgDate.getMonth(), msgDate.getDate());
-
-                if (d.getTime() === today.getTime()) {
-                    groups['Today'].push(msg);
-                } else if (d.getTime() === yesterday.getTime()) {
-                    groups['Yesterday'].push(msg);
-                } else if (d.getTime() >= lastWeek.getTime()) {
-                    groups['Previous 7 Days'].push(msg);
-                } else {
-                    groups['Older'].push(msg);
-                }
-            });
-
-        return groups;
     };
 
     useEffect(() => {

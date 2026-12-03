@@ -4,44 +4,12 @@ import { useAuth } from '@clerk/clerk-react';
 import { goalsApi } from '../services/api';
 import PixelTransition from '../components/ui/PixelTransition';
 import Button from '../components/ui/Button';
-import {
-    Plus,
-    Target,
-    Calendar,
-    CheckCircle,
-    Clock,
-    Trash2,
-    Edit2,
-    AlertTriangle,
-    ChevronRight,
-    Check,
-    Map,
-    User,
-} from 'lucide-react';
+import { Plus, Target, CheckCircle, Clock, Trash2, Edit2, AlertTriangle, Check, Map, User } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import DatePicker from '../components/ui/DatePicker';
 import DomainCard from '../components/roadmap/DomainCard';
 import RoadmapViewer from '../components/roadmap/RoadmapViewer';
 import { allRoadmaps, getRoadmapById } from '../data/roadmaps/index';
-
-// Format date helper
-const formatDate = (dateString, includeYear = false) => {
-    if (!dateString) return 'No Date';
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return 'Invalid Date';
-    if (typeof dateString === 'object' && dateString._seconds) {
-        return new Date(dateString._seconds * 1000).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: includeYear ? 'numeric' : undefined,
-        });
-    }
-    return date.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: includeYear ? 'numeric' : undefined,
-    });
-};
 
 // Modal Component
 function Modal({ isOpen, onClose, title, children }) {
@@ -243,7 +211,7 @@ export default function Roadmap() {
     const [showModal, setShowModal] = useState(false);
     const [editingGoal, setEditingGoal] = useState(null);
     const [deleteConfirm, setDeleteConfirm] = useState(null);
-    const [error, setError] = useState(null);
+    const [, setError] = useState(null);
     const [refreshTrigger, setRefreshTrigger] = useState(0);
     const [activeTab, setActiveTab] = useState('goals'); // 'goals' | 'domains'
 

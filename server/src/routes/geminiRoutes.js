@@ -5,7 +5,7 @@
 
 const express = require('express');
 const router = express.Router();
-const { requireAuth, optionalAuth } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 const { validate } = require('../middleware/validation');
 const { quotaGuard } = require('../middleware/quotaGuard');
 const geminiController = require('../controllers/geminiController');

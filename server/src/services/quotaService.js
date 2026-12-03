@@ -18,7 +18,7 @@
 
 const { collections } = require('../config/firebase');
 const { TIERS, ACTIONS, QUOTA_WINDOWS } = require('../config/constants');
-const { getLimitForTier, isUnlimited } = require('../config/tierConfig');
+const { getLimitForTier } = require('../config/tierConfig');
 const { isPermanentProUser } = require('../config/adminAccess');
 const logger = require('../utils/logger');
 

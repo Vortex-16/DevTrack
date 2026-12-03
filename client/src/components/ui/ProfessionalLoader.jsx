@@ -1,12 +1,11 @@
-import { motion } from 'framer-motion'
-import { DotLottieReact } from '@lottiefiles/dotlottie-react'
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 
-export default function ProfessionalLoader({ className = "", size = "md" }) {
+export default function ProfessionalLoader({ className = '', size = 'md' }) {
     const sizeClasses = {
-        sm: "w-32 h-32",
-        md: "w-64 h-64",
-        lg: "w-96 h-96"
-    }
+        sm: 'w-32 h-32',
+        md: 'w-64 h-64',
+        lg: 'w-96 h-96',
+    };
 
     return (
         <div className={`flex flex-col items-center justify-center ${className}`}>
@@ -18,5 +17,5 @@ export default function ProfessionalLoader({ className = "", size = "md" }) {
                 />
             </div>
         </div>
-    )
+    );
 }
