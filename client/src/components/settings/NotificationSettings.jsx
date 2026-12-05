@@ -221,6 +221,7 @@ const NotificationSettings = ({ isOpen, onClose }) => {
                 hour: utcHour,
                 localDay: localDay,
                 localHour: localHour,
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
             };
 
             await preferencesApi.update({

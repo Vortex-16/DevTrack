@@ -96,6 +96,30 @@ const enqueueJob = async (userId, options = {}) => {
  *
  * @returns {Promise<{enqueued: number, skipped: number}>}
  */
+const WEEKDAY_MAP = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+function getZonedDayAndHour(now, timezone) {
+    if (!timezone) {
+        return { day: now.getUTCDay(), hour: now.getUTCHours() };
+    }
+    try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: timezone,
+            weekday: 'short',
+            hour: 'numeric',
+            hour12: false,
+        }).formatToParts(now);
+        const weekdayPart = parts.find((p) => p.type === 'weekday')?.value;
+        const hourPart = Number(parts.find((p) => p.type === 'hour')?.value);
+        if (weekdayPart && WEEKDAY_MAP[weekdayPart] !== undefined && !Number.isNaN(hourPart)) {
+            return { day: WEEKDAY_MAP[weekdayPart], hour: hourPart === 24 ? 0 : hourPart };
+        }
+    } catch {
+        // Fallback cleanly to UTC if invalid IANA timezone string
+    }
+    return { day: now.getUTCDay(), hour: now.getUTCHours() };
+}
+
 const enqueueWeeklyJobs = async () => {
     const now = new Date();
     const currentDay = now.getUTCDay(); // 0=Sun, 1=Mon, …, 6=Sat
@@ -156,19 +180,35 @@ const enqueueWeeklyJobs = async () => {
                 continue;
             }
 
-            const targetDay = typeof schedule.dayOfWeek !== 'undefined' ? Number(schedule.dayOfWeek) : 1;
-            const targetHour = typeof schedule.hour !== 'undefined' ? Number(schedule.hour) : 15;
+            const useTimezone = Boolean(
+                schedule.timezone &&
+                typeof schedule.localDay !== 'undefined' &&
+                typeof schedule.localHour !== 'undefined'
+            );
+            const zoned = useTimezone
+                ? getZonedDayAndHour(now, schedule.timezone)
+                : { day: currentDay, hour: currentHour };
+            const targetDay = useTimezone
+                ? Number(schedule.localDay)
+                : typeof schedule.dayOfWeek !== 'undefined'
+                  ? Number(schedule.dayOfWeek)
+                  : 1;
+            const targetHour = useTimezone
+                ? Number(schedule.localHour)
+                : typeof schedule.hour !== 'undefined'
+                  ? Number(schedule.hour)
+                  : 15;
             const frequency = schedule.frequency || 'weekly';
 
             // 1. Check Day
-            if (currentDay !== targetDay) {
+            if (zoned.day !== targetDay) {
                 stats.dayMismatch++;
                 skipped++;
                 continue;
             }
 
             // 2. Check Hour
-            if (currentHour !== targetHour) {
+            if (zoned.hour !== targetHour) {
                 stats.hourMismatch++;
                 skipped++;
                 continue;
@@ -450,6 +490,7 @@ const triggerManualReport = async (userId, email, username) => {
 module.exports = {
     enqueueJob,
     enqueueWeeklyJobs,
+    getZonedDayAndHour,
     processQueue,
     getJobHistory,
     getLastCompletedJob,

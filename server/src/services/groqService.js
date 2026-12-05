@@ -5,6 +5,7 @@
  */
 
 const { mergeAnalysisWithDeterministic } = require('./repoAnalyzerService');
+const { enrichWeeklyInsights } = require('./weeklyReportIntelligence');
 
 class GroqService {
     constructor() {
@@ -2129,7 +2130,7 @@ Return ONLY the JSON, no other text.`;
      * @param {object} weeklyStats - Accurate 7-day stats from getWeeklyStats()
      * @param {object} previousReport - Prior week stored report data for delta
      */
-    async generateWeeklyInsights(activityData, weeklyStats = null, previousReport = null) {
+    async generateWeeklyInsights(activityData, weeklyStats = null, previousReport = null, extraContext = null) {
         const pdfKeys = [
             process.env.GROQ_PDF_API_KEY,
             process.env.GROQ_PDF_API_KEY2,
@@ -2201,6 +2202,27 @@ Return ONLY the JSON, no other text.`;
             })
             .join('\n\n');
 
+        const evidenceSection = extraContext
+            ? `
+
+WORKSPACE & VERIFIED SCAN EVIDENCE:
+- Tasks Completed (7d): ${extraContext.tasksSummary?.completedThisWeek ?? 0} | Overdue Tasks: ${extraContext.tasksSummary?.overdue ?? 0}
+- Learning Logs (7d): ${extraContext.learningSummary?.logsThisWeek ?? 0} | Topics: ${(extraContext.learningSummary?.topTags || []).join(', ') || 'None'}
+- Avg Tracked Project Health: ${extraContext.avgHealthScore ?? 'N/A'}/100
+- Verified Security Findings (${extraContext.verifiedSecurity?.length || 0}): ${
+                  (extraContext.verifiedSecurity || [])
+                      .slice(0, 5)
+                      .map((s) => `[${s.severity}] ${s.affectedArea}: ${s.issue}`)
+                      .join('; ') || 'None'
+              }
+- Priority Next Actions: ${
+                  (extraContext.nextActions || [])
+                      .slice(0, 4)
+                      .map((a) => a.title)
+                      .join('; ') || 'None'
+              }`
+            : '';
+
         const context = `WEEKLY ACTIVITY SNAPSHOT (7-day accurate GraphQL window):
 - Commits This Week (verified): ${weeklyCommits}
 - Pull Requests: ${weeklyPRs}
@@ -2212,7 +2234,7 @@ Return ONLY the JSON, no other text.`;
 
 BEHAVIORAL ANALYSIS:
 - Commit Types: ${typeBreakdown.features}% Features | ${typeBreakdown.fixes}% Fixes | ${typeBreakdown.docs}% Docs | ${typeBreakdown.refactors}% Refactors | ${typeBreakdown.other}% Other
-${deltaContext}
+${deltaContext}${evidenceSection}
 
 REPOSITORIES THIS WEEK:
 ${repoLines}`;
@@ -2237,7 +2259,13 @@ ${repoLines}`;
                     },
                     key
                 );
-                return JSON.parse(response);
+                const aiParsed = JSON.parse(response);
+                return enrichWeeklyInsights(aiParsed, {
+                    evidence: extraContext,
+                    weeklyStats,
+                    previousReport,
+                    usedFallback: false,
+                });
             } catch (error) {
                 lastError = error;
                 if (error.message?.includes('429')) {
@@ -2251,7 +2279,7 @@ ${repoLines}`;
 
         console.error('All PDF API keys failed. Returning fallback insights.', lastError?.message);
         const focusScore = repoList.length === 1 ? 90 : Math.max(40, 90 - repoList.length * 10);
-        return {
+        const fallbackInsights = {
             dashboard: {
                 momentum: 'STABLE →',
                 kpis: {
@@ -2382,6 +2410,12 @@ ${repoLines}`;
             },
             narrative: `Fallback mode active. ${weeklyCommits} commits recorded across ${repoList.length} repositories over ${weeklyStats?.weekly?.activeDays ?? 0} active days. Manual review recommended.`,
         };
+        return enrichWeeklyInsights(fallbackInsights, {
+            evidence: extraContext,
+            weeklyStats,
+            previousReport,
+            usedFallback: true,
+        });
     }
 
     // ═══════════════════════════════════════════════════════════════════════

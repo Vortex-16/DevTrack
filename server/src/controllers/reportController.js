@@ -151,7 +151,7 @@ exports.getSchedule = async (req, res, next) => {
 exports.saveSchedule = async (req, res, next) => {
     try {
         const userId = req.auth.userId;
-        const { dayOfWeek, hour, frequency = 'weekly', enabled = true } = req.body;
+        const { dayOfWeek, hour, localDay, localHour, timezone, frequency = 'weekly', enabled = true } = req.body;
 
         // Validate
         if (dayOfWeek !== undefined && !VALID_DAYS.includes(Number(dayOfWeek))) {
@@ -160,10 +160,19 @@ exports.saveSchedule = async (req, res, next) => {
         if (hour !== undefined && !VALID_HOURS.includes(Number(hour))) {
             throw new APIError('hour must be 0–23 (UTC)', 400);
         }
+        if (localDay !== undefined && localDay !== null && !VALID_DAYS.includes(Number(localDay))) {
+            throw new APIError('localDay must be 0–6', 400);
+        }
+        if (localHour !== undefined && localHour !== null && !VALID_HOURS.includes(Number(localHour))) {
+            throw new APIError('localHour must be 0–23', 400);
+        }
 
         const schedule = {
             dayOfWeek: Number(dayOfWeek ?? 1),
             hour: Number(hour ?? 15),
+            ...(localDay !== undefined && localDay !== null ? { localDay: Number(localDay) } : {}),
+            ...(localHour !== undefined && localHour !== null ? { localHour: Number(localHour) } : {}),
+            ...(typeof timezone === 'string' && timezone.trim() ? { timezone: timezone.trim().slice(0, 64) } : {}),
             frequency: ['weekly', 'biweekly'].includes(frequency) ? frequency : 'weekly',
             enabled: Boolean(enabled),
         };
