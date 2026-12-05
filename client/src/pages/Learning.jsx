@@ -307,7 +307,7 @@ export default function Learning() {
     const [verifiedSkills, setVerifiedSkills] = useState([]);
 
     const [loading, setLoading] = useState(!hasCachedData('learning_data'));
-    const [, setError] = useState(null);
+    const [error, setError] = useState(null);
     const [showModal, setShowModal] = useState(false);
     const [editingEntry, setEditingEntry] = useState(null);
     const [deleteConfirm, setDeleteConfirm] = useState(null);

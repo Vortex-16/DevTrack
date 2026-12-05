@@ -83,6 +83,8 @@ function AnimatedCounter({ value, duration = 1.5 }) {
 
 // PortfolioCard with Skeleton
 function PortfolioCard({ totalLogs, currentStreak, logs, compact, loading }) {
+    const [selectedPeriod, setSelectedPeriod] = useState('1W');
+
     if (loading) {
         return (
             <div
@@ -98,8 +100,6 @@ function PortfolioCard({ totalLogs, currentStreak, logs, compact, loading }) {
             </div>
         );
     }
-
-    const [selectedPeriod, setSelectedPeriod] = useState('1W');
 
     // Get days based on selected period
     const getDaysForPeriod = (period) => {
