@@ -21,6 +21,8 @@ const { collections } = require('../config/firebase');
 const GitHubService = require('./githubService');
 const { getActiveGithubToken } = require('./githubAccessService');
 const { getGroqService } = require('./groqService');
+const { buildWeeklyEvidence } = require('./weeklyReportIntelligence');
+const { mergeAnalysisWithDeterministic } = require('./repoAnalyzerService');
 
 class ReportService {
     constructor() {
@@ -1077,9 +1079,9 @@ class ReportService {
         const sec = aiInsights?.security || [];
 
         // Audit status banner
-        const high = sec.filter((s) => s.severity === 'High').length;
-        const med = sec.filter((s) => s.severity === 'Medium').length;
-        const low = sec.filter((s) => s.severity === 'Low').length;
+        const high = sec.filter((s) => ['high', 'critical'].includes(String(s.severity || '').toLowerCase())).length;
+        const med = sec.filter((s) => String(s.severity || '').toLowerCase() === 'medium').length;
+        const low = sec.filter((s) => String(s.severity || '').toLowerCase() === 'low').length;
         const statusText = sec.length === 0 ? 'CLEAN' : high > 0 ? 'RISK DETECTED' : 'WARNINGS PRESENT';
         const statusColor =
             statusText === 'CLEAN'
@@ -1241,9 +1243,31 @@ class ReportService {
             .text(narrative, M + 42, y + 46, { width: narrW, lineGap: 4 });
         y += narrH + 14;
 
+        // Next-Week Action Plan (grounded in deterministic scans + overdue tasks)
+        const nextActions = aiInsights?.nextWeekPlan || [];
+        if (nextActions.length > 0 && y < doc.page.height - 170) {
+            const actionRows = nextActions.slice(0, 3);
+            const planH = 42 + actionRows.length * 22;
+            this.drawCard(doc, M, y, CW, planH, { title: 'Next-Week Action Plan', accent: this.colors.teal });
+            let ay = y + 34;
+            actionRows.forEach((act, idx) => {
+                const label = typeof act === 'string' ? act : act.title || act.task || '';
+                doc.font('Helvetica-Bold')
+                    .fontSize(8.5)
+                    .fillColor(this.colors.teal)
+                    .text(`${idx + 1}.`, M + 16, ay);
+                doc.font('Helvetica')
+                    .fontSize(8.5)
+                    .fillColor(this.colors.text)
+                    .text(this._ascii(label), M + 32, ay, { width: CW - 52, ellipsis: true });
+                ay += 20;
+            });
+            y += planH + 12;
+        }
+
         // Badges row — real vector medallions
         const badges = data.insights?.badges || [];
-        if (badges.length) {
+        if (badges.length && y < doc.page.height - 110) {
             doc.font('Helvetica-Bold')
                 .fontSize(8)
                 .fillColor(this.colors.textLight)
@@ -1338,6 +1362,18 @@ class ReportService {
                         totalPRs: aiInsights?.dashboard?.kpis?.weeklyPRs ?? insights.stats?.totalPRs ?? 0,
                         streak,
                         impactScore,
+                        tasksCompleted: aiInsights?._evidence?.tasksSummary?.completedThisWeek ?? 0,
+                        learningLogs: aiInsights?._evidence?.learningSummary?.logsThisWeek ?? 0,
+                        securityAlerts: (aiInsights?.security || []).length,
+                    },
+                    summary: {
+                        deltas: aiInsights?.weeklyDelta || null,
+                        securityCount: (aiInsights?.security || []).length,
+                        tasksCompleted: aiInsights?._evidence?.tasksSummary?.completedThisWeek ?? 0,
+                        tasksOverdue: aiInsights?._evidence?.tasksSummary?.overdue ?? 0,
+                        learningLogs: aiInsights?._evidence?.learningSummary?.logsThisWeek ?? 0,
+                        nextActions: aiInsights?.nextWeekPlan || [],
+                        analysisMode: aiInsights?._analysisMode || 'hybrid',
                     },
                 });
             });
@@ -1383,6 +1419,63 @@ class ReportService {
         });
     }
 
+    // ─── SHA-gated pre-report scan ─────────────────────────────────────────────
+
+    async refreshStaleProjectsForReport(githubService, trackedProjects = []) {
+        const candidates = trackedProjects.filter((p) => p.repositoryUrl).slice(0, 3);
+        const refreshedMap = new Map();
+
+        await Promise.all(
+            candidates.map(async (proj) => {
+                try {
+                    const parsed = GitHubService.parseGitHubUrl(proj.repositoryUrl);
+                    if (!parsed) return;
+                    const { data: latestCommits } = await githubService.octokit.rest.repos.listCommits({
+                        owner: parsed.owner,
+                        repo: parsed.repo,
+                        per_page: 1,
+                    });
+                    const latestSha = latestCommits?.[0]?.sha || null;
+                    const needsScan =
+                        (latestSha && latestSha !== proj.lastAnalyzedSha) || !proj.aiAnalysis?.deterministicSummary;
+                    if (!needsScan) return;
+
+                    const det = await githubService.runDeterministicRepoScan(parsed.owner, parsed.repo, {
+                        latestCommitSha: latestSha,
+                    });
+                    if (!det) return;
+
+                    const mergedAi = mergeAnalysisWithDeterministic(proj.aiAnalysis || { success: false }, det);
+                    await collections
+                        .projects()
+                        .doc(proj.id)
+                        .update({
+                            aiAnalysis: mergedAi,
+                            healthScore: mergedAi.healthScore ?? proj.healthScore ?? null,
+                            hasTests: mergedAi.codeQuality?.hasTests ?? false,
+                            hasCICD: mergedAi.codeQuality?.hasCI ?? false,
+                            securityAlerts: mergedAi.securityVulnerabilities?.length || 0,
+                            lastAnalyzedSha: latestSha || proj.lastAnalyzedSha || null,
+                            updatedAt: new Date().toISOString(),
+                        })
+                        .catch(() => null);
+
+                    refreshedMap.set(proj.id, {
+                        ...proj,
+                        aiAnalysis: mergedAi,
+                        healthScore: mergedAi.healthScore ?? proj.healthScore ?? null,
+                        securityAlerts: mergedAi.securityVulnerabilities?.length || 0,
+                        lastAnalyzedSha: latestSha || proj.lastAnalyzedSha || null,
+                    });
+                } catch {
+                    // Non-critical pre-report refresh; keep existing project data
+                }
+            })
+        );
+
+        return trackedProjects.map((p) => refreshedMap.get(p.id) || p);
+    }
+
     // ─── Data fetching (REAL data) ───────────────────────────────────────────────
 
     async generatePDFReport(userId, preExistingData = null) {
@@ -1407,13 +1500,35 @@ class ReportService {
             aiInsights = preExistingData.aiInsights;
             history = [];
         } else {
-            [insights, repos, contributions] = await Promise.all([
+            const [ghInsights, ghRepos, ghContribs, projectsSnap, tasksSnap, logsSnap] = await Promise.all([
                 githubService.getGitHubInsights(user.githubUsername),
                 githubService.getRepos(user.githubUsername, 10),
                 githubService.getContributions(user.githubUsername),
+                collections
+                    .projects()
+                    .where('uid', '==', userId)
+                    .get()
+                    .catch(() => ({ docs: [] })),
+                collections
+                    .tasks()
+                    .where('uid', '==', userId)
+                    .get()
+                    .catch(() => ({ docs: [] })),
+                collections
+                    .logs()
+                    .where('uid', '==', userId)
+                    .get()
+                    .catch(() => ({ docs: [] })),
             ]);
 
+            insights = ghInsights;
+            repos = ghRepos;
+            contributions = ghContribs;
             streak = contributions?.streak || 0;
+
+            const rawProjects = projectsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            const tasks = tasksSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            const logs = logsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
             let weeklyStats = null;
             try {
@@ -1434,9 +1549,25 @@ class ReportService {
 
                 const previousReport = allReports[0] || null;
 
-                recentActivity = await githubService.getActivitySummary(user.githubUsername);
+                const [fetchedActivity, trackedProjects] = await Promise.all([
+                    githubService.getActivitySummary(user.githubUsername),
+                    this.refreshStaleProjectsForReport(githubService, rawProjects),
+                ]);
+                recentActivity = fetchedActivity;
+
+                const evidence = buildWeeklyEvidence({
+                    projects: trackedProjects,
+                    tasks,
+                    logs,
+                });
+
                 const groqService = getGroqService();
-                aiInsights = await groqService.generateWeeklyInsights(recentActivity, weeklyStats, previousReport);
+                aiInsights = await groqService.generateWeeklyInsights(
+                    recentActivity,
+                    weeklyStats,
+                    previousReport,
+                    evidence
+                );
 
                 if (aiInsights?.dashboard?.kpis && weeklyStats) {
                     aiInsights.dashboard.kpis.weeklyCommits = weeklyStats.weekly.commits;
@@ -1508,7 +1639,7 @@ class ReportService {
 
             console.log(`Generating PDF report and AI Insights for ${user.githubUsername}...`);
             const reportData = await this.generatePDFReport(userId);
-            const { pdfBuffer, aiInsights, stats } = reportData;
+            const { pdfBuffer, aiInsights, stats, summary } = reportData;
 
             try {
                 const reportRef = collections.reports().doc();
@@ -1517,6 +1648,7 @@ class ReportService {
                     createdAt: new Date().toISOString(),
                     stats: stats,
                     aiInsights: aiInsights || null,
+                    summary: summary || null,
                 });
                 console.log(`Saved report history to Firestore for ${user.githubUsername}`);
             } catch (dbError) {

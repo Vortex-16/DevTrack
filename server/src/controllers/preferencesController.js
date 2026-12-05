@@ -258,6 +258,10 @@ const updatePreferences = async (req, res, next) => {
                 enabled: reportPreferences.enabled !== undefined ? Boolean(reportPreferences.enabled) : true,
                 localDay: reportPreferences.localDay !== undefined ? Number(reportPreferences.localDay) : null,
                 localHour: reportPreferences.localHour !== undefined ? Number(reportPreferences.localHour) : null,
+                timezone:
+                    typeof reportPreferences.timezone === 'string' && reportPreferences.timezone.trim()
+                        ? reportPreferences.timezone.trim()
+                        : null,
             };
 
             const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
