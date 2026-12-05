@@ -331,7 +331,7 @@ const getPlatformStats = async (req, res, next) => {
                         collections
                             .reports()
                             .limit(50)
-                            .select('aiInsights')
+                            .select('aiInsights.dashboard.kpis.consistencyScore')
                             .get()
                             .catch(() => ({ docs: [], size: 0 })),
                     ]);
@@ -383,6 +383,9 @@ const getPlatformStats = async (req, res, next) => {
             600
         ); // 10 minutes cache TTL
 
+        if (typeof res.setHeader === 'function') {
+            res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+        }
         res.status(200).json({
             success: true,
             data: stats,

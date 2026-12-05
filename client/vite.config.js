@@ -19,8 +19,13 @@ export default defineConfig({
                         return 'vendor-react';
                     }
                     if (id.includes('@clerk')) return 'vendor-clerk';
-                    if (id.includes('framer-motion') || id.includes('gsap')) return 'vendor-motion';
+                    if (id.includes('firebase')) return 'vendor-firebase';
+                    if (id.includes('framer-motion') || id.includes('gsap') || id.includes('lenis')) return 'vendor-motion';
                     if (id.includes('lucide-react') || id.includes('react-icons')) return 'vendor-icons';
+                    if (id.includes('docx') || id.includes('file-saver')) return 'vendor-docs';
+                    if (id.includes('react-markdown') || id.includes('@lottiefiles') || id.includes('@paper-design')) {
+                        return 'vendor-media';
+                    }
                 },
             },
         },

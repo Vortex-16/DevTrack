@@ -4,9 +4,9 @@ import { useEffect, useState, lazy, Suspense } from 'react';
 import { ReactLenis } from 'lenis/react';
 import AppLayout from './components/layout/AppLayout';
 import ProfessionalLoader from './components/ui/ProfessionalLoader';
-import Landing from './pages/Landing';
 
-// Lazy-loaded routes for optimal initial bundle size (<150KB) and smooth navigation
+// Lazy-loaded routes for optimal initial bundle size and fast hydration
+const Landing = lazy(() => import('./pages/Landing'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Learning = lazy(() => import('./pages/Learning'));
 const Projects = lazy(() => import('./pages/Projects'));
@@ -31,7 +31,6 @@ import OnboardingTour from './components/common/OnboardingTour';
 import { SubscriptionProvider, useSubscription } from './hooks/useSubscription';
 import { preferencesApi, authApi } from './services/api';
 import paymentApi from './services/paymentApi';
-import confetti from 'canvas-confetti';
 import useHeartbeat from './hooks/useHeartbeat';
 import { CacheProvider } from './context/CacheContext';
 
@@ -158,16 +157,16 @@ function BackgroundSync() {
         if (isSubscriptionSuccess) {
             console.log('🎉 Subscription success detected. Triggering instant verification & celebration...');
 
-            // Trigger celebration confetti
-            try {
-                confetti({
-                    particleCount: 120,
-                    spread: 80,
-                    origin: { y: 0.6 },
-                });
-            } catch (err) {
-                // Non-critical visual effect
-            }
+            // Trigger celebration confetti (loaded lazily only on upgrade success)
+            import('canvas-confetti')
+                .then(({ default: confetti }) => {
+                    confetti({
+                        particleCount: 120,
+                        spread: 80,
+                        origin: { y: 0.6 },
+                    });
+                })
+                .catch(() => {});
 
             // Immediately verify with Stripe on backend if sessionId is present
             const verifyAndPoll = async () => {
