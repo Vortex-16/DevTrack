@@ -2198,7 +2198,7 @@ Return ONLY the JSON, no other text.`;
   Stars: ${r.stars || 0} | Clones (7d): ${r.clones !== null ? r.clones : 'N/A'}
   Language: ${r.language || 'Unknown'}
   Description: ${r.description || 'No description'}
-  Recent Commits: ${(r.recentCommits || []).slice(0, 6).join(' | ') || 'No commits'}`;
+  Recent Commits: ${(r.recentCommits || []).slice(0, 12).join(' | ') || 'No commits'}`;
             })
             .join('\n\n');
 
@@ -2243,7 +2243,7 @@ ${repoLines}`;
             { role: 'system', content: this.weeklyReportPrompt },
             {
                 role: 'user',
-                content: `Perform a deep weekly code-intelligence review. Override state hints with evidence from commits. Return strictly valid JSON.\n\n${context}`,
+                content: `Perform a deep, multi-signal weekly engineering intelligence review. Synthesize macro patterns across ALL commits, PRs, tasks, learning logs, and verified security/CI scans—do NOT fixate on just 1-2 individual commits. Cite concrete numbers (commits, PRs, active days, completed vs overdue tasks, health score) and give specific architectural and next-week action takeaways. Return strictly valid JSON.\n\n${context}`,
             },
         ];
 

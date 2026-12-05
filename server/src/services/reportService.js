@@ -881,6 +881,11 @@ class ReportService {
             doc.font('Helvetica').fontSize(8.5);
             const insightH = Math.max(28, doc.heightOfString(insightText, { width: rw, lineGap: 1.5 }));
             const cardH = 92 + insightH;
+            if (y + cardH > doc.page.height - 68) {
+                doc.addPage();
+                this.drawGradientHeader(doc, 'Repository Intelligence (Continued)', subtitle, accent);
+                y = 128;
+            }
             this.drawCard(doc, M, y, CW, cardH, { accent: stateColors[state] || accent });
 
             // state badge
@@ -1119,11 +1124,21 @@ class ReportService {
         }
 
         sec.forEach((s) => {
-            const evH = s.evidence ? Math.max(12, doc.heightOfString(String(s.evidence), { width: CW - 200 })) : 0;
+            doc.font('Helvetica-Bold').fontSize(10.5);
+            const issueH = Math.max(14, doc.heightOfString(String(s.issue || 'Finding'), { width: CW - 32 }));
+            doc.font('Helvetica').fontSize(8.5);
+            const evH = s.evidence ? Math.max(12, doc.heightOfString(String(s.evidence), { width: CW - 100 })) : 0;
             const fixH = s.suggestion
-                ? Math.max(12, doc.heightOfString(String(s.suggestion), { width: CW - 130 }))
+                ? Math.max(12, doc.heightOfString(String(s.suggestion), { width: CW - 100 }))
                 : 12;
-            const cardH = 92 + evH + fixH;
+            const cardH = 78 + issueH + (s.affectedArea ? 14 : 0) + (s.evidence ? evH + 6 : 0) + fixH;
+
+            if (y + cardH > doc.page.height - 68) {
+                doc.addPage();
+                this.drawGradientHeader(doc, 'Security Intelligence (Continued)', subtitle, accent);
+                y = 128;
+            }
+
             const sevColor =
                 s.severity === 'High'
                     ? this.colors.danger
@@ -1154,12 +1169,14 @@ class ReportService {
                 .fontSize(10.5)
                 .fillColor(this.colors.ink)
                 .text(String(s.issue || 'Finding'), M + 16, y + 38, { width: CW - 32 });
-            if (s.affectedArea)
+            let ey = y + 38 + issueH + 4;
+            if (s.affectedArea) {
                 doc.font('Helvetica')
                     .fontSize(8)
                     .fillColor(this.colors.muted)
-                    .text(`Area: ${s.affectedArea}`, M + 16, y + 54);
-            let ey = y + 68;
+                    .text(`Area: ${s.affectedArea}`, M + 16, ey, { width: CW - 32 });
+                ey += 14;
+            }
             if (s.evidence) {
                 doc.font('Helvetica-Bold')
                     .fontSize(8)
@@ -1169,7 +1186,7 @@ class ReportService {
                     .fontSize(8.5)
                     .fillColor(this.colors.text)
                     .text(String(s.evidence), M + 80, ey, { width: CW - 100 });
-                ey += evH + 4;
+                ey += evH + 6;
             }
             doc.font('Helvetica-Bold')
                 .fontSize(8)
@@ -1245,9 +1262,14 @@ class ReportService {
 
         // Next-Week Action Plan (grounded in deterministic scans + overdue tasks)
         const nextActions = aiInsights?.nextWeekPlan || [];
-        if (nextActions.length > 0 && y < doc.page.height - 170) {
+        if (nextActions.length > 0) {
             const actionRows = nextActions.slice(0, 3);
             const planH = 42 + actionRows.length * 22;
+            if (y + planH > doc.page.height - 68) {
+                doc.addPage();
+                this.drawGradientHeader(doc, 'Executive Narrative (Continued)', subtitle, accent);
+                y = 128;
+            }
             this.drawCard(doc, M, y, CW, planH, { title: 'Next-Week Action Plan', accent: this.colors.teal });
             let ay = y + 34;
             actionRows.forEach((act, idx) => {
@@ -1267,7 +1289,12 @@ class ReportService {
 
         // Badges row — real vector medallions
         const badges = data.insights?.badges || [];
-        if (badges.length && y < doc.page.height - 110) {
+        if (badges.length) {
+            if (y + 92 > doc.page.height - 68) {
+                doc.addPage();
+                this.drawGradientHeader(doc, 'Earned Badges', subtitle, accent);
+                y = 128;
+            }
             doc.font('Helvetica-Bold')
                 .fontSize(8)
                 .fillColor(this.colors.textLight)
