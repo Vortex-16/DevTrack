@@ -7,6 +7,12 @@ const { collections, admin } = require('../config/firebase');
 const { APIError } = require('../middleware/errorHandler');
 const cache = require('../config/cache');
 const logger = require('../utils/logger');
+const {
+    gradePublicRepo,
+    getGuestQuotaStatus,
+    getCachedPublicScan,
+    renderRepoHealthBadgeSvg,
+} = require('../services/publicRepoGraderService');
 
 /**
  * Get public profile by GitHub username
@@ -386,7 +392,98 @@ const getPlatformStats = async (req, res, next) => {
     }
 };
 
+/**
+ * Grade any public GitHub repository deterministically (max 2 guest uses per IP & GitHub owner)
+ * POST /api/public/repo-check
+ */
+const checkPublicRepo = async (req, res, next) => {
+    try {
+        const repoInput = req.body?.repoUrl || req.body?.repo || '';
+        const clientIp = req.ip || req.headers['x-forwarded-for'] || 'unknown';
+        const userId = req.auth?.userId || null;
+
+        const result = await gradePublicRepo({
+            repoInput,
+            ip: clientIp,
+            userId,
+        });
+
+        res.status(200).json({
+            success: true,
+            data: result,
+        });
+    } catch (error) {
+        if (error.status === 429 && error.requiresSignIn) {
+            return res.status(429).json({
+                success: false,
+                requiresSignIn: true,
+                reason: error.reason,
+                quota: error.quota,
+                error: error.message,
+            });
+        }
+        if (error.message?.toLowerCase().includes('rate limit')) {
+            return res.status(503).json({
+                success: false,
+                error: 'GitHub API rate limit temporarily reached. Sign in with GitHub for higher scan quota.',
+                requiresSignIn: true,
+            });
+        }
+        if (error.status === 400 || error.status === 403) {
+            return res.status(error.status).json({
+                success: false,
+                error: error.message,
+            });
+        }
+        if (error.status === 404 || error.message?.includes('Not Found')) {
+            return res.status(404).json({
+                success: false,
+                error: 'Public repository not found. Double-check owner/repo spelling or sign in for private repos.',
+            });
+        }
+        next(error);
+    }
+};
+
+/**
+ * Get remaining public repo scan credits for current visitor / signed-in user
+ * GET /api/public/repo-check/status
+ */
+const getPublicRepoQuotaStatus = async (req, res, next) => {
+    try {
+        const clientIp = req.ip || req.headers['x-forwarded-for'] || 'unknown';
+        const userId = req.auth?.userId || null;
+        const status = await getGuestQuotaStatus({ ip: clientIp, userId });
+
+        res.status(200).json({
+            success: true,
+            data: status,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Serve dynamic SVG health badge for an audited repository
+ * GET /api/public/repo-badge/:owner/:repo.svg
+ */
+const getPublicRepoBadge = async (req, res) => {
+    const owner = String(req.params.owner || '');
+    const rawRepo = String(req.params.repo || '').replace(/\.svg$/i, '');
+
+    const cachedScan = await getCachedPublicScan(owner, rawRepo).catch(() => null);
+    const svg = renderRepoHealthBadgeSvg({ owner, repo: rawRepo, cachedScan });
+
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.status(200).send(svg);
+};
+
 module.exports = {
     getProfileByUsername,
     getPlatformStats,
+    checkPublicRepo,
+    getPublicRepoQuotaStatus,
+    getPublicRepoBadge,
 };

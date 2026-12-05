@@ -88,6 +88,8 @@ const collections = {
     resumes: () => getFirestore().collection('resumes'),
     endorsements: () => getFirestore().collection('endorsements'),
     reports: () => getFirestore().collection('reports'),
+    publicScanQuotas: () => getFirestore().collection('publicScanQuotas'),
+    publicRepoScans: () => getFirestore().collection('publicRepoScans'),
 
     // ─── Monetization ────────────────────────────────────────────────────────
     subscriptions: () => getFirestore().collection('subscriptions'),

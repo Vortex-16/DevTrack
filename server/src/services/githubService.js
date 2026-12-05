@@ -7,15 +7,21 @@ const { Octokit } = require('octokit');
 const { analyzeRepoDeterministically } = require('./repoAnalyzerService');
 
 class GitHubService {
-    constructor(token = null) {
+    constructor(token = null, options = {}) {
         // Use provided token or fall back to PAT from env
         const authToken = token || process.env.GITHUB_PAT;
 
         if (!authToken) {
+            if (options.allowPublic) {
+                this.octokit = new Octokit();
+                this.isPublicMode = true;
+                return;
+            }
             throw new Error('GitHub token not provided');
         }
 
         this.octokit = new Octokit({ auth: authToken });
+        this.isPublicMode = false;
     }
 
     /**
@@ -1590,6 +1596,86 @@ class GitHubService {
             console.warn('⚠️ Deterministic repo scan skipped:', error.message);
             return null;
         }
+    }
+
+    /**
+     * Lightweight snapshot + deterministic scan for public GitHub repositories
+     * Rejects private repositories so unauthenticated/public endpoints never expose private metadata.
+     */
+    async getPublicRepoSnapshot(owner, repo, options = {}) {
+        const { cachedResult = null } = options;
+
+        const { data: repoData } = await this.octokit.rest.repos.get({ owner, repo });
+        if (repoData.private) {
+            const err = new Error('Private repositories require authentication and project tracking.');
+            err.status = 403;
+            throw err;
+        }
+
+        const defaultBranch = repoData.default_branch || 'main';
+        const { data: headCommits } = await this.octokit.rest.repos
+            .listCommits({ owner, repo, sha: defaultBranch, per_page: 1 })
+            .catch(() => ({ data: [] }));
+        const latestCommitSha = headCommits?.[0]?.sha || null;
+
+        // If caller supplied a fresh cached deterministic result matching head SHA, reuse it cleanly
+        if (
+            cachedResult &&
+            latestCommitSha &&
+            cachedResult.repository?.latestCommitSha === latestCommitSha &&
+            cachedResult.deterministicAnalysis
+        ) {
+            return {
+                repoData,
+                latestCommitSha,
+                languages: cachedResult.repository.languages || [],
+                deterministicAnalysis: cachedResult.deterministicAnalysis,
+                fromCache: true,
+            };
+        }
+
+        const [languagesData, pullRequests, issues] = await Promise.all([
+            this.octokit.rest.repos
+                .listLanguages({ owner, repo })
+                .then((r) => r.data)
+                .catch(() => ({})),
+            this.octokit.rest.pulls
+                .list({ owner, repo, state: 'open', per_page: 25 })
+                .then((r) => r.data || [])
+                .catch(() => []),
+            this.octokit.rest.issues
+                .listForRepo({ owner, repo, state: 'open', per_page: 25 })
+                .then((r) => (r.data || []).filter((i) => !i.pull_request))
+                .catch(() => []),
+        ]);
+
+        const totalBytes = Object.values(languagesData).reduce((a, b) => a + b, 0);
+        const languages =
+            totalBytes > 0
+                ? Object.entries(languagesData)
+                      .map(([name, bytes]) => ({
+                          name,
+                          bytes,
+                          percentage: Math.round((bytes / totalBytes) * 100),
+                      }))
+                      .sort((a, b) => b.bytes - a.bytes)
+                : [];
+
+        const deterministicAnalysis = await this.runDeterministicRepoScan(owner, repo, {
+            defaultBranch,
+            latestCommitSha,
+            languages,
+            openIssues: issues,
+            openPullRequests: pullRequests,
+        });
+
+        return {
+            repoData,
+            latestCommitSha,
+            languages,
+            deterministicAnalysis,
+            fromCache: false,
+        };
     }
 
     /**
