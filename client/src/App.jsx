@@ -17,6 +17,7 @@ const MobileAuth = lazy(() => import('./pages/MobileAuth'));
 const GitHubInsights = lazy(() => import('./pages/GitHubInsights'));
 const Showcase = lazy(() => import('./pages/Showcase'));
 const PublicProfile = lazy(() => import('./pages/PublicProfile'));
+const RepoGrader = lazy(() => import('./pages/RepoGrader'));
 const ResumeBuilder = lazy(() => import('./pages/ResumeBuilder'));
 const Roadmap = lazy(() => import('./pages/Roadmap'));
 const NotFound = lazy(() => import('./pages/NotFound'));
@@ -252,6 +253,9 @@ function App() {
 
                             {/* Public Profile Route */}
                             <Route path="/u/:username" element={<PublicProfile />} />
+
+                            {/* Free Public Repo Health & CVE Grader */}
+                            <Route path="/check" element={<RepoGrader />} />
                             <Route
                                 path="/resume"
                                 element={

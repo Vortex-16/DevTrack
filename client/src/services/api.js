@@ -86,6 +86,10 @@ api.interceptors.response.use(
                 }, 400);
             }
         } else if (status === 429 || status === 402) {
+            // Guest scan gate prompts Sign In rather than the Pro Stripe Upgrade modal
+            if (error.response?.data?.requiresSignIn) {
+                return Promise.reject(error);
+            }
             // Handle Quota Exceeded (429) or Payment Required (402) -> trigger UpgradePrompt modal
             const details = error.response?.data?.details || {};
             const message = error.response?.data?.error;
@@ -241,6 +245,8 @@ export const publicApi = {
     getProfile: (username) =>
         api.get(`/public/profile/${encodeURIComponent(username)}`, { params: { _t: Date.now() } }),
     getPlatformStats: () => api.get('/public/stats'),
+    getRepoCheckStatus: () => api.get('/public/repo-check/status', { params: { _t: Date.now() } }),
+    checkRepo: (repoUrl) => api.post('/public/repo-check', { repoUrl }),
 };
 
 export const resumeApi = {

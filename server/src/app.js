@@ -174,6 +174,17 @@ const publicStatsLimiter = rateLimit({
 });
 app.use('/api/public/stats', publicStatsLimiter);
 
+// Public Repo Health Grader — 30 req/15min anti-flood guard (in addition to 2-use guest gate)
+const publicRepoCheckLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    message: { success: false, error: 'Too many repository scan attempts. Please slow down.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => process.env.NODE_ENV === 'development',
+});
+app.use('/api/public/repo-check', publicRepoCheckLimiter);
+
 // ======================
 // STRIPE WEBHOOK (Must be before express.json parsing)
 // ======================

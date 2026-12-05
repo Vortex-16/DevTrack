@@ -28,7 +28,6 @@ import {
     Check,
     X,
     ExternalLink,
-    ChevronRight,
 } from 'lucide-react';
 import { Github, Linkedin } from '../components/ui/BrandIcons';
 
@@ -271,9 +270,12 @@ export default function Landing() {
                         <a href="#developers" className="hover:text-zinc-900 transition-colors">
                             Engine
                         </a>
-                        <a href="#contributors" className="hover:text-zinc-900 transition-colors">
-                            Team
-                        </a>
+                        <Link
+                            to="/check"
+                            className="text-[#6a5ed9] hover:text-[#5b4ec8] font-semibold transition-colors"
+                        >
+                            Repo Grader
+                        </Link>
                         <a href="#faq" className="hover:text-zinc-900 transition-colors">
                             FAQ
                         </a>
@@ -341,13 +343,13 @@ export default function Landing() {
                         </button>
                     </SignInButton>
 
-                    <a
-                        href="#workflow"
+                    <Link
+                        to="/check"
                         className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-base font-medium text-zinc-800 bg-white hover:bg-zinc-100 border border-zinc-200 rounded-[12px] shadow-sm transition-all"
                     >
-                        <span>See How It Works</span>
-                        <ChevronRight className="w-4 h-4 text-zinc-500" />
-                    </a>
+                        <Shield className="w-4 h-4 text-[#6a5ed9]" />
+                        <span>Free Repo Grader</span>
+                    </Link>
                 </div>
 
                 {/* Micro-copy */}
@@ -1104,6 +1106,11 @@ export default function Landing() {
                             RESOURCES
                         </h4>
                         <ul className="space-y-2 text-sm text-zinc-500">
+                            <li>
+                                <Link to="/check" className="hover:text-zinc-900 transition-colors">
+                                    Free Repo Grader
+                                </Link>
+                            </li>
                             <li>
                                 <Link to="/guide" className="hover:text-zinc-900 transition-colors">
                                     User Guide
