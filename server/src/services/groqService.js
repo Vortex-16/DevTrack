@@ -4,6 +4,8 @@
  * Handles AI interactions using Groq API (Llama 3.3 70B Versatile)
  */
 
+const { mergeAnalysisWithDeterministic } = require('./repoAnalyzerService');
+
 class GroqService {
     constructor() {
         if (!process.env.GROQ_API_KEY) {
@@ -938,6 +940,26 @@ Provide a thorough multi-pass review following the FAANG-level code review forma
 - 📦 Other commits: ${repoInfo.commitStats.commitPatterns.other}`
             : 'Commit pattern analysis not available';
 
+        const det = repoInfo.deterministicAnalysis;
+        const deterministicSection = det
+            ? `
+VERIFIED DETERMINISTIC SCAN RESULTS (treat as ground truth):
+- Scanned Dependencies: ${det.scannedDepsCount || 0} | Scanned Source Files: ${det.scannedFilesCount || 0}
+- Verified CVEs / Secrets / Security Hits (${det.securityVulnerabilities?.length || 0}): ${
+                  (det.securityVulnerabilities || [])
+                      .slice(0, 5)
+                      .map((v) => `[${v.severity}] ${v.file}: ${v.issue}`)
+                      .join('; ') || 'None'
+              }
+- Static Code / CI Warnings (${det.complexityHotspots?.length || 0}): ${
+                  (det.complexityHotspots || [])
+                      .slice(0, 5)
+                      .map((h) => `${h.file}: ${h.reason}`)
+                      .join('; ') || 'None'
+              }
+- Hygiene: tests=${det.codeQuality?.hasTests}, ci=${det.codeQuality?.hasCI}, lint=${det.codeQuality?.hasLinting}`
+            : 'No deterministic scan data attached';
+
         // Enhanced analysis prompt
         const prompt = `You are a **Senior Technical Architect** conducting a comprehensive project analysis.
 
@@ -1023,6 +1045,9 @@ ${
 
 📄 **KEY FILES:**
 ${keyFilesSection}
+
+🛡️ **DETERMINISTIC SCAN:**
+${deterministicSection}
 
 📖 **README:**
 ${repoInfo.readme?.substring(0, 1000) || 'No README found'}
@@ -1121,22 +1146,28 @@ Respond with this EXACT JSON structure:
 
             console.log('✅ AI Expert Project Analysis complete');
 
-            return {
-                success: true,
-                ...parsed,
-            };
+            return mergeAnalysisWithDeterministic(
+                {
+                    success: true,
+                    ...parsed,
+                },
+                repoInfo.deterministicAnalysis
+            );
         } catch (error) {
             console.error('Project analysis error:', error);
-            return {
-                success: false,
-                progressSummary: 'Analysis temporarily unavailable',
-                progressPercentage: 0,
-                healthScore: 0,
-                commitFrequencyScore: 0,
-                areasOfImprovement: [],
-                nextRecommendedTasks: [],
-                error: error.message,
-            };
+            return mergeAnalysisWithDeterministic(
+                {
+                    success: false,
+                    progressSummary: 'Analysis temporarily unavailable',
+                    progressPercentage: 0,
+                    healthScore: 0,
+                    commitFrequencyScore: 0,
+                    areasOfImprovement: [],
+                    nextRecommendedTasks: [],
+                    error: error.message,
+                },
+                repoInfo.deterministicAnalysis
+            );
         }
     }
 
@@ -2452,25 +2483,46 @@ priorityActions must have exactly 3-4 items. Be specific to the data.`;
             const raw = await this.makeRequest(messages, { temperature: 0.5, max_tokens: 1024, jsonMode: true });
             return typeof raw === 'object' ? raw : JSON.parse(raw);
         } catch {
-            return {
-                priorityActions: [
-                    {
-                        title: 'Address Open Issues',
-                        detail: 'High open issue counts signal technical debt. Spend 30 min triaging.',
+            const derivedActions = [];
+            for (const p of data.projects || []) {
+                if ((p.securityAlerts || 0) > 0) {
+                    derivedActions.push({
+                        title: `Fix ${p.name} Security Alerts`,
+                        detail: `${p.name} has ${p.securityAlerts} detected vulnerability or security finding(s). Upgrade affected packages or patch flagged files.`,
                         urgency: 'high',
                         estimatedTime: '30 min',
-                    },
-                    {
-                        title: 'Write Tests for Core Logic',
-                        detail: 'Test coverage prevents regressions as your codebase grows.',
-                        urgency: 'medium',
-                        estimatedTime: '1 hr',
-                    },
-                ],
-                skillGaps: ['Testing practices', 'Documentation'],
-                weeklyFocus: 'Reduce open issues and improve test coverage in your highest-risk project.',
+                    });
+                }
+                for (const t of p.nextTasks || []) {
+                    const taskText = typeof t === 'string' ? t : t?.task;
+                    if (taskText && derivedActions.length < 4) {
+                        derivedActions.push({
+                            title: `${p.name}: ${taskText.slice(0, 36)}`,
+                            detail: `${t?.impact || taskText}`,
+                            urgency: t?.priority || 'medium',
+                            estimatedTime: '45 min',
+                        });
+                    }
+                }
+            }
+            if (derivedActions.length === 0) {
+                derivedActions.push({
+                    title: 'Review Project Health & Tests',
+                    detail: 'Run project reanalysis on active repositories to inspect dependencies, CI status, and code quality.',
+                    urgency: 'medium',
+                    estimatedTime: '30 min',
+                });
+            }
+            return {
+                priorityActions: derivedActions.slice(0, 4),
+                skillGaps: (data.projects || []).some((p) => !p.hasTests)
+                    ? ['Automated testing', 'CI/CD verification']
+                    : ['Observability & security hardening'],
+                weeklyFocus:
+                    derivedActions[0]?.detail ||
+                    'Resolve high-severity dependency alerts and stabilize CI checks across active repositories.',
                 longTermAdvice:
-                    'Invest in code quality now to prevent compound technical debt. Consistent small improvements beat periodic rewrites.',
+                    'Automate dependency updates and unit testing on your main branch so security and regression checks catch bugs before release.',
             };
         }
     }
