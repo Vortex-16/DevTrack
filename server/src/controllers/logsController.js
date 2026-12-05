@@ -13,9 +13,10 @@ const { APIError } = require('../middleware/errorHandler');
 const getLogs = async (req, res, next) => {
     try {
         const { userId } = req.auth;
-        const { limit = 20 } = req.query;
+        const { page = 1, limit = 20 } = req.query;
 
-        const limitNum = parseInt(limit);
+        const pageNum = Math.max(1, parseInt(page, 10) || 1);
+        const limitNum = Math.max(1, Math.min(500, parseInt(limit, 10) || 20));
 
         // Get logs for user (simple query - no ordering to avoid index requirement)
         const logsRef = collections.logs().where('uid', '==', userId).limit(limitNum);
