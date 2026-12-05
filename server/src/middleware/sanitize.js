@@ -147,6 +147,14 @@ const sanitizeObject = (obj, options = {}) => {
  * Applied globally after body parsing.
  */
 const sanitizeRequest = (req, res, next) => {
+    const hasBody = req.body && typeof req.body === 'object' && Object.keys(req.body).length > 0;
+    const hasQuery = req.query && typeof req.query === 'object' && Object.keys(req.query).length > 0;
+    const hasParams = req.params && typeof req.params === 'object' && Object.keys(req.params).length > 0;
+
+    if (!hasBody && !hasQuery && !hasParams) {
+        return next();
+    }
+
     // Determine if this is an AI endpoint (stricter sanitization)
     const isAiEndpoint =
         req.path.includes('/gemini') ||
@@ -160,18 +168,18 @@ const sanitizeRequest = (req, res, next) => {
     };
 
     try {
-        if (req.body && typeof req.body === 'object') {
+        if (hasBody) {
             req.body = sanitizeObject(req.body, options);
         }
 
-        if (req.query && typeof req.query === 'object') {
+        if (hasQuery) {
             const sanitizedQuery = sanitizeObject(req.query, { maxLength: 500 });
             Object.keys(req.query).forEach((key) => delete req.query[key]);
             Object.assign(req.query, sanitizedQuery);
         }
 
         // Params are URL-decoded by Express — sanitize to prevent path traversal attempts
-        if (req.params && typeof req.params === 'object') {
+        if (hasParams) {
             req.params = sanitizeObject(req.params, { maxLength: 200 });
         }
     } catch (err) {

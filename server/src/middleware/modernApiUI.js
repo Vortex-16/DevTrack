@@ -8,12 +8,15 @@ const getHtmlTemplate = (req, data, statusCodeStr) => {
     const jsonString = JSON.stringify(data, null, 2);
     const endpoint = req.originalUrl;
     const method = req.method;
-    
+
     // Determine status color
-    const statusClass = statusCodeStr.startsWith('2') ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20' : 
-                       statusCodeStr.startsWith('4') ? 'text-amber-400 bg-amber-400/10 border-amber-400/20' :
-                       statusCodeStr.startsWith('5') ? 'text-rose-400 bg-rose-400/10 border-rose-400/20' :
-                       'text-blue-400 bg-blue-400/10 border-blue-400/20';
+    const statusClass = statusCodeStr.startsWith('2')
+        ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
+        : statusCodeStr.startsWith('4')
+          ? 'text-amber-400 bg-amber-400/10 border-amber-400/20'
+          : statusCodeStr.startsWith('5')
+            ? 'text-rose-400 bg-rose-400/10 border-rose-400/20'
+            : 'text-blue-400 bg-blue-400/10 border-blue-400/20';
 
     return `
 <!DOCTYPE html>
@@ -166,6 +169,12 @@ const getHtmlTemplate = (req, data, statusCodeStr) => {
 };
 
 const modernApiUI = (req, res, next) => {
+    // Fast-path skip for API/XHR/authenticated calls so JSON endpoints avoid wrapping overhead
+    const acceptHeader = req.headers.accept || '';
+    if (req.method === 'OPTIONS' || req.headers.authorization || !acceptHeader.includes('text/html')) {
+        return next();
+    }
+
     // Store original res.json
     const originalJson = res.json;
 
@@ -173,11 +182,8 @@ const modernApiUI = (req, res, next) => {
     res.json = function (data) {
         // Check if the request accepts HTML and doesn't explicitly prefer JSON
         const acceptsHtml = req.accepts('html', 'json') === 'html';
-        
-        // Ensure it's not a preflight/options request or specifically asking for JSON
-        const isBrowserRequest = acceptsHtml && req.method !== 'OPTIONS';
 
-        if (isBrowserRequest) {
+        if (acceptsHtml) {
             // Restore original json method to prevent recursive loops if used later
             res.json = originalJson;
 
