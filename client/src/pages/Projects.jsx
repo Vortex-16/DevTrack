@@ -1627,8 +1627,14 @@ export default function Projects() {
                     result.aiAnalysis = {
                         progressSummary: analysis.progressSummary,
                         progressPercentage: analysis.progressPercentage,
+                        healthScore: analysis.healthScore,
                         commitFrequencyScore: analysis.commitFrequencyScore,
-                        nextRecommendedTasks: analysis.nextRecommendedTasks,
+                        nextRecommendedTasks: analysis.nextRecommendedTasks || [],
+                        securityVulnerabilities: analysis.securityVulnerabilities || [],
+                        areasOfImprovement: analysis.areasOfImprovement || [],
+                        codeQuality: analysis.codeQuality || null,
+                        analysisMode: analysis.analysisMode || 'hybrid',
+                        deterministicSummary: analysis.deterministicSummary || null,
                         reasoning: analysis.reasoning || analysis.progressSummary,
                         complexityHotspots: analysis.complexityHotspots || [],
                     };

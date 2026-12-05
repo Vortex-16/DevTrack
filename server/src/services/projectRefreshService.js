@@ -22,9 +22,7 @@ const mergeTrafficHistory = (oldHistory = [], newHistory = []) => {
         if (item && item.timestamp) historyMap.set(item.timestamp, item);
     });
 
-    return Array.from(historyMap.values()).sort(
-        (a, b) => new Date(a.timestamp) - new Date(b.timestamp)
-    );
+    return Array.from(historyMap.values()).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 };
 
 const getRandomNextRefreshAt = () => {
@@ -54,7 +52,7 @@ const isDueForRefresh = (project, now) => {
     const anchorDate = new Date(anchor);
 
     if (Number.isNaN(anchorDate.getTime())) return true;
-    return (now.getTime() - anchorDate.getTime()) >= WEEK_MS;
+    return now.getTime() - anchorDate.getTime() >= WEEK_MS;
 };
 
 const shuffle = (arr) => {
@@ -128,29 +126,41 @@ const refreshProjectsBatch = async (options = {}) => {
                 allTimeClones: mergedClones.reduce((sum, d) => sum + (d.count || 0), 0),
             };
 
-            await collections.projects().doc(project.id).update({
-                githubData: mergedGithubData,
-                aiAnalysis: freshAiAnalysis,
-                progress: freshAiAnalysis?.progressPercentage || 0,
-                commits: freshGithubData?.totalCommits || project.commits || 0,
-                technologies: freshGithubData?.languages?.map((l) => l.name) || project.technologies || [],
-                isAnalyzing: false,
-                analysisError: null,
-                autoRefreshError: null,
-                lastAutoRefreshAt: new Date().toISOString(),
-                nextAutoRefreshAt: getRandomNextRefreshAt(),
-                updatedAt: new Date().toISOString(),
-            });
+            await collections
+                .projects()
+                .doc(project.id)
+                .update({
+                    githubData: mergedGithubData,
+                    aiAnalysis: freshAiAnalysis,
+                    progress: freshAiAnalysis?.progressPercentage || 0,
+                    healthScore: freshAiAnalysis?.healthScore ?? null,
+                    hasTests: freshAiAnalysis?.codeQuality?.hasTests ?? false,
+                    hasCICD: freshAiAnalysis?.codeQuality?.hasCI ?? false,
+                    securityAlerts: freshAiAnalysis?.securityVulnerabilities?.length || 0,
+                    lastAnalyzedSha: freshGithubData?.latestCommitSha || null,
+                    commits: freshGithubData?.totalCommits || project.commits || 0,
+                    technologies: freshGithubData?.languages?.map((l) => l.name) || project.technologies || [],
+                    isAnalyzing: false,
+                    analysisError: null,
+                    autoRefreshError: null,
+                    lastAutoRefreshAt: new Date().toISOString(),
+                    nextAutoRefreshAt: getRandomNextRefreshAt(),
+                    updatedAt: new Date().toISOString(),
+                });
 
             refreshed += 1;
         } catch (error) {
             failed += 1;
-            await collections.projects().doc(project.id).update({
-                isAnalyzing: false,
-                autoRefreshError: error.message,
-                nextAutoRefreshAt: getRandomNextRefreshAt(),
-                updatedAt: new Date().toISOString(),
-            }).catch(() => null);
+            await collections
+                .projects()
+                .doc(project.id)
+                .update({
+                    isAnalyzing: false,
+                    autoRefreshError: error.message,
+                    nextAutoRefreshAt: getRandomNextRefreshAt(),
+                    updatedAt: new Date().toISOString(),
+                })
+                .catch(() => null);
         }
     }
 

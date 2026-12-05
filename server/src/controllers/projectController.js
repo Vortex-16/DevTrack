@@ -324,7 +324,7 @@ const createProject = async (req, res, next) => {
                         fetchedGithubData.allTimeViews = mergedViews.reduce((sum, d) => sum + (d.count || 0), 0);
                         fetchedGithubData.allTimeClones = mergedClones.reduce((sum, d) => sum + (d.count || 0), 0);
 
-                        // Update project with analyzed data
+                        // Update project with analyzed data & risk metadata
                         await collections
                             .projects()
                             .doc(projectId)
@@ -332,6 +332,11 @@ const createProject = async (req, res, next) => {
                                 githubData: fetchedGithubData,
                                 aiAnalysis: fetchedAiAnalysis,
                                 progress: fetchedAiAnalysis?.progressPercentage || 0,
+                                healthScore: fetchedAiAnalysis?.healthScore ?? null,
+                                hasTests: fetchedAiAnalysis?.codeQuality?.hasTests ?? false,
+                                hasCICD: fetchedAiAnalysis?.codeQuality?.hasCI ?? false,
+                                securityAlerts: fetchedAiAnalysis?.securityVulnerabilities?.length || 0,
+                                lastAnalyzedSha: fetchedGithubData?.latestCommitSha || null,
                                 commits: fetchedGithubData?.totalCommits || 0,
                                 technologies: fetchedGithubData?.languages?.map((l) => l.name) || technologies || [],
                                 isAnalyzing: false,
@@ -491,6 +496,11 @@ const reanalyzeProject = async (req, res, next) => {
             githubData: mergedGithubData,
             aiAnalysis: fetchedAiAnalysis,
             progress: fetchedAiAnalysis?.progressPercentage || 0,
+            healthScore: fetchedAiAnalysis?.healthScore ?? null,
+            hasTests: fetchedAiAnalysis?.codeQuality?.hasTests ?? false,
+            hasCICD: fetchedAiAnalysis?.codeQuality?.hasCI ?? false,
+            securityAlerts: fetchedAiAnalysis?.securityVulnerabilities?.length || 0,
+            lastAnalyzedSha: fetchedGithubData?.latestCommitSha || null,
             commits: fetchedGithubData?.totalCommits || 0,
             technologies: fetchedGithubData?.languages?.map((l) => l.name) || project.technologies || [],
             isAnalyzing: false,

@@ -30,7 +30,9 @@ const getUserAndToken = async (userId) => {
     const token = getActiveGithubToken(user);
 
     if (!token && hasGithubAccessExpired(user)) {
-        await collections.users().doc(userId)
+        await collections
+            .users()
+            .doc(userId)
             .update(buildGithubAccessClearUpdate())
             .catch(() => null);
     }
@@ -76,7 +78,7 @@ exports.getProductivityTrends = async (req, res, next) => {
             collections.projects().where('uid', '==', userId).limit(10).get(),
         ]);
 
-        const projects = projectsSnapshot.docs.map(d => ({
+        const projects = projectsSnapshot.docs.map((d) => ({
             name: d.data().name,
             primaryLanguage: d.data().primaryLanguage,
             lastAnalyzed: d.data().lastAnalyzed,
@@ -92,10 +94,11 @@ exports.getProductivityTrends = async (req, res, next) => {
             totalPRs: contributions?.totalPRs || 0,
             totalIssues: contributions?.totalIssues || 0,
             streak: contributions?.streak || 0,
-            activeDays: contributions?.days?.filter(d => d.contributionCount > 0).length || 0,
-            inactiveDays: contributions?.days?.filter(d => d.contributionCount === 0).length || 0,
-            peakDay: contributions?.days?.reduce((max, d) =>
-                d.contributionCount > (max?.contributionCount || 0) ? d : max, null
+            activeDays: contributions?.days?.filter((d) => d.contributionCount > 0).length || 0,
+            inactiveDays: contributions?.days?.filter((d) => d.contributionCount === 0).length || 0,
+            peakDay: contributions?.days?.reduce(
+                (max, d) => (d.contributionCount > (max?.contributionCount || 0) ? d : max),
+                null
             ),
             projectCount: projects.length,
             projects,
@@ -158,7 +161,7 @@ exports.getRecommendations = async (req, res, next) => {
             collections.users().doc(userId).get(),
         ]);
 
-        const projects = projectsSnap.docs.map(d => {
+        const projects = projectsSnap.docs.map((d) => {
             const data = d.data();
             return {
                 name: data.name,
@@ -167,6 +170,12 @@ exports.getRecommendations = async (req, res, next) => {
                 lastCommit: data.lastCommit,
                 openIssues: data.openIssues,
                 status: data.status,
+                securityAlerts: data.securityAlerts || data.aiAnalysis?.securityVulnerabilities?.length || 0,
+                hasTests: data.hasTests ?? data.aiAnalysis?.codeQuality?.hasTests ?? false,
+                hasCICD: data.hasCICD ?? data.aiAnalysis?.codeQuality?.hasCI ?? false,
+                nextTasks: Array.isArray(data.aiAnalysis?.nextRecommendedTasks)
+                    ? data.aiAnalysis.nextRecommendedTasks.slice(0, 2)
+                    : [],
                 aiInsights: data.aiInsights?.substring?.(0, 300),
             };
         });
@@ -219,13 +228,14 @@ exports.getRiskAnalysis = async (req, res, next) => {
         const cached = cache.get(cacheKey);
         if (cached) return res.status(200).json({ success: true, data: cached, fromCache: true });
 
-        const projectsSnap = await collections.projects()
+        const projectsSnap = await collections
+            .projects()
             .where('uid', '==', userId)
             .orderBy('updatedAt', 'desc')
             .limit(15)
             .get();
 
-        const projects = projectsSnap.docs.map(d => {
+        const projects = projectsSnap.docs.map((d) => {
             const data = d.data();
             const daysSinceUpdate = data.updatedAt
                 ? Math.floor((Date.now() - new Date(data.updatedAt).getTime()) / 86400000)
@@ -245,28 +255,48 @@ exports.getRiskAnalysis = async (req, res, next) => {
         });
 
         // Compute simple risk scores locally (fast, no AI needed for raw metrics)
-        const withRisk = projects.map(p => {
-            let riskScore = 0;
-            const flags = [];
+        const withRisk = projects
+            .map((p) => {
+                let riskScore = 0;
+                const flags = [];
 
-            if (p.healthScore !== null && p.healthScore < 40) { riskScore += 30; flags.push('Low health score'); }
-            if (p.openIssues > 10) { riskScore += 20; flags.push(`${p.openIssues} open issues`); }
-            if (p.daysSinceUpdate !== null && p.daysSinceUpdate > 60) { riskScore += 25; flags.push(`Stale (${p.daysSinceUpdate}d)`); }
-            if (!p.hasTests) { riskScore += 10; flags.push('No tests detected'); }
-            if (!p.hasCICD) { riskScore += 5; flags.push('No CI/CD'); }
-            if (p.securityAlerts > 0) { riskScore += 25; flags.push(`${p.securityAlerts} security alerts`); }
+                if (p.healthScore !== null && p.healthScore < 40) {
+                    riskScore += 30;
+                    flags.push('Low health score');
+                }
+                if (p.openIssues > 10) {
+                    riskScore += 20;
+                    flags.push(`${p.openIssues} open issues`);
+                }
+                if (p.daysSinceUpdate !== null && p.daysSinceUpdate > 60) {
+                    riskScore += 25;
+                    flags.push(`Stale (${p.daysSinceUpdate}d)`);
+                }
+                if (!p.hasTests) {
+                    riskScore += 10;
+                    flags.push('No tests detected');
+                }
+                if (!p.hasCICD) {
+                    riskScore += 5;
+                    flags.push('No CI/CD');
+                }
+                if (p.securityAlerts > 0) {
+                    riskScore += 25;
+                    flags.push(`${p.securityAlerts} security alerts`);
+                }
 
-            return {
-                ...p,
-                riskScore: Math.min(riskScore, 100),
-                riskLevel: riskScore > 60 ? 'high' : riskScore > 30 ? 'medium' : 'low',
-                riskFlags: flags,
-            };
-        }).sort((a, b) => b.riskScore - a.riskScore);
+                return {
+                    ...p,
+                    riskScore: Math.min(riskScore, 100),
+                    riskLevel: riskScore > 60 ? 'high' : riskScore > 30 ? 'medium' : 'low',
+                    riskFlags: flags,
+                };
+            })
+            .sort((a, b) => b.riskScore - a.riskScore);
 
         // Use AI only for the top high-risk project (token efficient)
         let aiAnalysis = null;
-        const highRisk = withRisk.filter(p => p.riskLevel === 'high').slice(0, 3);
+        const highRisk = withRisk.filter((p) => p.riskLevel === 'high').slice(0, 3);
 
         if (highRisk.length > 0) {
             try {
@@ -281,12 +311,13 @@ exports.getRiskAnalysis = async (req, res, next) => {
             available: true,
             summary: {
                 totalProjects: withRisk.length,
-                highRisk: withRisk.filter(p => p.riskLevel === 'high').length,
-                mediumRisk: withRisk.filter(p => p.riskLevel === 'medium').length,
-                lowRisk: withRisk.filter(p => p.riskLevel === 'low').length,
-                overallRiskScore: withRisk.length > 0
-                    ? Math.round(withRisk.reduce((s, p) => s + p.riskScore, 0) / withRisk.length)
-                    : 0,
+                highRisk: withRisk.filter((p) => p.riskLevel === 'high').length,
+                mediumRisk: withRisk.filter((p) => p.riskLevel === 'medium').length,
+                lowRisk: withRisk.filter((p) => p.riskLevel === 'low').length,
+                overallRiskScore:
+                    withRisk.length > 0
+                        ? Math.round(withRisk.reduce((s, p) => s + p.riskScore, 0) / withRisk.length)
+                        : 0,
             },
             projects: withRisk,
             aiAnalysis,
@@ -332,34 +363,38 @@ exports.getMomentum = async (req, res, next) => {
             collections.projects().where('uid', '==', userId).limit(10).get(),
         ]);
 
-        const projects = projectsSnap.docs.map(d => d.data());
-        const avgHealth = projects.length > 0
-            ? projects.reduce((s, p) => s + (p.healthScore || 50), 0) / projects.length
-            : 50;
+        const projects = projectsSnap.docs.map((d) => d.data());
+        const avgHealth =
+            projects.length > 0 ? projects.reduce((s, p) => s + (p.healthScore || 50), 0) / projects.length : 50;
 
         // Momentum score formula (0-100)
-        const commitScore = Math.min((contributions?.totalCommits || 0) * 5, 40);     // max 40pts
-        const streakScore = Math.min((contributions?.streak || 0) * 3, 25);           // max 25pts
-        const healthScore = (avgHealth / 100) * 20;                                   // max 20pts
-        const diversityScore = Math.min((contributions?.totalPRs || 0) * 3, 15);     // max 15pts
+        const commitScore = Math.min((contributions?.totalCommits || 0) * 5, 40); // max 40pts
+        const streakScore = Math.min((contributions?.streak || 0) * 3, 25); // max 25pts
+        const healthScore = (avgHealth / 100) * 20; // max 20pts
+        const diversityScore = Math.min((contributions?.totalPRs || 0) * 3, 15); // max 15pts
 
         const score = Math.round(commitScore + streakScore + healthScore + diversityScore);
 
-        const label = score >= 85 ? 'Exceptional'
-            : score >= 70 ? 'Strong Momentum'
-                : score >= 50 ? 'Building'
-                    : score >= 30 ? 'Warming Up'
-                        : 'Getting Started';
+        const label =
+            score >= 85
+                ? 'Exceptional'
+                : score >= 70
+                  ? 'Strong Momentum'
+                  : score >= 50
+                    ? 'Building'
+                    : score >= 30
+                      ? 'Warming Up'
+                      : 'Getting Started';
 
         // Persist this week's score to Firestore for history
         const weekKey = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
         const metricsRef = db.collection('userMetrics').doc(userId);
         const metricsDoc = await metricsRef.get();
 
-        let history = metricsDoc.exists ? (metricsDoc.data().momentumHistory || []) : [];
+        let history = metricsDoc.exists ? metricsDoc.data().momentumHistory || [] : [];
 
         // Update or append this week's entry
-        const existingIndex = history.findIndex(h => h.week === weekKey);
+        const existingIndex = history.findIndex((h) => h.week === weekKey);
         if (existingIndex >= 0) {
             history[existingIndex] = { week: weekKey, score, label };
         } else {
@@ -369,7 +404,8 @@ exports.getMomentum = async (req, res, next) => {
         // Keep only the last 12 weeks
         history = history.slice(-12);
 
-        await metricsRef.set({ momentumHistory: history, updatedAt: new Date().toISOString() }, { merge: true })
+        await metricsRef
+            .set({ momentumHistory: history, updatedAt: new Date().toISOString() }, { merge: true })
             .catch(() => null);
 
         const responseData = {

@@ -4,6 +4,7 @@
  */
 
 const { Octokit } = require('octokit');
+const { analyzeRepoDeterministically } = require('./repoAnalyzerService');
 
 class GitHubService {
     constructor(token = null) {
@@ -1314,6 +1315,15 @@ class GitHubService {
                 } key files`
             );
 
+            const latestCommitSha = commits[0]?.sha || null;
+            const deterministicAnalysis = await this.runDeterministicRepoScan(owner, repo, {
+                defaultBranch: repoData.default_branch || 'main',
+                latestCommitSha,
+                languages,
+                openIssues: issues,
+                openPullRequests: pullRequests,
+            });
+
             return {
                 // Basic info
                 name: repoData.name,
@@ -1321,6 +1331,7 @@ class GitHubService {
                 description: repoData.description,
                 url: repoData.html_url,
                 isPrivate: repoData.private,
+                latestCommitSha,
 
                 // Metrics
                 stars: repoData.stargazers_count,
@@ -1363,12 +1374,221 @@ class GitHubService {
                 // Key file contents for AI to understand project
                 keyFiles: keyFiles,
 
+                // Verified deterministic CVEs, CI runs, secret & static code findings
+                deterministicAnalysis,
+
                 // Topics
                 topics: repoData.topics || [],
             };
         } catch (error) {
             console.error('Error fetching complete repo info:', error.message);
             throw error;
+        }
+    }
+
+    /**
+     * Fetch file paths via Git Trees API (single call, no clone)
+     */
+    async getRepoTreePaths(owner, repo, branch = 'main') {
+        try {
+            const { data } = await this.octokit.rest.git.getTree({
+                owner,
+                repo,
+                tree_sha: branch,
+                recursive: '1',
+            });
+            return (data.tree || [])
+                .filter((item) => item.type === 'blob' && item.path)
+                .slice(0, 1500)
+                .map((item) => ({ path: item.path, size: item.size || 0 }));
+        } catch {
+            return [];
+        }
+    }
+
+    /**
+     * Fetch recent GitHub Actions workflow runs (returns [] if Actions disabled or inaccessible)
+     */
+    async getRecentWorkflowRuns(owner, repo) {
+        try {
+            const { data } = await this.octokit.rest.actions.listWorkflowRunsForRepo({
+                owner,
+                repo,
+                per_page: 5,
+            });
+            return (data.workflow_runs || []).map((run) => ({
+                name: run.name,
+                path: run.path,
+                conclusion: run.conclusion,
+                status: run.status,
+                headBranch: run.head_branch,
+            }));
+        } catch {
+            return [];
+        }
+    }
+
+    /**
+     * Fetch GitHub Dependabot & Code Scanning alerts if enabled and scope allows
+     */
+    async getSecurityAlertsSummary(owner, repo) {
+        const alerts = [];
+        try {
+            const { data } = await this.octokit.request('GET /repos/{owner}/{repo}/dependabot/alerts', {
+                owner,
+                repo,
+                state: 'open',
+                per_page: 10,
+            });
+            for (const a of data || []) {
+                alerts.push({
+                    severity: String(a.security_advisory?.severity || 'high').toLowerCase(),
+                    issue: `${a.dependency?.package?.name || 'Dependency'}: ${a.security_advisory?.summary || 'Dependabot alert'}`,
+                    file: a.dependency?.manifest_path || 'package-lock.json',
+                    recommendation: a.security_vulnerability?.first_patched_version?.identifier
+                        ? `Upgrade ${a.dependency?.package?.name} to >= ${a.security_vulnerability.first_patched_version.identifier}`
+                        : 'Update vulnerable dependency',
+                    source: 'github-dependabot',
+                });
+            }
+        } catch {
+            // Dependabot alerts not enabled or insufficient scope
+        }
+
+        try {
+            const { data } = await this.octokit.request('GET /repos/{owner}/{repo}/code-scanning/alerts', {
+                owner,
+                repo,
+                state: 'open',
+                per_page: 10,
+            });
+            for (const a of data || []) {
+                const loc = a.most_recent_instance?.location;
+                alerts.push({
+                    severity: String(a.rule?.security_severity_level || a.rule?.severity || 'medium').toLowerCase(),
+                    issue: a.rule?.description || a.rule?.id || 'CodeQL finding',
+                    file: loc?.path ? `${loc.path}${loc.start_line ? `:${loc.start_line}` : ''}` : 'CodeQL',
+                    recommendation: a.most_recent_instance?.message?.text || 'Review CodeQL security alert',
+                    source: 'github-codeql',
+                });
+            }
+        } catch {
+            // Code scanning not enabled or insufficient scope
+        }
+        return alerts;
+    }
+
+    /**
+     * Fetch a single repo text file safely up to maxBytes
+     */
+    async fetchRepoFileText(owner, repo, path, maxBytes = 100000) {
+        try {
+            const { data } = await this.octokit.rest.repos.getContent({ owner, repo, path });
+            if (!data?.content || (data.size && data.size > maxBytes)) return null;
+            return Buffer.from(data.content, 'base64').toString('utf-8');
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * Collect targeted manifests + up to 6 recently changed / key source files and run deterministic analyzer.
+     * Raw lockfile/source bodies are discarded after analysis so Firestore payload stays compact.
+     */
+    async runDeterministicRepoScan(owner, repo, context = {}) {
+        try {
+            const {
+                defaultBranch = 'main',
+                latestCommitSha = null,
+                languages = [],
+                openIssues = [],
+                openPullRequests = [],
+            } = context;
+            const [treeEntries, workflowRuns, githubAlerts, latestCommitFiles] = await Promise.all([
+                this.getRepoTreePaths(owner, repo, defaultBranch),
+                this.getRecentWorkflowRuns(owner, repo),
+                this.getSecurityAlertsSummary(owner, repo),
+                latestCommitSha
+                    ? this.octokit.rest.repos
+                          .getCommit({ owner, repo, ref: latestCommitSha })
+                          .then((r) => (r.data.files || []).map((f) => f.filename))
+                          .catch(() => [])
+                    : Promise.resolve([]),
+            ]);
+
+            const treePaths = treeEntries.map((e) => e.path);
+            const sizeByPath = new Map(treeEntries.map((e) => [e.path, e.size]));
+
+            // Find primary manifest files (root or 1-level monorepo dirs like client/, server/)
+            const manifestCandidates = treePaths.filter((p) =>
+                /^(?:[^/]+\/)?(package-lock\.json|package\.json|requirements\.txt)$/i.test(p)
+            );
+            const manifests = {};
+            await Promise.all(
+                manifestCandidates.slice(0, 6).map(async (manifestPath) => {
+                    const maxBytes = manifestPath.endsWith('package-lock.json') ? 1500000 : 120000;
+                    const text = await this.fetchRepoFileText(owner, repo, manifestPath, maxBytes);
+                    if (!text) return;
+                    const baseName = manifestPath.split('/').pop();
+                    if (!manifests[baseName] || !manifestPath.includes('/')) {
+                        manifests[baseName] = text;
+                    } else if (baseName === 'package.json' || baseName === 'requirements.txt') {
+                        manifests[manifestPath] = text;
+                    }
+                })
+            );
+
+            // Pick up to 6 recent or important source files (< 90 KB, non-vendor/minified)
+            const isScannableSource = (p) =>
+                /\.(js|jsx|ts|tsx|mjs|cjs|py)$/i.test(p) &&
+                !/(\bnode_modules\b|\bdist\b|\bbuild\b|\.min\.js$)/i.test(p) &&
+                (sizeByPath.get(p) || 0) <= 90000;
+
+            const prioritizedTargets = [];
+            for (const p of latestCommitFiles) {
+                if (isScannableSource(p) && !prioritizedTargets.includes(p)) {
+                    prioritizedTargets.push(p);
+                }
+            }
+            for (const p of treePaths) {
+                if (prioritizedTargets.length >= 6) break;
+                if (
+                    isScannableSource(p) &&
+                    !prioritizedTargets.includes(p) &&
+                    /(controller|route|service|auth|server|app|index|main)\./i.test(p)
+                ) {
+                    prioritizedTargets.push(p);
+                }
+            }
+            for (const p of treePaths) {
+                if (prioritizedTargets.length >= 6) break;
+                if (isScannableSource(p) && !prioritizedTargets.includes(p)) {
+                    prioritizedTargets.push(p);
+                }
+            }
+
+            const sourceFiles = {};
+            await Promise.all(
+                prioritizedTargets.slice(0, 6).map(async (filePath) => {
+                    const text = await this.fetchRepoFileText(owner, repo, filePath, 90000);
+                    if (text) sourceFiles[filePath] = text;
+                })
+            );
+
+            return await analyzeRepoDeterministically({
+                treePaths,
+                manifests,
+                sourceFiles,
+                workflowRuns,
+                githubAlerts,
+                openIssues,
+                openPullRequests,
+                languages,
+                latestCommitSha,
+            });
+        } catch (error) {
+            console.warn('⚠️ Deterministic repo scan skipped:', error.message);
+            return null;
         }
     }
 
