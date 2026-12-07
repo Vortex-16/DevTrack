@@ -6,6 +6,7 @@
 const { collections } = require('../config/firebase');
 const { APIError } = require('../middleware/errorHandler');
 const { getNotificationService } = require('../services/notificationService');
+const { parsePagination, getOwnedDocOrThrow } = require('../utils/controllerHelpers');
 
 /**
  * Get all tasks for user
@@ -14,7 +15,8 @@ const { getNotificationService } = require('../services/notificationService');
 const getTasks = async (req, res, next) => {
     try {
         const { userId } = req.auth;
-        const { completed, limit = 50 } = req.query;
+        const { completed } = req.query;
+        const { limitNum } = parsePagination(req.query, { defaultLimit: 50 });
 
         let query = collections.tasks().where('uid', '==', userId);
 
@@ -22,7 +24,7 @@ const getTasks = async (req, res, next) => {
             query = query.where('completed', '==', completed === 'true');
         }
 
-        const snapshot = await query.orderBy('dueDate', 'asc').limit(parseInt(limit)).get();
+        const snapshot = await query.orderBy('dueDate', 'asc').limit(limitNum).get();
 
         const tasks = snapshot.docs.map((doc) => ({
             id: doc.id,
@@ -155,16 +157,8 @@ const updateTask = async (req, res, next) => {
         const { id } = req.params;
         const { title, description, dueDate, priority, completed, projectId } = req.body;
 
-        const taskRef = collections.tasks().doc(id);
-        const taskDoc = await taskRef.get();
-
-        if (!taskDoc.exists) {
-            throw new APIError('Task not found', 404);
-        }
-
-        if (taskDoc.data().uid !== userId) {
-            throw new APIError('Unauthorized', 403);
-        }
+        const { docSnap: taskDoc } = await getOwnedDocOrThrow(collections.tasks(), id, userId, 'Task');
+        const taskRef = taskDoc.ref;
 
         const updateData = {
             updatedAt: new Date().toISOString(),
@@ -202,18 +196,8 @@ const deleteTask = async (req, res, next) => {
         const { userId } = req.auth;
         const { id } = req.params;
 
-        const taskRef = collections.tasks().doc(id);
-        const taskDoc = await taskRef.get();
-
-        if (!taskDoc.exists) {
-            throw new APIError('Task not found', 404);
-        }
-
-        if (taskDoc.data().uid !== userId) {
-            throw new APIError('Unauthorized', 403);
-        }
-
-        await taskRef.delete();
+        const { docSnap: taskDoc } = await getOwnedDocOrThrow(collections.tasks(), id, userId, 'Task');
+        await taskDoc.ref.delete();
 
         res.status(200).json({
             success: true,
@@ -233,18 +217,10 @@ const toggleTask = async (req, res, next) => {
         const { userId } = req.auth;
         const { id } = req.params;
 
-        const taskRef = collections.tasks().doc(id);
-        const taskDoc = await taskRef.get();
+        const { docSnap: taskDoc, data: task } = await getOwnedDocOrThrow(collections.tasks(), id, userId, 'Task');
+        const taskRef = taskDoc.ref;
 
-        if (!taskDoc.exists) {
-            throw new APIError('Task not found', 404);
-        }
-
-        if (taskDoc.data().uid !== userId) {
-            throw new APIError('Unauthorized', 403);
-        }
-
-        const currentCompleted = taskDoc.data().completed;
+        const currentCompleted = task.completed;
         await taskRef.update({
             completed: !currentCompleted,
             updatedAt: new Date().toISOString(),

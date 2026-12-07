@@ -5,6 +5,7 @@
 
 const { collections, admin } = require('../config/firebase');
 const { APIError } = require('../middleware/errorHandler');
+const { parsePagination } = require('../utils/controllerHelpers');
 const cloudinary = require('cloudinary').v2;
 const emailService = require('../services/emailService');
 const { getNotificationService } = require('../services/notificationService');
@@ -34,9 +35,10 @@ const escapeHtml = (str) => {
 const getShowcases = async (req, res, next) => {
     try {
         const userId = req.auth.userId;
-        const { excludeOwn, technology, search, limit = 50 } = req.query;
+        const { excludeOwn, technology, search } = req.query;
+        const { limitNum } = parsePagination(req.query, { defaultLimit: 50 });
 
-        let query = collections.showcases().orderBy('createdAt', 'desc').limit(parseInt(limit));
+        let query = collections.showcases().orderBy('createdAt', 'desc').limit(limitNum);
 
         const snapshot = await query.get();
         let showcases = [];

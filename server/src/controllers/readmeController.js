@@ -8,21 +8,7 @@ const { APIError } = require('../middleware/errorHandler');
 const { getGroqService } = require('../services/groqService');
 const GitHubService = require('../services/githubService');
 const { resolveActiveGithubToken } = require('../services/githubAccessService');
-
-/**
- * Parse GitHub URL to extract owner and repo
- */
-const parseGitHubUrl = (url) => {
-    if (!url) return null;
-    const match = url.match(/github\.com\/([^\/]+)\/([^\/]+)/);
-    if (match) {
-        return {
-            owner: match[1],
-            repo: match[2].replace(/\.git$/, ''),
-        };
-    }
-    return null;
-};
+const { getOwnedDocOrThrow } = require('../utils/controllerHelpers');
 
 /**
  * Generate README for a project
@@ -35,26 +21,21 @@ const generateReadme = async (req, res, next) => {
 
         console.log('📝 Generating README for project:', String(projectId || '').replace(/[\r\n]/g, ''));
 
-        // 1. Fetch the project
-        const projectDoc = await collections.projects().doc(projectId).get();
-
-        if (!projectDoc.exists) {
-            throw new APIError('Project not found', 404);
-        }
-
-        const project = { id: projectDoc.id, ...projectDoc.data() };
-
-        // Verify ownership
-        if (project.uid !== userId) {
-            throw new APIError('Unauthorized access to project', 403);
-        }
+        // 1. Fetch the project & verify ownership
+        const { docSnap: projectDoc, data: projectData } = await getOwnedDocOrThrow(
+            collections.projects(),
+            projectId,
+            userId,
+            'Project'
+        );
+        const project = { id: projectDoc.id, ...projectData };
 
         // 2. Check if project has a GitHub repository
         if (!project.repositoryUrl) {
             throw new APIError('Project must have a linked GitHub repository to generate README', 400);
         }
 
-        const parsed = parseGitHubUrl(project.repositoryUrl);
+        const parsed = GitHubService.parseGitHubUrl(project.repositoryUrl);
         if (!parsed) {
             throw new APIError('Invalid GitHub repository URL', 400);
         }
@@ -119,26 +100,21 @@ const commitReadme = async (req, res, next) => {
 
         console.log('📤 Committing README for project:', String(projectId || '').replace(/[\r\n]/g, ''));
 
-        // 1. Fetch the project
-        const projectDoc = await collections.projects().doc(projectId).get();
-
-        if (!projectDoc.exists) {
-            throw new APIError('Project not found', 404);
-        }
-
-        const project = { id: projectDoc.id, ...projectDoc.data() };
-
-        // Verify ownership
-        if (project.uid !== userId) {
-            throw new APIError('Unauthorized access to project', 403);
-        }
+        // 1. Fetch the project & verify ownership
+        const { docSnap: projectDoc, data: projectData } = await getOwnedDocOrThrow(
+            collections.projects(),
+            projectId,
+            userId,
+            'Project'
+        );
+        const project = { id: projectDoc.id, ...projectData };
 
         // 2. Check if project has a GitHub repository
         if (!project.repositoryUrl) {
             throw new APIError('Project must have a linked GitHub repository', 400);
         }
 
-        const parsed = parseGitHubUrl(project.repositoryUrl);
+        const parsed = GitHubService.parseGitHubUrl(project.repositoryUrl);
         if (!parsed) {
             throw new APIError('Invalid GitHub repository URL', 400);
         }
