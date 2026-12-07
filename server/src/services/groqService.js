@@ -999,8 +999,31 @@ REPOSITORY INTEL
 - Total Commits: ${repoInfo.totalCommits || 0}
 - Commits This Week: ${repoInfo.recentCommitsThisWeek || 0}
 - Stars: ${repoInfo.stars || 0} ⭐ | Forks: ${repoInfo.forks || 0} 🍴
-- Open Issues: ${repoInfo.openIssues?.length || 0}
-- Open PRs: ${repoInfo.openPullRequests?.length || 0}
+- Open Issues: ${repoInfo.openIssues?.length || 0}${
+            repoInfo.openIssues?.length
+                ? ` (Top: ${(repoInfo.openIssues || [])
+                      .slice(0, 3)
+                      .map((i) => i.title)
+                      .filter(Boolean)
+                      .join(' | ')})`
+                : ''
+        }
+- Open PRs: ${repoInfo.openPullRequests?.length || 0}${
+            repoInfo.openPullRequests?.length
+                ? ` (Top: ${(repoInfo.openPullRequests || [])
+                      .slice(0, 3)
+                      .map((p) => p.title)
+                      .filter(Boolean)
+                      .join(' | ')})`
+                : ''
+        }${
+            repoInfo.existingTasks?.length
+                ? `\n- Existing Workspace Tasks (DO NOT duplicate these): ${repoInfo.existingTasks
+                      .slice(0, 8)
+                      .map((t) => `${t.title}${t.completed ? ' [done]' : ''}`)
+                      .join(' | ')}`
+                : ''
+        }
 - Size: ${repoInfo.size || 0} KB
 - Created: ${repoInfo.createdAt || 'Unknown'}
 - Last Push: ${repoInfo.pushedAt || 'Unknown'}
@@ -1477,6 +1500,9 @@ Based on this developer's profile, generate 5 unique and exciting project ideas.
 - **Primary Skills**: ${skillProfile.primarySkills?.join(', ') || 'General programming'}
 - **Recently Learning**: ${skillProfile.recentSkills?.join(', ') || 'Various technologies'}
 - **Completed Project Types**: ${skillProfile.projectTypes?.join(', ') || 'Various projects'}
+- **Career / Dev Goal**: ${skillProfile.careerGoal || 'Build production-grade software'}
+- **Active Roadmap Goals**: ${skillProfile.activeGoals?.join(', ') || 'None specified'}
+- **Existing Projects Already Built (DO NOT repeat these)**: ${skillProfile.existingProjectNames?.join(', ') || 'None'}
 
 ${
     excludeTitles.length > 0
@@ -1507,6 +1533,7 @@ Return ONLY valid JSON in this exact structure:
       "difficulty": "${difficulty}",
       "estimatedHours": 40,
       "learningOutcomes": ["What you'll learn 1", "What you'll learn 2"],
+      "whyItFits": "1 sentence tying this specifically to their existing projects/learning tags/goals",
       "category": "Web App | CLI Tool | API | Mobile | Game | DevTool"
     }
   ]
@@ -1556,13 +1583,94 @@ IMPORTANT: Return ONLY valid JSON. No markdown, no explanation, just the JSON ob
                 model: this.model,
             };
         } catch (error) {
-            console.error('Project ideas generation error:', error);
+            console.error('Project ideas generation error (using deterministic fallback):', error.message);
+            const fallbackIdeas = this.generateFallbackProjectIdeas(skillProfile, difficulty, excludeTitles);
             return {
-                success: false,
-                error: 'Failed to generate project ideas. Please try again.',
-                details: error.message,
+                success: true,
+                ideas: fallbackIdeas,
+                model: 'deterministic-fallback',
             };
         }
+    }
+
+    /**
+     * Deterministic fallback when Groq is unavailable/rate-limited so Project Ideas never 500s.
+     */
+    generateFallbackProjectIdeas(skillProfile = {}, difficulty = 'intermediate', excludeTitles = []) {
+        const primary = skillProfile.primarySkills?.[0] || 'Node.js';
+        const secondary = skillProfile.primarySkills?.[1] || 'React';
+        const learning = skillProfile.recentSkills?.[0] || 'Redis';
+        const excluded = new Set((excludeTitles || []).map((t) => String(t).toLowerCase()));
+        const hours = difficulty === 'beginner' ? 20 : difficulty === 'advanced' ? 65 : 40;
+
+        const templates = [
+            {
+                title: `${primary} Webhook & Retry Inspector`,
+                description: `A developer tool that captures, validates, and replays failed webhooks with exponential backoff and dead-letter queues built around ${primary} and ${learning}.`,
+                techStack: [primary, learning, 'PostgreSQL'],
+                newSkillsToLearn: ['Idempotency Keys', 'Dead-Letter Queues'],
+                difficulty,
+                estimatedHours: hours,
+                learningOutcomes: [
+                    'Design reliable async retry pipelines',
+                    'Signature verification & replay protection',
+                ],
+                whyItFits: `Combines your ${primary} background with ${learning} in a practical production tool.`,
+                category: 'DevTool',
+            },
+            {
+                title: `Realtime ${secondary} Collaborative Workspace`,
+                description: `Build a multi-user workspace with presence cursors, optimistic updates, and role-based permissions using ${secondary} and WebSockets.`,
+                techStack: [secondary, primary, 'WebSockets'],
+                newSkillsToLearn: ['CRDT / Conflict Resolution', 'WebSocket Scaling'],
+                difficulty,
+                estimatedHours: hours,
+                learningOutcomes: [
+                    'Handle concurrent state synchronization',
+                    'Implement low-latency room subscriptions',
+                ],
+                whyItFits: `Levels up your ${secondary} UI skills into real-time distributed state management.`,
+                category: 'Web App',
+            },
+            {
+                title: `Automated ${primary} Performance & SLA Monitor`,
+                description: `Lightweight API latency & uptime monitor with scheduled probes, p95/p99 anomaly alerts, and public status pages.`,
+                techStack: [primary, 'Docker', 'SQLite'],
+                newSkillsToLearn: ['Percentile Histograms', 'Alerting Thresholds'],
+                difficulty,
+                estimatedHours: hours,
+                learningOutcomes: ['Track p95/p99 latency budgets', 'Build zero-downtime health probes'],
+                whyItFits: `Builds directly on ${primary} while strengthening observability and DevOps skills.`,
+                category: 'API',
+            },
+            {
+                title: `CLI Dependency & Secret Pre-Commit Guard`,
+                description: `A fast local CLI scanner that blocks hardcoded API keys, checks lockfiles against OSV.dev, and enforces clean commit hygiene before push.`,
+                techStack: [primary, 'CLI', 'OSV API'],
+                newSkillsToLearn: ['AST / Regex Rule Engines', 'Git Hooks'],
+                difficulty,
+                estimatedHours: Math.max(15, hours - 10),
+                learningOutcomes: [
+                    'Package and publish a developer CLI',
+                    'Integrate vulnerability feeds offline/online',
+                ],
+                whyItFits: `Turns security and ${primary} automation into a sharp portfolio CLI.`,
+                category: 'CLI Tool',
+            },
+            {
+                title: `Smart Study & Flashcard Spaced-Repetition Engine`,
+                description: `Personal knowledge tracker that converts daily engineering notes into spaced-repetition prompts using an SM-2 scheduling algorithm.`,
+                techStack: [secondary, primary, learning],
+                newSkillsToLearn: ['SM-2 Scheduling', 'Full-Text Search'],
+                difficulty,
+                estimatedHours: hours,
+                learningOutcomes: ['Implement spaced-repetition intervals', 'Build fast client/server search indexing'],
+                whyItFits: `Pairs your ${learning} learning focus with ${secondary} product engineering.`,
+                category: 'Web App',
+            },
+        ];
+
+        return templates.filter((item) => !excluded.has(item.title.toLowerCase()));
     }
 
     // ═══════════════════════════════════════════════════════════════════════

@@ -460,7 +460,23 @@ const reanalyzeProject = async (req, res, next) => {
         }
 
         const github = new GitHubService(githubAccessToken);
-        const fetchedGithubData = await github.getCompleteRepoInfo(parsed.owner, parsed.repo);
+        const [fetchedGithubData, projectTasksSnap] = await Promise.all([
+            github.getCompleteRepoInfo(parsed.owner, parsed.repo),
+            collections
+                .tasks()
+                .where('uid', '==', userId)
+                .where('projectId', '==', id)
+                .limit(15)
+                .get()
+                .catch(() => null),
+        ]);
+
+        if (projectTasksSnap && !projectTasksSnap.empty) {
+            fetchedGithubData.existingTasks = projectTasksSnap.docs.map((d) => ({
+                title: d.data().title,
+                completed: Boolean(d.data().completed),
+            }));
+        }
 
         const groqService = getGroqService();
         const fetchedAiAnalysis = await groqService.analyzeProjectProgress(fetchedGithubData);

@@ -474,11 +474,11 @@ function evaluateRepoSignals({
 
     const nowMs = Date.now();
     const staleIssues = (openIssues || []).filter((i) => {
-        const ts = new Date(i.updatedAt || i.createdAt || 0).getTime();
+        const ts = new Date(i.updatedAt || i.updated_at || i.createdAt || i.created_at || 0).getTime();
         return ts > 0 && nowMs - ts > 30 * 86400000;
     });
     const stalePRs = (openPullRequests || []).filter((p) => {
-        const ts = new Date(p.updatedAt || p.createdAt || 0).getTime();
+        const ts = new Date(p.updatedAt || p.updated_at || p.createdAt || p.created_at || 0).getTime();
         return ts > 0 && nowMs - ts > 14 * 86400000;
     });
 
@@ -599,10 +599,17 @@ async function analyzeRepoDeterministically(repoContext = {}, options = {}) {
     }
 
     if (signals.stalePRsCount > 0 || signals.staleIssuesCount > 0) {
+        const topIssue = (openIssues || [])[0];
+        const topPr = (openPullRequests || [])[0];
+        const concreteTitle = topPr?.title
+            ? `Review open PR: ${String(topPr.title).slice(0, 70)}`
+            : topIssue?.title
+              ? `Resolve open issue: ${String(topIssue.title).slice(0, 70)}`
+              : `Triage ${signals.staleIssuesCount} stale issue(s) and ${signals.stalePRsCount} open PR(s)`;
         nextRecommendedTasks.push({
-            task: `Triage ${signals.staleIssuesCount} stale issue(s) and ${signals.stalePRsCount} open PR(s)`,
-            priority: 'low',
-            impact: 'Keeps project backlog actionable and unblocked',
+            task: concreteTitle,
+            priority: topPr ? 'medium' : 'low',
+            impact: `${signals.staleIssuesCount} open issue(s) and ${signals.stalePRsCount} open PR(s) currently awaiting action`,
             source: 'github',
         });
     }
@@ -679,18 +686,24 @@ function mergeAnalysisWithDeterministic(aiResult = {}, deterministic = null) {
         return out;
     };
 
+    const normalizeFileKey = (f) =>
+        String(f || '')
+            .replace(/:\d+$/, '')
+            .trim()
+            .toLowerCase();
+
     const mergedVulns = dedupeByKey(
         [...(deterministic.securityVulnerabilities || []), ...(aiResult.securityVulnerabilities || [])],
         (v) =>
-            `${String(v.file || '').toLowerCase()}::${String(v.issue || '')
-                .slice(0, 50)
+            `${normalizeFileKey(v.file)}::${String(v.issue || '')
+                .slice(0, 45)
                 .toLowerCase()}`
     );
 
     const mergedHotspots = dedupeByKey(
         [...(deterministic.complexityHotspots || []), ...(aiResult.complexityHotspots || [])],
         (h) =>
-            `${String(h.file || '').toLowerCase()}::${String(h.reason || '')
+            `${normalizeFileKey(h.file)}::${String(h.reason || '')
                 .slice(0, 40)
                 .toLowerCase()}`
     );

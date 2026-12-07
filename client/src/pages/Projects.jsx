@@ -2825,9 +2825,15 @@ export default function Projects() {
                                             </div>
 
                                             {/* Description */}
-                                            <p className="text-slate-400 text-sm mb-4 leading-relaxed line-clamp-3">
+                                            <p className="text-slate-400 text-sm mb-3 leading-relaxed line-clamp-3">
                                                 {idea.description}
                                             </p>
+
+                                            {idea.whyItFits && (
+                                                <p className="text-xs text-teal-300/90 bg-teal-500/10 border border-teal-500/20 rounded-lg px-3 py-2 mb-4">
+                                                    Why it fits: {idea.whyItFits}
+                                                </p>
+                                            )}
 
                                             {/* Tech Stack - Improved tags */}
                                             <div className="flex flex-wrap gap-2 mb-4">
