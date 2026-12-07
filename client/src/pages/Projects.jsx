@@ -936,7 +936,7 @@ function ProjectForm({ formData, setFormData, onSubmit, onCancel, isEdit, analyz
     // Parse GitHub URL to extract owner/repo
     const parseGitHubUrl = (url) => {
         if (!url) return null;
-        const match = url.match(/github\.com\/([^\/]+)\/([^\/]+)/);
+        const match = url.match(/github\.com\/([^/]+)\/([^/]+)/);
         if (match) return { owner: match[1], repo: match[2].replace(/\.git$/, '') };
         return null;
     };
@@ -1582,7 +1582,7 @@ export default function Projects() {
 
     const parseGitHubUrl = (url) => {
         if (!url) return null;
-        const match = url.match(/github\.com\/([^\/]+)\/([^\/]+)/);
+        const match = url.match(/github\.com\/([^/]+)\/([^/]+)/);
         if (match) return { owner: match[1], repo: match[2].replace(/\.git$/, '') };
         return null;
     };

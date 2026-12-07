@@ -144,7 +144,7 @@ export default function ReadmeGeneratorModal({ isOpen, onClose, project }) {
             // Inline code
             .replace(/`([^`]+)`/g, '<code class="bg-black/30 px-1.5 py-0.5 rounded text-purple-300 text-sm">$1</code>')
             // Lists
-            .replace(/^\- (.*$)/gm, '<li class="ml-4 text-slate-300">• $1</li>')
+            .replace(/^- (.*$)/gm, '<li class="ml-4 text-slate-300">• $1</li>')
             .replace(/^\d+\. (.*$)/gm, '<li class="ml-4 text-slate-300">$1</li>')
             // Links
             .replace(
