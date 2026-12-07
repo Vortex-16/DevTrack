@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { SignInButton } from '@clerk/clerk-react';
 import { publicApi } from '../services/api';
+import { PLATFORM_STATS_FALLBACK } from '../constants/appConstants';
 import {
     Lock,
     Code2,
@@ -150,12 +151,7 @@ export default function Landing() {
     const [activeFaq, setActiveFaq] = useState(0);
     const [terminalTab, setTerminalTab] = useState('cli');
     const [showExpiredToast, setShowExpiredToast] = useState(false);
-    const [platformStats, setPlatformStats] = useState({
-        githubStars: 16,
-        commitsAnalyzed: 42709,
-        activeDevelopers: 37,
-        habitRetention: 60.5,
-    });
+    const [platformStats, setPlatformStats] = useState(PLATFORM_STATS_FALLBACK);
     const [isLiveStats, setIsLiveStats] = useState(false);
     const location = useLocation();
 

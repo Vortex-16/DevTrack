@@ -18,6 +18,7 @@ const { clerkClient } = require('@clerk/clerk-sdk-node');
 const cache = require('../config/cache');
 const {
     getActiveGithubToken,
+    resolveActiveGithubToken,
     hasGithubAccessExpired,
     buildGithubAccessUpdate,
     buildGithubAccessClearUpdate,
@@ -68,7 +69,9 @@ const resolveGithubTokenForUser = async (userId, userData) => {
 
     // Step 2: If the stored window has expired — clear it and bail out
     if (hasGithubAccessExpired(userData, now)) {
-        await collections.users().doc(userId)
+        await collections
+            .users()
+            .doc(userId)
             .update(buildGithubAccessClearUpdate(now))
             .catch(() => null);
         return null;
@@ -110,9 +113,11 @@ const resolveGithubTokenForUser = async (userId, userData) => {
         if (!freshToken) return null;
 
         // Persist fresh token to avoid another Clerk round-trip next time
-        await collections.users().doc(userId).update(
-            buildGithubAccessUpdate(freshToken, userData, now)
-        ).catch(() => null);
+        await collections
+            .users()
+            .doc(userId)
+            .update(buildGithubAccessUpdate(freshToken, userData, now))
+            .catch(() => null);
 
         return freshToken;
     } catch {
@@ -139,11 +144,14 @@ const getActivity = async (req, res, next) => {
         const githubService = new GitHubService();
         const activity = await githubService.getActivitySummary(user.githubUsername);
 
-        await collections.activities().doc(`${userId}_${Date.now()}`).set({
-            uid: userId,
-            date: new Date().toISOString(),
-            ...activity,
-        });
+        await collections
+            .activities()
+            .doc(`${userId}_${Date.now()}`)
+            .set({
+                uid: userId,
+                date: new Date().toISOString(),
+                ...activity,
+            });
 
         res.status(200).json({
             success: true,
@@ -190,12 +198,14 @@ const getCommits = async (req, res, next) => {
         }
 
         const githubAccessToken = await resolveGithubTokenForUser(userId, user);
-        console.log(`🔑 Commits: using ${githubAccessToken ? 'user OAuth token' : 'server PAT'} for ${user.githubUsername}`);
+        console.log(
+            `🔑 Commits: using ${githubAccessToken ? 'user OAuth token' : 'server PAT'} for ${user.githubUsername}`
+        );
 
         const githubService = new GitHubService(githubAccessToken);
         const result = await githubService.getRecentCommits(user.githubUsername, 360);
 
-        const allCommits = Array.isArray(result) ? result : (result.commits || []);
+        const allCommits = Array.isArray(result) ? result : result.commits || [];
         const currentStreak = result.streak || 0;
 
         const now = new Date();
@@ -207,8 +217,8 @@ const getCommits = async (req, res, next) => {
         twoWeeksAgo.setDate(now.getDate() - 14);
         twoWeeksAgo.setHours(0, 0, 0, 0);
 
-        const currentWeekCommits = allCommits.filter(c => new Date(c.date) >= oneWeekAgo).length;
-        const previousWeekCommits = allCommits.filter(c => {
+        const currentWeekCommits = allCommits.filter((c) => new Date(c.date) >= oneWeekAgo).length;
+        const previousWeekCommits = allCommits.filter((c) => {
             const date = new Date(c.date);
             return date >= twoWeeksAgo && date < oneWeekAgo;
         }).length;
@@ -228,7 +238,7 @@ const getCommits = async (req, res, next) => {
             totalCommits: currentWeekCommits,
             totalContributions: result.totalContributions || currentWeekCommits,
             streak: currentStreak,
-            commits: allCommits.filter(c => new Date(c.date) >= oneWeekAgo),
+            commits: allCommits.filter((c) => new Date(c.date) >= oneWeekAgo),
             commitGrowth,
             streakGrowth,
         };
@@ -273,7 +283,9 @@ const getRepos = async (req, res, next) => {
             const normalizeUrl = (url) => {
                 if (!url) return '';
                 try {
-                    return url.toLowerCase().trim()
+                    return url
+                        .toLowerCase()
+                        .trim()
                         .replace(/^https?:\/\/(www\.)?/, '')
                         .replace(/\.git$/, '')
                         .replace(/\/$/, '')
@@ -283,7 +295,8 @@ const getRepos = async (req, res, next) => {
                 }
             };
 
-            const allProjectsSnapshot = await collections.projects()
+            const allProjectsSnapshot = await collections
+                .projects()
                 .where('uid', '==', userId)
                 .select('repositoryUrl', 'name')
                 .get();
@@ -291,13 +304,13 @@ const getRepos = async (req, res, next) => {
             const existingUrls = new Set();
             const existingNames = new Set();
 
-            allProjectsSnapshot.forEach(doc => {
+            allProjectsSnapshot.forEach((doc) => {
                 const data = doc.data();
                 if (data.repositoryUrl) existingUrls.add(normalizeUrl(data.repositoryUrl));
                 if (data.name) existingNames.add(data.name.toLowerCase());
             });
 
-            repos = repos.filter(repo => {
+            repos = repos.filter((repo) => {
                 const normalizedUrl = normalizeUrl(repo.url);
                 return !existingUrls.has(normalizedUrl) && !existingNames.has(repo.name?.toLowerCase());
             });
@@ -375,25 +388,9 @@ const analyzeRepo = async (req, res, next) => {
 
         if (!owner || !repo) throw new APIError('Owner and repo are required', 400);
 
-        let userToken = null;
-        if (req.auth?.userId) {
-            try {
-                const userDoc = await collections.users().doc(req.auth.userId).get();
-                if (userDoc.exists) {
-                    const userData = userDoc.data();
-                    const activeToken = getActiveGithubToken(userData);
-                    if (activeToken) {
-                        userToken = activeToken;
-                    } else if (hasGithubAccessExpired(userData)) {
-                        collections.users().doc(req.auth.userId)
-                            .update(buildGithubAccessClearUpdate())
-                            .catch(() => null);
-                    }
-                }
-            } catch {
-                console.warn('⚠️ Could not retrieve user token, falling back to PAT');
-            }
-        }
+        const { token: userToken } = req.auth?.userId
+            ? await resolveActiveGithubToken({ userId: req.auth.userId, usersCollection: collections.users() })
+            : { token: null };
 
         const githubService = new GitHubService(userToken);
         const repoInfo = await githubService.getRepoInfo(owner, repo);
@@ -419,25 +416,9 @@ const getRepoLanguages = async (req, res, next) => {
         const { owner, repo } = req.params;
         if (!owner || !repo) throw new APIError('Owner and repo are required', 400);
 
-        let userToken = null;
-        if (req.auth?.userId) {
-            try {
-                const userDoc = await collections.users().doc(req.auth.userId).get();
-                if (userDoc.exists) {
-                    const userData = userDoc.data();
-                    const activeToken = getActiveGithubToken(userData);
-                    if (activeToken) {
-                        userToken = activeToken;
-                    } else if (hasGithubAccessExpired(userData)) {
-                        collections.users().doc(req.auth.userId)
-                            .update(buildGithubAccessClearUpdate())
-                            .catch(() => null);
-                    }
-                }
-            } catch {
-                console.warn('⚠️ Could not retrieve user token');
-            }
-        }
+        const { token: userToken } = req.auth?.userId
+            ? await resolveActiveGithubToken({ userId: req.auth.userId, usersCollection: collections.users() })
+            : { token: null };
 
         const githubService = new GitHubService(userToken);
         const languages = await githubService.getRepoLanguagesOnly(owner, repo);
@@ -473,7 +454,10 @@ const createRepo = async (req, res, next) => {
         }
 
         if (!githubAccessToken) {
-            throw new APIError('Private repository access expired or not connected. Reauthorize GitHub from settings to continue.', 400);
+            throw new APIError(
+                'Private repository access expired or not connected. Reauthorize GitHub from settings to continue.',
+                400
+            );
         }
 
         const { Octokit } = require('octokit');
@@ -522,10 +506,18 @@ const createRepo = async (req, res, next) => {
             return res.status(422).json({ success: false, error: 'Repository name already exists or is invalid.' });
         }
         if (error.status === 401) {
-            return res.status(401).json({ success: false, error: 'GitHub authentication failed. Please sign out and sign in again.' });
+            return res
+                .status(401)
+                .json({ success: false, error: 'GitHub authentication failed. Please sign out and sign in again.' });
         }
         if (error.status === 403) {
-            return res.status(403).json({ success: false, error: 'Permission denied. Your GitHub token may not have repository creation permissions.', needsScopeUpgrade: true });
+            return res
+                .status(403)
+                .json({
+                    success: false,
+                    error: 'Permission denied. Your GitHub token may not have repository creation permissions.',
+                    needsScopeUpgrade: true,
+                });
         }
         next(error);
     }
@@ -564,7 +556,7 @@ const getInsights = async (req, res, next) => {
 
                 if (clerkUser.externalAccounts) {
                     const ghAccount = clerkUser.externalAccounts.find(
-                        acc => acc.provider === 'github' || acc.provider === 'oauth_github'
+                        (acc) => acc.provider === 'github' || acc.provider === 'oauth_github'
                     );
                     if (ghAccount) githubUsername = ghAccount.username;
                 }
@@ -611,8 +603,8 @@ const getSimilarProjects = async (req, res, next) => {
         const { userId } = req.auth;
         const { languages, topics, minStars, limit } = req.query;
 
-        let languageArray = languages ? languages.split(',').map(l => l.trim()) : [];
-        let topicArray = topics ? topics.split(',').map(t => t.trim()) : [];
+        let languageArray = languages ? languages.split(',').map((l) => l.trim()) : [];
+        let topicArray = topics ? topics.split(',').map((t) => t.trim()) : [];
         const stars = parseInt(minStars) || 50;
         const perPage = parseInt(limit) || 12;
 
@@ -633,7 +625,9 @@ const getSimilarProjects = async (req, res, next) => {
 
                 const readmePromises = repos.slice(0, 3).map(async (repo) => {
                     try {
-                        const [owner, repoName] = repo.full_name ? repo.full_name.split('/') : [user.githubUsername, repo.name];
+                        const [owner, repoName] = repo.full_name
+                            ? repo.full_name.split('/')
+                            : [user.githubUsername, repo.name];
                         return await githubService.getReadme(owner, repoName);
                     } catch {
                         return null;
@@ -647,15 +641,15 @@ const getSimilarProjects = async (req, res, next) => {
 
                 if (analysis.success) {
                     const aiTopics = [
-                        ...analysis.searchTerms?.slice(0, 3) || [],
-                        ...analysis.coreFeatures?.slice(0, 2) || [],
-                        ...analysis.projectPurpose?.slice(0, 1) || [],
+                        ...(analysis.searchTerms?.slice(0, 3) || []),
+                        ...(analysis.coreFeatures?.slice(0, 2) || []),
+                        ...(analysis.projectPurpose?.slice(0, 1) || []),
                     ].filter(Boolean);
 
                     if (aiTopics.length > 0) topicArray.push(...aiTopics);
 
                     const repoLanguages = repos
-                        .map(r => r.language)
+                        .map((r) => r.language)
                         .filter(Boolean)
                         .reduce((acc, lang) => {
                             acc[lang] = (acc[lang] || 0) + 1;
@@ -673,16 +667,15 @@ const getSimilarProjects = async (req, res, next) => {
         }
 
         if (languageArray.length === 0) {
-            const projectsSnapshot = await collections.projects()
-                .where('uid', '==', userId)
-                .limit(10)
-                .get();
+            const projectsSnapshot = await collections.projects().where('uid', '==', userId).limit(10).get();
 
             const userLanguages = new Set();
-            projectsSnapshot.forEach(doc => {
+            projectsSnapshot.forEach((doc) => {
                 const project = doc.data();
                 if (project.languages?.forEach) {
-                    project.languages.forEach(lang => { if (lang.name) userLanguages.add(lang.name); });
+                    project.languages.forEach((lang) => {
+                        if (lang.name) userLanguages.add(lang.name);
+                    });
                 }
                 if (project.primaryLanguage) userLanguages.add(project.primaryLanguage);
             });
@@ -718,7 +711,10 @@ const getReport = async (req, res, next) => {
         const reportData = await reportService.generatePDFReport(userId);
 
         res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="devtrack-report-${new Date().toISOString().split('T')[0]}.pdf"`);
+        res.setHeader(
+            'Content-Disposition',
+            `attachment; filename="devtrack-report-${new Date().toISOString().split('T')[0]}.pdf"`
+        );
         res.send(reportData.pdfBuffer);
     } catch (error) {
         next(error);

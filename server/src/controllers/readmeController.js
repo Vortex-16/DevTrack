@@ -7,11 +7,7 @@ const { collections } = require('../config/firebase');
 const { APIError } = require('../middleware/errorHandler');
 const { getGroqService } = require('../services/groqService');
 const GitHubService = require('../services/githubService');
-const {
-    getActiveGithubToken,
-    hasGithubAccessExpired,
-    buildGithubAccessClearUpdate,
-} = require('../services/githubAccessService');
+const { resolveActiveGithubToken } = require('../services/githubAccessService');
 
 /**
  * Parse GitHub URL to extract owner and repo
@@ -64,12 +60,10 @@ const generateReadme = async (req, res, next) => {
         }
 
         // 3. resolve github token from active access window
-        const userDoc = await collections.users().doc(userId).get();
-        const userData = userDoc.exists ? userDoc.data() : {};
-        let userGithubToken = getActiveGithubToken(userData);
-        if (!userGithubToken && hasGithubAccessExpired(userData)) {
-            await collections.users().doc(userId).update(buildGithubAccessClearUpdate());
-        }
+        const { token: userGithubToken } = await resolveActiveGithubToken({
+            userId,
+            usersCollection: collections.users(),
+        });
 
         // 4. Initialize GitHub service with user's token or fallback to env PAT
         const githubService = new GitHubService(userGithubToken);
@@ -150,11 +144,11 @@ const commitReadme = async (req, res, next) => {
         }
 
         // 3. Resolve github token from active access window
-        const userDoc = await collections.users().doc(userId).get();
-        const userData = userDoc.exists ? userDoc.data() : {};
-        const userGithubToken = getActiveGithubToken(userData);
-        if (!userGithubToken && hasGithubAccessExpired(userData)) {
-            await collections.users().doc(userId).update(buildGithubAccessClearUpdate());
+        const { token: userGithubToken, expiredCleared } = await resolveActiveGithubToken({
+            userId,
+            usersCollection: collections.users(),
+        });
+        if (!userGithubToken && expiredCleared) {
             throw new APIError('Private repository access expired. Reauthorize GitHub from settings.', 400);
         }
 
