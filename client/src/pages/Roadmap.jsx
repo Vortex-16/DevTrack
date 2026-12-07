@@ -10,6 +10,7 @@ import DatePicker from '../components/ui/DatePicker';
 import DomainCard from '../components/roadmap/DomainCard';
 import RoadmapViewer from '../components/roadmap/RoadmapViewer';
 import { allRoadmaps, getRoadmapById } from '../data/roadmaps/index';
+import { toJsDate, toIsoDateInput } from '../utils/dateUtils';
 
 // Modal Component
 function Modal({ isOpen, onClose, title, children }) {
@@ -66,8 +67,8 @@ function GoalCard({ goal, onEdit, onDelete, onUpdate }) {
     const nextMilestone = milestones.find((m) => !m.isCompleted);
 
     const getDaysRemaining = () => {
-        if (!goal.targetDate) return null;
-        const target = new Date(goal.targetDate._seconds ? goal.targetDate._seconds * 1000 : goal.targetDate);
+        const target = toJsDate(goal.targetDate);
+        if (!target) return null;
         const now = new Date();
         const diffTime = target - now;
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
@@ -252,16 +253,8 @@ export default function Roadmap() {
                 title: goal.title,
                 description: goal.description,
                 category: goal.category,
-                startDate: goal.startDate
-                    ? goal.startDate._seconds
-                        ? new Date(goal.startDate._seconds * 1000).toISOString().split('T')[0]
-                        : goal.startDate.split('T')[0]
-                    : '',
-                targetDate: goal.targetDate
-                    ? goal.targetDate._seconds
-                        ? new Date(goal.targetDate._seconds * 1000).toISOString().split('T')[0]
-                        : goal.targetDate.split('T')[0]
-                    : '',
+                startDate: toIsoDateInput(goal.startDate, { fallbackToToday: false }),
+                targetDate: toIsoDateInput(goal.targetDate, { fallbackToToday: false }),
                 milestones: Array.isArray(goal.milestones) ? goal.milestones : [],
             });
         } else {

@@ -11,6 +11,7 @@ import DatePicker from '../components/ui/DatePicker';
 import TimePicker from '../components/ui/TimePicker';
 import LeetCodeStats from '../components/learning/LeetCodeStats';
 import TopSkills from '../components/learning/TopSkills';
+import { formatDateDisplay, toIsoDateInput } from '../utils/dateUtils';
 
 import { createPortal } from 'react-dom';
 import {
@@ -31,37 +32,14 @@ import {
 } from 'lucide-react';
 
 // Helper to format dates
-const formatDate = (date) => {
-    if (!date) return 'Unknown date';
-    if (date._seconds !== undefined) {
-        return new Date(date._seconds * 1000).toLocaleDateString('en-US', {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-        });
-    }
-    if (typeof date === 'string') {
-        const d = new Date(date);
-        return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-    }
-    if (date instanceof Date)
-        return date.toLocaleDateString('en-US', {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-        });
-    return String(date);
-};
+const formatDate = (date) =>
+    formatDateDisplay(date, {
+        fallback: 'Unknown date',
+        locale: 'en-US',
+        options: { weekday: 'short', month: 'short', day: 'numeric' },
+    });
 
-const getRawDate = (date) => {
-    if (!date) return new Date().toISOString().split('T')[0];
-    if (date._seconds !== undefined) {
-        return new Date(date._seconds * 1000).toISOString().split('T')[0];
-    }
-    if (typeof date === 'string') return date.split('T')[0];
-    if (date instanceof Date) return date.toISOString().split('T')[0];
-    return new Date().toISOString().split('T')[0];
-};
+const getRawDate = (date) => toIsoDateInput(date, { fallbackToToday: true });
 
 // Helper to format time to AM/PM
 const formatTime = (timeStr) => {

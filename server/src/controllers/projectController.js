@@ -5,6 +5,7 @@
 
 const { collections } = require('../config/firebase');
 const { APIError } = require('../middleware/errorHandler');
+const { parsePagination, getOwnedDocOrThrow } = require('../utils/controllerHelpers');
 const {
     getActiveGithubToken,
     hasGithubAccessExpired,
@@ -18,10 +19,7 @@ const {
 const getProjects = async (req, res, next) => {
     try {
         const { userId } = req.auth;
-        const { page = 1, limit = 20 } = req.query;
-
-        const pageNum = Math.max(1, parseInt(page, 10) || 1);
-        const limitNum = Math.max(1, Math.min(500, parseInt(limit, 10) || 20));
+        const { pageNum, limitNum } = parsePagination(req.query);
 
         // Get projects for user (simple query - no ordering to avoid index requirement)
         const projectsRef = collections.projects().where('uid', '==', userId).limit(limitNum);
@@ -64,17 +62,12 @@ const getProject = async (req, res, next) => {
         const { userId } = req.auth;
         const { id } = req.params;
 
-        const projectDoc = await collections.projects().doc(id).get();
-
-        if (!projectDoc.exists) {
-            throw new APIError('Project not found', 404);
-        }
-
-        const project = projectDoc.data();
-
-        if (project.uid !== userId) {
-            throw new APIError('Access denied', 403);
-        }
+        const { docSnap: projectDoc, data: project } = await getOwnedDocOrThrow(
+            collections.projects(),
+            id,
+            userId,
+            'Project'
+        );
 
         res.status(200).json({
             success: true,
@@ -380,18 +373,13 @@ const updateProject = async (req, res, next) => {
         const { id } = req.params;
         const updates = req.body;
 
-        const projectRef = collections.projects().doc(id);
-        const projectDoc = await projectRef.get();
-
-        if (!projectDoc.exists) {
-            throw new APIError('Project not found', 404);
-        }
-
-        const project = projectDoc.data();
-
-        if (project.uid !== userId) {
-            throw new APIError('Access denied', 403);
-        }
+        const { docSnap: projectDoc, data: project } = await getOwnedDocOrThrow(
+            collections.projects(),
+            id,
+            userId,
+            'Project'
+        );
+        const projectRef = projectDoc.ref;
 
         const updateData = {
             ...updates,
@@ -441,17 +429,13 @@ const reanalyzeProject = async (req, res, next) => {
         const { userId } = req.auth;
         const { id } = req.params;
 
-        const projectRef = collections.projects().doc(id);
-        const projectDoc = await projectRef.get();
-
-        if (!projectDoc.exists) {
-            throw new APIError('Project not found', 404);
-        }
-
-        const project = projectDoc.data();
-        if (project.uid !== userId) {
-            throw new APIError('Access denied', 403);
-        }
+        const { docSnap: projectDoc, data: project } = await getOwnedDocOrThrow(
+            collections.projects(),
+            id,
+            userId,
+            'Project'
+        );
+        const projectRef = projectDoc.ref;
 
         if (!project.repositoryUrl) {
             throw new APIError('Project has no repository URL to analyze', 400);
@@ -535,20 +519,8 @@ const deleteProject = async (req, res, next) => {
         const { userId } = req.auth;
         const { id } = req.params;
 
-        const projectRef = collections.projects().doc(id);
-        const projectDoc = await projectRef.get();
-
-        if (!projectDoc.exists) {
-            throw new APIError('Project not found', 404);
-        }
-
-        const project = projectDoc.data();
-
-        if (project.uid !== userId) {
-            throw new APIError('Access denied', 403);
-        }
-
-        await projectRef.delete();
+        const { docSnap: projectDoc } = await getOwnedDocOrThrow(collections.projects(), id, userId, 'Project');
+        await projectDoc.ref.delete();
 
         res.status(200).json({
             success: true,

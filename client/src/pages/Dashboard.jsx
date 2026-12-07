@@ -11,46 +11,10 @@ import { Github } from '../components/ui/BrandIcons';
 import { useCache } from '../context/CacheContext';
 import { ReactLenis } from 'lenis/react';
 import Skeleton, { SkeletonActivity } from '../components/ui/Skeleton';
+import { formatDateDisplay, getLocalDateKey } from '../utils/dateUtils';
 
-// Helper to format dates for display
-const formatDate = (date) => {
-    if (!date) return 'Unknown';
-    if (date._seconds !== undefined) {
-        return new Date(date._seconds * 1000).toLocaleDateString();
-    }
-    if (typeof date === 'string') {
-        const parts = date.split('-');
-        if (parts.length === 3 && parts[0].length === 4) {
-            const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-            return d.toLocaleDateString();
-        }
-        return date;
-    }
-    if (date instanceof Date) return date.toLocaleDateString();
-    return String(date);
-};
-
-// Helper to get YYYY-MM-DD string from any date format
-const getDateString = (date) => {
-    if (!date) return null;
-    let d;
-    if (date._seconds !== undefined) {
-        d = new Date(date._seconds * 1000);
-    } else if (typeof date === 'string') {
-        if (/^\d{4}-\d{2}-\d{2}/.test(date)) {
-            return date.split('T')[0];
-        }
-        d = new Date(date);
-    } else if (date instanceof Date) {
-        d = date;
-    } else {
-        return null;
-    }
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-};
+const formatDate = (date) => formatDateDisplay(date, { fallback: 'Unknown' });
+const getDateString = getLocalDateKey;
 
 // Animated counter
 function AnimatedCounter({ value, duration = 1.5 }) {

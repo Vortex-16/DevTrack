@@ -4,7 +4,7 @@
  */
 
 const { collections } = require('../config/firebase');
-const { APIError } = require('../middleware/errorHandler');
+const { parsePagination, getOwnedDocOrThrow } = require('../utils/controllerHelpers');
 
 /**
  * Get all logs for authenticated user
@@ -13,10 +13,7 @@ const { APIError } = require('../middleware/errorHandler');
 const getLogs = async (req, res, next) => {
     try {
         const { userId } = req.auth;
-        const { page = 1, limit = 20 } = req.query;
-
-        const pageNum = Math.max(1, parseInt(page, 10) || 1);
-        const limitNum = Math.max(1, Math.min(500, parseInt(limit, 10) || 20));
+        const { pageNum, limitNum } = parsePagination(req.query);
 
         // Get logs for user (simple query - no ordering to avoid index requirement)
         const logsRef = collections.logs().where('uid', '==', userId).limit(limitNum);
@@ -59,18 +56,7 @@ const getLog = async (req, res, next) => {
         const { userId } = req.auth;
         const { id } = req.params;
 
-        const logDoc = await collections.logs().doc(id).get();
-
-        if (!logDoc.exists) {
-            throw new APIError('Log not found', 404);
-        }
-
-        const log = logDoc.data();
-
-        // Verify ownership
-        if (log.uid !== userId) {
-            throw new APIError('Access denied', 403);
-        }
+        const { docSnap: logDoc, data: log } = await getOwnedDocOrThrow(collections.logs(), id, userId, 'Log');
 
         res.status(200).json({
             success: true,
@@ -142,19 +128,8 @@ const updateLog = async (req, res, next) => {
         const { id } = req.params;
         const updates = req.body;
 
-        const logRef = collections.logs().doc(id);
-        const logDoc = await logRef.get();
-
-        if (!logDoc.exists) {
-            throw new APIError('Log not found', 404);
-        }
-
-        const log = logDoc.data();
-
-        // Verify ownership
-        if (log.uid !== userId) {
-            throw new APIError('Access denied', 403);
-        }
+        const { docSnap: logDoc } = await getOwnedDocOrThrow(collections.logs(), id, userId, 'Log');
+        const logRef = logDoc.ref;
 
         // Update the log
         const updateData = {
@@ -199,21 +174,8 @@ const deleteLog = async (req, res, next) => {
         const { userId } = req.auth;
         const { id } = req.params;
 
-        const logRef = collections.logs().doc(id);
-        const logDoc = await logRef.get();
-
-        if (!logDoc.exists) {
-            throw new APIError('Log not found', 404);
-        }
-
-        const log = logDoc.data();
-
-        // Verify ownership
-        if (log.uid !== userId) {
-            throw new APIError('Access denied', 403);
-        }
-
-        await logRef.delete();
+        const { docSnap: logDoc } = await getOwnedDocOrThrow(collections.logs(), id, userId, 'Log');
+        await logDoc.ref.delete();
 
         res.status(200).json({
             success: true,

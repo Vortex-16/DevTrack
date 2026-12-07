@@ -14,29 +14,16 @@ const { APIError } = require('../middleware/errorHandler');
 const { getGroqService } = require('../services/groqService');
 const GitHubService = require('../services/githubService');
 const cache = require('../config/cache');
-const {
-    getActiveGithubToken,
-    hasGithubAccessExpired,
-    buildGithubAccessClearUpdate,
-} = require('../services/githubAccessService');
+const { resolveActiveGithubToken } = require('../services/githubAccessService');
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const getUserAndToken = async (userId) => {
-    const userDoc = await collections.users().doc(userId).get();
-    if (!userDoc.exists) throw new APIError('User not found', 404);
-
-    const user = userDoc.data();
-    const token = getActiveGithubToken(user);
-
-    if (!token && hasGithubAccessExpired(user)) {
-        await collections
-            .users()
-            .doc(userId)
-            .update(buildGithubAccessClearUpdate())
-            .catch(() => null);
-    }
-
+    const { userData: user, token } = await resolveActiveGithubToken({
+        userId,
+        usersCollection: collections.users(),
+    });
+    if (!user) throw new APIError('User not found', 404);
     return { user, token };
 };
 

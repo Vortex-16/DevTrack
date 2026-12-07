@@ -7,6 +7,7 @@ const { collections, admin } = require('../config/firebase');
 const { APIError } = require('../middleware/errorHandler');
 const cache = require('../config/cache');
 const logger = require('../utils/logger');
+const { PLATFORM_STATS_FALLBACK } = require('../constants/appConstants');
 const {
     gradePublicRepo,
     getGuestQuotaStatus,
@@ -293,7 +294,7 @@ const getPlatformStats = async (req, res, next) => {
         const stats = await cache.getOrSet(
             'platform_public_stats',
             async () => {
-                let githubStars = 16;
+                let githubStars = PLATFORM_STATS_FALLBACK.githubStars;
                 try {
                     const headers = { 'User-Agent': 'DevTrack-Platform' };
                     if (process.env.GITHUB_PAT) {
@@ -311,10 +312,10 @@ const getPlatformStats = async (req, res, next) => {
                 }
 
                 // Real Firestore metrics (optimized with server-side aggregations and field selection)
-                let activeDevelopers = 37;
-                let commitsAnalyzed = 42709;
-                let habitRetention = 60.5;
-                let totalProjects = 154;
+                let activeDevelopers = PLATFORM_STATS_FALLBACK.activeDevelopers;
+                let commitsAnalyzed = PLATFORM_STATS_FALLBACK.commitsAnalyzed;
+                let habitRetention = PLATFORM_STATS_FALLBACK.habitRetention;
+                let totalProjects = PLATFORM_STATS_FALLBACK.totalProjects;
 
                 try {
                     const [usersCountSnap, projectsSnap, reportsSnap] = await Promise.all([
