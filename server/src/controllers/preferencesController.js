@@ -3,9 +3,13 @@
  * Handles user onboarding preferences management
  */
 
-const { collections } = require('../config/firebase');
+const crypto = require('crypto');
+const { collections, admin } = require('../config/firebase');
 const { APIError } = require('../middleware/errorHandler');
 const { resolveGithubAccessDays } = require('../services/githubAccessService');
+const { sanitizeAndHydrateTechProfiles } = require('../services/techProfileService');
+const { getDomainById, scoreDomainDiscovery } = require('../services/domainRecommendationService');
+const { getGroqService } = require('../services/groqService');
 
 // Default preferences for users who skip onboarding
 const DEFAULT_PREFERENCES = {
@@ -124,6 +128,9 @@ const getPreferences = async (req, res, next) => {
                     enabled: true,
                 },
                 userGoal: userData.userGoal || null,
+                selectedDomain: userData.preferences?.selectedDomain || null,
+                domainDiscovery: userData.domainDiscovery || null,
+                techProfiles: Array.isArray(userData.techProfiles) ? userData.techProfiles : [],
                 onboardingCompleted: userData.onboardingCompleted || false,
             },
         });
@@ -330,10 +337,281 @@ const skipOnboarding = async (req, res, next) => {
     }
 };
 
+/**
+ * Get connected coding & tech profiles
+ * GET /api/preferences/tech-profiles
+ */
+const getTechProfiles = async (req, res, next) => {
+    try {
+        const { userId } = req.auth;
+        const userDoc = await collections.users().doc(userId).get();
+        if (!userDoc.exists) {
+            return res.status(200).json({
+                success: true,
+                data: {
+                    techProfiles: [],
+                    leetCodeUsername: null,
+                },
+            });
+        }
+
+        const userData = userDoc.data();
+        res.status(200).json({
+            success: true,
+            data: {
+                techProfiles: Array.isArray(userData.techProfiles) ? userData.techProfiles : [],
+                leetCodeUsername: userData.leetCodeUsername || null,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Update connected coding & tech profiles
+ * PUT /api/preferences/tech-profiles
+ */
+const updateTechProfiles = async (req, res, next) => {
+    try {
+        const { userId } = req.auth;
+        const { techProfiles } = req.body;
+
+        if (!Array.isArray(techProfiles)) {
+            throw new APIError('techProfiles must be an array', 400);
+        }
+
+        let sanitizedProfiles;
+        try {
+            sanitizedProfiles = await sanitizeAndHydrateTechProfiles(techProfiles);
+        } catch (validationErr) {
+            throw new APIError(validationErr.message || 'Invalid tech profile data', 400);
+        }
+
+        const userRef = collections.users().doc(userId);
+        const userDoc = await userRef.get();
+        const now = new Date().toISOString();
+
+        if (!userDoc.exists) {
+            await userRef.set({
+                techProfiles: sanitizedProfiles,
+                createdAt: now,
+                updatedAt: now,
+            });
+        } else {
+            await userRef.update({
+                techProfiles: sanitizedProfiles,
+                updatedAt: now,
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            message: 'Connected tech profiles updated successfully',
+            data: {
+                techProfiles: sanitizedProfiles,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Evaluate domain discovery telemetry or lock in a chosen domain
+ * POST /api/preferences/domain-discovery
+ */
+const handleDomainDiscovery = async (req, res, next) => {
+    try {
+        const { userId } = req.auth;
+        const {
+            visits = {},
+            tiebreakers = {},
+            action = 'evaluate',
+            selectedDomainId = null,
+            completeOnboarding = false,
+        } = req.body || {};
+
+        const evaluation = scoreDomainDiscovery({ visits, tiebreakers });
+        const userRef = collections.users().doc(userId);
+        const userDoc = await userRef.get();
+        const now = new Date().toISOString();
+        const existingData = userDoc.exists ? userDoc.data() : {};
+
+        const ensureUserDoc = async (patch) => {
+            if (!userDoc.exists) {
+                await userRef.set({
+                    preferences: DEFAULT_PREFERENCES,
+                    createdAt: now,
+                    ...patch,
+                    updatedAt: now,
+                });
+            } else {
+                await userRef.update({
+                    ...patch,
+                    updatedAt: now,
+                });
+            }
+        };
+
+        if (action === 'lock') {
+            const targetId = selectedDomainId || evaluation.recommended?.domainId;
+            const domainMeta = getDomainById(targetId);
+            if (!domainMeta) {
+                throw new APIError('Valid selectedDomainId is required to lock in a domain', 400);
+            }
+
+            const nextPrefs = {
+                ...(existingData.preferences || DEFAULT_PREFERENCES),
+                selectedDomain: domainMeta.id,
+            };
+
+            const userPatch = {
+                preferences: nextPrefs,
+                userGoal: domainMeta.starterGoalTitle,
+                domainDiscovery: {
+                    visits,
+                    tiebreakers,
+                    lockedDomainId: domainMeta.id,
+                    updatedAt: now,
+                },
+            };
+
+            if (completeOnboarding) {
+                userPatch.onboardingCompleted = true;
+                userPatch.onboardingCompletedAt = now;
+            }
+
+            await ensureUserDoc(userPatch);
+
+            // Idempotently create Roadmap Goal for this domain
+            let goalCreated = false;
+            const existingGoalsSnap = await collections
+                .goals()
+                .where('userId', '==', userId)
+                .get()
+                .catch(() => ({ docs: [] }));
+            const alreadyHasGoal = existingGoalsSnap.docs.some((d) => d.data()?.domainId === domainMeta.id);
+
+            if (!alreadyHasGoal) {
+                const targetDate = new Date(Date.now() + 28 * 86400000);
+                await collections.goals().add({
+                    userId,
+                    domainId: domainMeta.id,
+                    title: domainMeta.starterGoalTitle,
+                    description: domainMeta.starterGoalDescription,
+                    category: 'Learning',
+                    status: 'In Progress',
+                    progress: 0,
+                    startDate: admin.firestore.Timestamp.now(),
+                    targetDate: admin.firestore.Timestamp.fromDate(targetDate),
+                    milestones: domainMeta.starterTasks.map((t) => ({
+                        id: crypto.randomUUID(),
+                        title: t.title,
+                        isCompleted: false,
+                    })),
+                    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                });
+                goalCreated = true;
+            }
+
+            // Idempotently create Week-1 starter tasks for this domain
+            let tasksCreated = 0;
+            const existingTasksSnap = await collections
+                .tasks()
+                .where('uid', '==', userId)
+                .get()
+                .catch(() => ({ docs: [] }));
+            const alreadyHasDomainTasks = existingTasksSnap.docs.some((d) => d.data()?.sourceDomain === domainMeta.id);
+
+            if (!alreadyHasDomainTasks) {
+                for (const starter of domainMeta.starterTasks) {
+                    const due = new Date(Date.now() + (starter.dayOffset || 3) * 86400000).toISOString().slice(0, 10);
+                    await collections.tasks().add({
+                        uid: userId,
+                        sourceDomain: domainMeta.id,
+                        title: starter.title,
+                        description: starter.description,
+                        dueDate: due,
+                        priority: starter.priority || 'medium',
+                        projectId: null,
+                        completed: false,
+                        createdAt: now,
+                        updatedAt: now,
+                    });
+                    tasksCreated++;
+                }
+            }
+
+            return res.status(200).json({
+                success: true,
+                message: `Locked in ${domainMeta.title}`,
+                data: {
+                    lockedDomain: domainMeta,
+                    goalCreated,
+                    tasksCreated,
+                    evaluation,
+                },
+            });
+        }
+
+        // Evaluate telemetry & save progress
+        await ensureUserDoc({
+            domainDiscovery: {
+                visits,
+                tiebreakers,
+                recommendedId: evaluation.recommended?.domainId || null,
+                confidence: evaluation.confidence,
+                updatedAt: now,
+            },
+        });
+
+        let explanation = evaluation.reasonSummary;
+        if (!evaluation.needsMoreExploration && process.env.GROQ_API_KEY) {
+            try {
+                const groq = getGroqService();
+                const aiRes = await groq.makeRequest(
+                    [
+                        {
+                            role: 'system',
+                            content:
+                                'You are DevTrack career mentor. Write 2 concise, encouraging, plain-English sentences explaining why this software engineering domain fits the beginner based strictly on the provided exploration signals. No markdown formatting.',
+                        },
+                        {
+                            role: 'user',
+                            content: `Recommended domain: ${evaluation.recommended.title} (${evaluation.recommended.tagline}). Signals: ${evaluation.recommended.matchedSignals.join('; ') || 'Explored most'}. Runner up: ${evaluation.runnerUp.title}.`,
+                        },
+                    ],
+                    { temperature: 0.4, max_tokens: 160 }
+                );
+                if (typeof aiRes === 'string' && aiRes.trim().length > 20) {
+                    explanation = aiRes.trim();
+                }
+            } catch {
+                // Keep deterministic reasonSummary on failure
+            }
+        }
+
+        res.status(200).json({
+            success: true,
+            data: {
+                evaluation,
+                explanation,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     savePreferences,
     getPreferences,
     updatePreferences,
     skipOnboarding,
+    getTechProfiles,
+    updateTechProfiles,
+    handleDomainDiscovery,
     DEFAULT_PREFERENCES,
 };

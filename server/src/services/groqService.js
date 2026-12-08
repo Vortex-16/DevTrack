@@ -1492,17 +1492,29 @@ If the previous memory exists, MERGE the new information with it, keeping the mo
             advanced: 'Complex projects for 4-8 weeks, involving system design and advanced patterns',
         };
 
+        const modeGuidance =
+            skillProfile.profileMode === 'hybrid'
+                ? 'HYBRID MERGE MODE: This developer BOTH builds repositories AND actively tracks external domain/DSA/AI profiles. Design cross-disciplinary portfolio capstones that bridge their GitHub build stack with their external expertise (e.g., turning DSA/AI/security knowledge into a real deployed product).'
+                : skillProfile.profileMode === 'zero_repo'
+                  ? 'BEGINNER / ZERO-REPO MODE: This user currently has 0 tracked GitHub repositories. Design practical starter repositories matched to their domain and external practice so they publish their first real portfolio repo.'
+                  : 'GITHUB BUILDER MODE: Build directly on their proven repository tech stack while stretching into 1-2 new capabilities.';
+
         const prompt = `## 🎯 Project Ideas Generator
 
 Based on this developer's profile, generate 5 unique and exciting project ideas.
 
-### Developer Profile:
+### Developer Profile (${skillProfile.profileMode || 'standard'}):
+- **Selected Engineering Domain**: ${skillProfile.selectedDomain || 'Open / Multi-domain'}
 - **Primary Skills**: ${skillProfile.primarySkills?.join(', ') || 'General programming'}
 - **Recently Learning**: ${skillProfile.recentSkills?.join(', ') || 'Various technologies'}
+- **External Coding / AI Profiles**: ${skillProfile.platformHighlights?.join(' | ') || 'None connected'}
 - **Completed Project Types**: ${skillProfile.projectTypes?.join(', ') || 'Various projects'}
 - **Career / Dev Goal**: ${skillProfile.careerGoal || 'Build production-grade software'}
 - **Active Roadmap Goals**: ${skillProfile.activeGoals?.join(', ') || 'None specified'}
-- **Existing Projects Already Built (DO NOT repeat these)**: ${skillProfile.existingProjectNames?.join(', ') || 'None'}
+- **Existing Projects Already Built (DO NOT repeat these)**: ${skillProfile.existingProjectNames?.join(', ') || 'None yet'}
+
+### Personalization Strategy:
+${modeGuidance}
 
 ${
     excludeTitles.length > 0
@@ -1597,11 +1609,30 @@ IMPORTANT: Return ONLY valid JSON. No markdown, no explanation, just the JSON ob
      * Deterministic fallback when Groq is unavailable/rate-limited so Project Ideas never 500s.
      */
     generateFallbackProjectIdeas(skillProfile = {}, difficulty = 'intermediate', excludeTitles = []) {
-        const primary = skillProfile.primarySkills?.[0] || 'Node.js';
-        const secondary = skillProfile.primarySkills?.[1] || 'React';
+        const domainDefaults = {
+            ai_ml: ['Python', 'Scikit-learn'],
+            cybersecurity: ['Python', 'OWASP'],
+            devops: ['Docker', 'GitHub Actions'],
+            mobile: ['React Native', 'TypeScript'],
+            dsa_cp: ['TypeScript', 'Algorithms'],
+            frontend: ['React', 'Tailwind CSS'],
+            backend: ['Node.js', 'PostgreSQL'],
+            fullstack: ['React', 'Node.js'],
+        };
+        const domainStack = domainDefaults[skillProfile.selectedDomain] || ['Node.js', 'React'];
+        const primary = skillProfile.primarySkills?.[0] || domainStack[0];
+        const secondary = skillProfile.primarySkills?.[1] || domainStack[1];
         const learning = skillProfile.recentSkills?.[0] || 'Redis';
+        const platformBadge =
+            skillProfile.platformHighlights?.[0]?.split(':')[0] || skillProfile.selectedDomain || 'practice';
         const excluded = new Set((excludeTitles || []).map((t) => String(t).toLowerCase()));
         const hours = difficulty === 'beginner' ? 20 : difficulty === 'advanced' ? 65 : 40;
+        const fitSuffix =
+            skillProfile.profileMode === 'hybrid'
+                ? `Bridges your ${primary} repositories with your ${platformBadge} focus.`
+                : skillProfile.profileMode === 'zero_repo'
+                  ? `Ideal first GitHub repository for your ${skillProfile.selectedDomain || primary} track.`
+                  : `Combines your ${primary} background with ${learning} in a practical production tool.`;
 
         const templates = [
             {
@@ -1615,7 +1646,7 @@ IMPORTANT: Return ONLY valid JSON. No markdown, no explanation, just the JSON ob
                     'Design reliable async retry pipelines',
                     'Signature verification & replay protection',
                 ],
-                whyItFits: `Combines your ${primary} background with ${learning} in a practical production tool.`,
+                whyItFits: fitSuffix,
                 category: 'DevTool',
             },
             {
@@ -2310,6 +2341,19 @@ Return ONLY the JSON, no other text.`;
             })
             .join('\n\n');
 
+        const platformSection = extraContext?.platformSummary?.hasExternalSignals
+            ? `\n- Profile Mode: ${extraContext.profileMode || 'hybrid'}\n- Selected Domain Focus: ${extraContext.platformSummary.selectedDomain || 'Not locked'}\n- Connected Tech Profiles & Ratings: ${extraContext.platformSummary.highlights.join(' | ') || 'Configured'}\n- Profile Categories: ${extraContext.platformSummary.categories.join(', ') || 'general'}`
+            : extraContext?.profileMode === 'zero_repo'
+              ? '\n- Profile Mode: zero_repo (0 GitHub repos tracked yet)'
+              : '';
+
+        const synthesisDirective =
+            extraContext?.profileMode === 'hybrid'
+                ? 'SYNTHESIS RULE (HYBRID ENGINEER): Merge their GitHub delivery/repo quality with their external coding/AI profiles and domain focus into ONE unified engineering narrative—avoid awkward separate recaps.'
+                : extraContext?.profileMode === 'zero_repo'
+                  ? 'SYNTHESIS RULE (0 GITHUB REPOS): If GitHub commits are 0 while external coding profiles, learning logs, or domain focus exist, do NOT label the week inactive; recognize that momentum and recommend 1-2 starter GitHub repos bridging practice into public proof-of-work.'
+                  : '';
+
         const evidenceSection = extraContext
             ? `
 
@@ -2328,7 +2372,7 @@ WORKSPACE & VERIFIED SCAN EVIDENCE:
                       .slice(0, 4)
                       .map((a) => a.title)
                       .join('; ') || 'None'
-              }`
+              }${platformSection}`
             : '';
 
         const context = `WEEKLY ACTIVITY SNAPSHOT (7-day accurate GraphQL window):
@@ -2351,7 +2395,7 @@ ${repoLines}`;
             { role: 'system', content: this.weeklyReportPrompt },
             {
                 role: 'user',
-                content: `Perform a deep, multi-signal weekly engineering intelligence review. Synthesize macro patterns across ALL commits, PRs, tasks, learning logs, and verified security/CI scans—do NOT fixate on just 1-2 individual commits. Cite concrete numbers (commits, PRs, active days, completed vs overdue tasks, health score) and give specific architectural and next-week action takeaways. Return strictly valid JSON.\n\n${context}`,
+                content: `Perform a deep, multi-signal weekly engineering intelligence review. Synthesize macro patterns across ALL commits, PRs, tasks, learning logs, external coding/AI profiles, and verified security/CI scans—do NOT fixate on just 1-2 individual commits. ${synthesisDirective} Cite concrete numbers and give specific architectural and next-week action takeaways. Return strictly valid JSON.\n\n${context}`,
             },
         ];
 

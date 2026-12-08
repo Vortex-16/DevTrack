@@ -172,6 +172,9 @@ export const preferencesApi = {
     save: (data) => api.post('/preferences', data),
     update: (data) => api.put('/preferences', data),
     skip: () => api.post('/preferences/skip'),
+    getTechProfiles: () => api.get('/preferences/tech-profiles', { params: { _t: Date.now() } }),
+    updateTechProfiles: (techProfiles) => api.put('/preferences/tech-profiles', { techProfiles }),
+    evaluateDomainDiscovery: (payload) => api.post('/preferences/domain-discovery', payload),
 };
 
 export const notificationsApi = {

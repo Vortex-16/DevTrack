@@ -3,16 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { preferencesApi, authApi } from '../services/api';
-import {
-    Rocket,
-    Zap,
-    Package,
-    PartyPopper,
-    CheckCircle
-} from 'lucide-react';
+import { Rocket, Zap, Package, PartyPopper, CheckCircle, Compass } from 'lucide-react';
 
 // Step 1: Welcome Step
-const WelcomeStep = ({ onNext, onSkip }) => (
+const WelcomeStep = ({ onNext, onDiscoverDomains, loading }) => (
     <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -22,9 +16,7 @@ const WelcomeStep = ({ onNext, onSkip }) => (
         <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
             <Rocket size={48} className="text-white" />
         </div>
-        <h1 className="text-3xl font-bold text-white mb-4">
-            Welcome to DevTrack
-        </h1>
+        <h1 className="text-3xl font-bold text-white mb-4">Welcome to DevTrack</h1>
         <p className="text-slate-400 text-lg mb-8 max-w-md mx-auto">
             Your coding consistency tracker. Just one quick question to personalize your experience!
         </p>
@@ -35,27 +27,33 @@ const WelcomeStep = ({ onNext, onSkip }) => (
             >
                 Let's Get Started
             </button>
+            <button
+                type="button"
+                onClick={onDiscoverDomains}
+                disabled={loading}
+                className="px-6 py-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-200 text-sm font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+                <Compass size={16} className="text-purple-400" />
+                New to coding? Help me pick a software domain
+            </button>
         </div>
     </motion.div>
 );
 
 // Step 2: Quick Setup - Only the essential question
 const QuickSetupStep = ({ value, onChange, onComplete, onBack, loading }) => (
-    <motion.div
-        initial={{ opacity: 0, x: 50 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: -50 }}
-    >
+    <motion.div initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }}>
         <h2 className="text-2xl font-bold text-white mb-2">Quick Setup</h2>
         <p className="text-slate-400 mb-6">How do you usually commit your code?</p>
 
         <div className="space-y-4 mb-8">
             <button
                 onClick={() => onChange('frequent')}
-                className={`w-full p-4 rounded-xl border-2 text-left transition-all duration-300 ${value === 'frequent'
-                    ? 'border-purple-500 bg-purple-500/10'
-                    : 'border-slate-700 bg-slate-800/50 hover:border-slate-600'
-                    }`}
+                className={`w-full p-4 rounded-xl border-2 text-left transition-all duration-300 ${
+                    value === 'frequent'
+                        ? 'border-purple-500 bg-purple-500/10'
+                        : 'border-slate-700 bg-slate-800/50 hover:border-slate-600'
+                }`}
             >
                 <div className="flex items-center gap-4">
                     <Zap className="text-purple-400" size={24} />
@@ -69,10 +67,11 @@ const QuickSetupStep = ({ value, onChange, onComplete, onBack, loading }) => (
 
             <button
                 onClick={() => onChange('end-only')}
-                className={`w-full p-4 rounded-xl border-2 text-left transition-all duration-300 ${value === 'end-only'
-                    ? 'border-purple-500 bg-purple-500/10'
-                    : 'border-slate-700 bg-slate-800/50 hover:border-slate-600'
-                    }`}
+                className={`w-full p-4 rounded-xl border-2 text-left transition-all duration-300 ${
+                    value === 'end-only'
+                        ? 'border-purple-500 bg-purple-500/10'
+                        : 'border-slate-700 bg-slate-800/50 hover:border-slate-600'
+                }`}
             >
                 <div className="flex items-center gap-4">
                     <Package className="text-pink-400" size={24} />
@@ -97,8 +96,20 @@ const QuickSetupStep = ({ value, onChange, onComplete, onBack, loading }) => (
                 {loading ? (
                     <>
                         <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                            <circle
+                                className="opacity-25"
+                                cx="12"
+                                cy="12"
+                                r="10"
+                                stroke="currentColor"
+                                strokeWidth="4"
+                                fill="none"
+                            />
+                            <path
+                                className="opacity-75"
+                                fill="currentColor"
+                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                            />
                         </svg>
                         Saving...
                     </>
@@ -119,8 +130,9 @@ const ProgressBar = ({ currentStep }) => (
         {[0, 1].map((index) => (
             <div
                 key={index}
-                className={`h-1 flex-1 rounded-full transition-all duration-300 ${index <= currentStep ? 'bg-purple-500' : 'bg-slate-700'
-                    }`}
+                className={`h-1 flex-1 rounded-full transition-all duration-300 ${
+                    index <= currentStep ? 'bg-purple-500' : 'bg-slate-700'
+                }`}
             />
         ))}
     </div>
@@ -192,14 +204,22 @@ const Onboarding = () => {
         }
     };
 
-    const handleSkip = async () => {
+    const handleDiscoverDomains = async () => {
         setLoading(true);
         try {
-            await preferencesApi.skip();
-            navigate('/dashboard', { replace: true });
+            await preferencesApi.save({
+                preferences,
+                userGoal: 'Exploring software engineering domains',
+            });
+            try {
+                await authApi.sync();
+            } catch {
+                // Non-blocking initial sync
+            }
+            navigate('/roadmap?tab=domains&discover=1', { replace: true });
         } catch (error) {
-            console.error('Error skipping onboarding:', error);
-            navigate('/dashboard', { replace: true });
+            console.error('Error launching domain discovery:', error);
+            navigate('/roadmap?tab=domains&discover=1', { replace: true });
         } finally {
             setLoading(false);
         }
@@ -214,7 +234,12 @@ const Onboarding = () => {
     }
 
     const steps = [
-        <WelcomeStep key="welcome" onNext={() => setStep(1)} onSkip={handleSkip} />,
+        <WelcomeStep
+            key="welcome"
+            onNext={() => setStep(1)}
+            onDiscoverDomains={handleDiscoverDomains}
+            loading={loading}
+        />,
         <QuickSetupStep
             key="setup"
             value={preferences.commitPattern}
@@ -239,15 +264,16 @@ const Onboarding = () => {
 
                 {/* Step content */}
                 <div className="bg-slate-900/80 backdrop-blur-xl rounded-2xl p-8 border border-slate-800 shadow-2xl">
-                    <AnimatePresence mode="wait">
-                        {steps[step]}
-                    </AnimatePresence>
+                    <AnimatePresence mode="wait">{steps[step]}</AnimatePresence>
                 </div>
 
                 {/* User info */}
                 {user && (
                     <div className="mt-6 text-center text-slate-500 text-sm">
-                        Setting up for <span className="text-purple-400">{user.primaryEmailAddress?.emailAddress || user.username}</span>
+                        Setting up for{' '}
+                        <span className="text-purple-400">
+                            {user.primaryEmailAddress?.emailAddress || user.username}
+                        </span>
                     </div>
                 )}
             </div>

@@ -1512,7 +1512,8 @@ class ReportService {
         }
         const user = userDoc.data();
 
-        const githubService = new GitHubService(getActiveGithubToken(user));
+        const hasGithub = Boolean(user.githubUsername);
+        const githubService = hasGithub ? new GitHubService(getActiveGithubToken(user)) : null;
 
         let insights, repos, contributions, streak, recentActivity, aiInsights, history;
 
@@ -1528,9 +1529,13 @@ class ReportService {
             history = [];
         } else {
             const [ghInsights, ghRepos, ghContribs, projectsSnap, tasksSnap, logsSnap] = await Promise.all([
-                githubService.getGitHubInsights(user.githubUsername),
-                githubService.getRepos(user.githubUsername, 10),
-                githubService.getContributions(user.githubUsername),
+                hasGithub
+                    ? githubService.getGitHubInsights(user.githubUsername)
+                    : Promise.resolve({
+                          stats: { totalCommits: 0, totalPRs: 0, totalRepos: 0, activeDays: 0, languages: {} },
+                      }),
+                hasGithub ? githubService.getRepos(user.githubUsername, 10) : Promise.resolve([]),
+                hasGithub ? githubService.getContributions(user.githubUsername) : Promise.resolve({ streak: 0 }),
                 collections
                     .projects()
                     .where('uid', '==', userId)
@@ -1557,14 +1562,20 @@ class ReportService {
             const tasks = tasksSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
             const logs = logsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-            let weeklyStats = null;
-            try {
-                weeklyStats = await githubService.getWeeklyStats(user.githubUsername);
-                console.log(
-                    `📊 Weekly stats: ${weeklyStats?.weekly?.commits} commits, ${weeklyStats?.weekly?.activeDays}/7 active days`
-                );
-            } catch (e) {
-                console.warn('getWeeklyStats failed:', e.message);
+            let weeklyStats = {
+                weekly: { commits: 0, prs: 0, issues: 0, reposActive: 0, activeDays: 0 },
+                behavioral: { consistencyScore: 0, peakDay: 'N/A', peakDayCount: 0 },
+            };
+            if (hasGithub) {
+                try {
+                    const fetchedWeekly = await githubService.getWeeklyStats(user.githubUsername);
+                    if (fetchedWeekly) weeklyStats = fetchedWeekly;
+                    console.log(
+                        `📊 Weekly stats: ${weeklyStats?.weekly?.commits} commits, ${weeklyStats?.weekly?.activeDays}/7 active days`
+                    );
+                } catch (e) {
+                    console.warn('getWeeklyStats failed:', e.message);
+                }
             }
 
             try {
@@ -1576,16 +1587,23 @@ class ReportService {
 
                 const previousReport = allReports[0] || null;
 
-                const [fetchedActivity, trackedProjects] = await Promise.all([
-                    githubService.getActivitySummary(user.githubUsername),
-                    this.refreshStaleProjectsForReport(githubService, rawProjects),
-                ]);
+                const [fetchedActivity, trackedProjects] = hasGithub
+                    ? await Promise.all([
+                          githubService.getActivitySummary(user.githubUsername),
+                          this.refreshStaleProjectsForReport(githubService, rawProjects),
+                      ])
+                    : [{ totalEvents: 0, pushEvents: 0, prEvents: 0, reposWorkedOn: [] }, rawProjects];
                 recentActivity = fetchedActivity;
 
                 const evidence = buildWeeklyEvidence({
                     projects: trackedProjects,
                     tasks,
                     logs,
+                    techProfiles: user.techProfiles || [],
+                    leetCodeStats: user.leetCodeSummary || null,
+                    selectedDomain: user.preferences?.selectedDomain || null,
+                    hasGithub,
+                    weeklyStats,
                 });
 
                 const groqService = getGroqService();
@@ -1659,12 +1677,35 @@ class ReportService {
                 return { success: false, error: 'No email' };
             }
 
-            if (!user.githubUsername) {
-                console.log(`User ${userId} has no GitHub connected`);
-                return { success: false, error: 'GitHub not connected' };
+            const hasExternalSignals = Boolean(
+                user.leetCodeUsername ||
+                user.preferences?.selectedDomain ||
+                (Array.isArray(user.techProfiles) && user.techProfiles.length > 0)
+            );
+
+            if (!user.githubUsername && !hasExternalSignals) {
+                const [logsCheck, tasksCheck] = await Promise.all([
+                    collections
+                        .logs()
+                        .where('uid', '==', userId)
+                        .limit(1)
+                        .get()
+                        .catch(() => ({ empty: true })),
+                    collections
+                        .tasks()
+                        .where('uid', '==', userId)
+                        .limit(1)
+                        .get()
+                        .catch(() => ({ empty: true })),
+                ]);
+                if (logsCheck.empty && tasksCheck.empty) {
+                    console.log(`User ${userId} has no GitHub, profiles, or learning activity connected`);
+                    return { success: false, error: 'No GitHub or learning activity connected' };
+                }
             }
 
-            console.log(`Generating PDF report and AI Insights for ${user.githubUsername}...`);
+            const userLabel = user.githubUsername || user.name || user.email || userId;
+            console.log(`Generating PDF report and AI Insights for ${userLabel}...`);
             const reportData = await this.generatePDFReport(userId);
             const { pdfBuffer, aiInsights, stats, summary } = reportData;
 
@@ -1677,7 +1718,7 @@ class ReportService {
                     aiInsights: aiInsights || null,
                     summary: summary || null,
                 });
-                console.log(`Saved report history to Firestore for ${user.githubUsername}`);
+                console.log(`Saved report history to Firestore for ${userLabel}`);
             } catch (dbError) {
                 console.error(`Failed to save report history to Firestore:`, dbError);
             }
@@ -1691,7 +1732,7 @@ class ReportService {
             const aiSummary = aiInsights ? aiInsights.executiveSummary || aiInsights.summary : '';
             const result = await emailService.sendWeeklyReport(
                 user.email,
-                user.name || user.githubUsername,
+                user.name || user.githubUsername || 'Developer',
                 pdfBuffer,
                 aiSummary
             );
