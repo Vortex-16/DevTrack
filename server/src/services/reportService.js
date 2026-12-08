@@ -1614,7 +1614,7 @@ class ReportService {
                     evidence
                 );
 
-                if (aiInsights?.dashboard?.kpis && weeklyStats) {
+                if (aiInsights?.dashboard?.kpis) {
                     aiInsights.dashboard.kpis.weeklyCommits = weeklyStats.weekly.commits;
                     aiInsights.dashboard.kpis.weeklyPRs = weeklyStats.weekly.prs;
                     aiInsights.dashboard.kpis.consistencyScore = weeklyStats.behavioral.consistencyScore;

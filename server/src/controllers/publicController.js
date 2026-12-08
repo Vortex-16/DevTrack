@@ -84,7 +84,7 @@ const getProfileByUsername = async (req, res, next) => {
             codeforcesMap,
             learningCombinedMap,
             learningStreaks,
-            leetcodeStats,
+            leetcodeStats: leetCodeStats,
             contestsCount,
         } = await collectExternalLearningSources(userData, { logs });
 
