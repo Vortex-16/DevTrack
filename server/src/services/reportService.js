@@ -1528,7 +1528,17 @@ class ReportService {
             aiInsights = preExistingData.aiInsights;
             history = [];
         } else {
-            const [ghInsights, ghRepos, ghContribs, projectsSnap, tasksSnap, logsSnap] = await Promise.all([
+            const [
+                ghInsights,
+                ghRepos,
+                ghContribs,
+                fetchedWeekly,
+                fetchedActivity,
+                projectsSnap,
+                tasksSnap,
+                logsSnap,
+                reportsSnapshot,
+            ] = await Promise.all([
                 hasGithub
                     ? githubService.getGitHubInsights(user.githubUsername)
                     : Promise.resolve({
@@ -1536,6 +1546,15 @@ class ReportService {
                       }),
                 hasGithub ? githubService.getRepos(user.githubUsername, 10) : Promise.resolve([]),
                 hasGithub ? githubService.getContributions(user.githubUsername) : Promise.resolve({ streak: 0 }),
+                hasGithub
+                    ? githubService.getWeeklyStats(user.githubUsername).catch((e) => {
+                          console.warn('getWeeklyStats failed:', e.message);
+                          return null;
+                      })
+                    : Promise.resolve(null),
+                hasGithub
+                    ? githubService.getActivitySummary(user.githubUsername)
+                    : Promise.resolve({ totalEvents: 0, pushEvents: 0, prEvents: 0, reposWorkedOn: [] }),
                 collections
                     .projects()
                     .where('uid', '==', userId)
@@ -1551,6 +1570,11 @@ class ReportService {
                     .where('uid', '==', userId)
                     .get()
                     .catch(() => ({ docs: [] })),
+                collections
+                    .reports()
+                    .where('userId', '==', userId)
+                    .get()
+                    .catch(() => ({ docs: [] })),
             ]);
 
             insights = ghInsights;
@@ -1562,37 +1586,26 @@ class ReportService {
             const tasks = tasksSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
             const logs = logsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-            let weeklyStats = {
+            const weeklyStats = fetchedWeekly || {
                 weekly: { commits: 0, prs: 0, issues: 0, reposActive: 0, activeDays: 0 },
                 behavioral: { consistencyScore: 0, peakDay: 'N/A', peakDayCount: 0 },
             };
-            if (hasGithub) {
-                try {
-                    const fetchedWeekly = await githubService.getWeeklyStats(user.githubUsername);
-                    if (fetchedWeekly) weeklyStats = fetchedWeekly;
-                    console.log(
-                        `📊 Weekly stats: ${weeklyStats?.weekly?.commits} commits, ${weeklyStats?.weekly?.activeDays}/7 active days`
-                    );
-                } catch (e) {
-                    console.warn('getWeeklyStats failed:', e.message);
-                }
+            if (fetchedWeekly) {
+                console.log(
+                    `📊 Weekly stats: ${weeklyStats?.weekly?.commits} commits, ${weeklyStats?.weekly?.activeDays}/7 active days`
+                );
             }
 
             try {
-                const reportsSnapshot = await collections.reports().where('userId', '==', userId).get();
-
                 let allReports = reportsSnapshot.docs.map((d) => d.data());
                 allReports.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
                 history = allReports.slice(0, 4).reverse();
 
                 const previousReport = allReports[0] || null;
 
-                const [fetchedActivity, trackedProjects] = hasGithub
-                    ? await Promise.all([
-                          githubService.getActivitySummary(user.githubUsername),
-                          this.refreshStaleProjectsForReport(githubService, rawProjects),
-                      ])
-                    : [{ totalEvents: 0, pushEvents: 0, prEvents: 0, reposWorkedOn: [] }, rawProjects];
+                const trackedProjects = hasGithub
+                    ? await this.refreshStaleProjectsForReport(githubService, rawProjects)
+                    : rawProjects;
                 recentActivity = fetchedActivity;
 
                 const evidence = buildWeeklyEvidence({

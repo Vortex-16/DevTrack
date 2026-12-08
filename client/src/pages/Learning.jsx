@@ -316,7 +316,7 @@ export default function Learning() {
                 setLoading(true);
             }
 
-            const token = await getToken({ skipCache: true });
+            const token = await getToken();
             if (!token) {
                 setLoading(false);
                 return;

@@ -188,7 +188,7 @@ async function collectExternalLearningSources(
     if (userData?.leetCodeUsername) {
         const uname = String(userData.leetCodeUsername).trim();
         const calCacheKey = `lc_cal_${uname.toLowerCase()}`;
-        const cachedCal = cache.get(calCacheKey);
+        const cachedCal = await cache.getAsync(calCacheKey);
         if (cachedCal) {
             leetcodeMap = cachedCal.leetcodeMap || {};
             leetcodeContests = cachedCal.leetcodeContests || 0;

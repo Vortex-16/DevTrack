@@ -36,7 +36,7 @@ import { CacheProvider } from './context/CacheContext';
 
 // Component that handles automatic onboarding redirect after signup
 function OnboardingRedirect({ children }) {
-    const { isSignedIn, isLoaded } = useUser();
+    const { user, isSignedIn, isLoaded } = useUser();
     const navigate = useNavigate();
     const location = useLocation();
     const [checking, setChecking] = useState(true);
@@ -55,11 +55,19 @@ function OnboardingRedirect({ children }) {
                 return;
             }
 
+            const cacheKey = user?.id ? `devtrack_onboarding_ok_${user.id}` : null;
+            if (cacheKey && sessionStorage.getItem(cacheKey) === '1') {
+                setChecking(false);
+                return;
+            }
+
             try {
                 const response = await preferencesApi.get();
                 const onboardingCompleted = response.data?.data?.onboardingCompleted;
 
-                if (!onboardingCompleted) {
+                if (onboardingCompleted) {
+                    if (cacheKey) sessionStorage.setItem(cacheKey, '1');
+                } else {
                     setNeedsOnboarding(true);
                     navigate('/onboarding', { replace: true });
                 }
@@ -75,7 +83,7 @@ function OnboardingRedirect({ children }) {
         };
 
         checkOnboarding();
-    }, [isSignedIn, isLoaded, navigate, location.pathname]);
+    }, [user?.id, isSignedIn, isLoaded, navigate, location.pathname]);
 
     if (checking && isSignedIn) {
         return (
