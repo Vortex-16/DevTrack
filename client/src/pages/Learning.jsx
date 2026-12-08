@@ -10,6 +10,7 @@ import { ReactLenis, useLenis } from 'lenis/react';
 import DatePicker from '../components/ui/DatePicker';
 import TimePicker from '../components/ui/TimePicker';
 import LeetCodeStats from '../components/learning/LeetCodeStats';
+import ConnectedProfilesCard from '../components/learning/ConnectedProfilesCard';
 import TopSkills from '../components/learning/TopSkills';
 import { formatDateDisplay, toIsoDateInput } from '../utils/dateUtils';
 
@@ -682,6 +683,11 @@ export default function Learning() {
                                 {/* LeetCode Integration */}
                                 <div className="h-[250px] flex-shrink-0">
                                     <LeetCodeStats />
+                                </div>
+
+                                {/* Connected External Tech Profiles */}
+                                <div className="flex-shrink-0">
+                                    <ConnectedProfilesCard />
                                 </div>
 
                                 {/* Top Skills */}

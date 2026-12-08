@@ -713,6 +713,39 @@ const EditProfileModal = ({ profile, projects, isOpen, onClose, onUpdate }) => {
     );
 };
 
+const getSafeExternalUrl = (raw) => {
+    try {
+        const parsed = new URL(String(raw || '').trim());
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            return parsed.toString();
+        }
+    } catch {
+        // Invalid URL
+    }
+    return null;
+};
+
+const DOMAIN_LABELS = {
+    frontend: 'Frontend & UI',
+    backend: 'Backend & Systems',
+    fullstack: 'Full-Stack Product',
+    ai_ml: 'AI & Machine Learning',
+    cybersecurity: 'Cybersecurity & AppSec',
+    devops: 'DevOps & Cloud',
+    mobile: 'Mobile Engineering',
+    dsa_cp: 'DSA & Algorithms',
+};
+
+const TECH_CATEGORY_STYLES = {
+    dsa: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
+    ai_ml: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
+    web_oss: 'bg-blue-500/10 text-blue-300 border-blue-500/20',
+    cyber: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
+    devops: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/20',
+    mobile: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/20',
+    other: 'bg-white/5 text-gray-300 border-white/10',
+};
+
 // ==========================================
 // BENTO COMPONENTS
 // ==========================================
@@ -955,6 +988,11 @@ export default function PublicProfile() {
                         <div className="flex items-center gap-1.5">
                             <Calendar size={12} /> Shipped since {new Date(profile.joinDate).getFullYear()}
                         </div>
+                        {profile.selectedDomain && (
+                            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] border border-[var(--accent)]/30 font-medium">
+                                Focus: {DOMAIN_LABELS[profile.selectedDomain] || profile.selectedDomain}
+                            </div>
+                        )}
                     </div>
                 </div>
             </BentoCard>
@@ -1089,6 +1127,96 @@ export default function PublicProfile() {
                                 ))}
                             </div>
                         </div>
+                    </div>
+                </BentoCard>
+            )}
+
+            {/* CONNECTED CODING & TECH PROFILES */}
+            {(profile.leetCodeStats || (Array.isArray(profile.techProfiles) && profile.techProfiles.length > 0)) && (
+                <BentoCard className="md:col-span-12" title="Verified Coding & Tech Profiles" icon={Code2} delay={0.5}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                        {profile.leetCodeStats && (
+                            <a
+                                href={`https://leetcode.com/u/${encodeURIComponent(profile.leetCodeStats.username || '')}/`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-orange-500/25 transition-all flex flex-col justify-between gap-2 group"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-sm font-bold text-white group-hover:text-orange-300 transition-colors">
+                                            LeetCode
+                                        </span>
+                                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 font-medium">
+                                            Synced
+                                        </span>
+                                    </div>
+                                    <ExternalLink size={13} className="text-gray-500 group-hover:text-white" />
+                                </div>
+                                <div className="text-xs text-gray-400">@{profile.leetCodeStats.username}</div>
+                                {typeof profile.leetCodeStats.totalSolved === 'number' && (
+                                    <div className="flex items-center gap-3 text-xs pt-1 border-t border-white/5">
+                                        <span className="font-bold text-white">
+                                            {profile.leetCodeStats.totalSolved} solved
+                                        </span>
+                                        <span className="text-emerald-400">
+                                            {profile.leetCodeStats.easySolved || 0}E
+                                        </span>
+                                        <span className="text-amber-400">
+                                            {profile.leetCodeStats.mediumSolved || 0}M
+                                        </span>
+                                        <span className="text-rose-400">{profile.leetCodeStats.hardSolved || 0}H</span>
+                                    </div>
+                                )}
+                            </a>
+                        )}
+                        {(profile.techProfiles || []).map((prof, idx) => {
+                            const safeHref = getSafeExternalUrl(prof.url);
+                            const badgeStyle = TECH_CATEGORY_STYLES[prof.category] || TECH_CATEGORY_STYLES.other;
+                            const CardTag = safeHref ? 'a' : 'div';
+                            return (
+                                <CardTag
+                                    key={prof.id || idx}
+                                    {...(safeHref
+                                        ? { href: safeHref, target: '_blank', rel: 'noopener noreferrer' }
+                                        : {})}
+                                    className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 hover:border-[var(--accent)]/40 transition-all flex flex-col justify-between gap-2 group"
+                                >
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <span className="text-sm font-bold text-white truncate group-hover:text-[var(--accent)] transition-colors">
+                                                {prof.platform}
+                                            </span>
+                                            <span
+                                                className={`text-[10px] px-2 py-0.5 rounded-full border ${badgeStyle}`}
+                                            >
+                                                {prof.category?.replace('_', ' / ').toUpperCase() || 'TECH'}
+                                            </span>
+                                        </div>
+                                        {safeHref && (
+                                            <ExternalLink
+                                                size={13}
+                                                className="text-gray-500 group-hover:text-white flex-shrink-0"
+                                            />
+                                        )}
+                                    </div>
+                                    <div className="text-xs text-gray-400 truncate">
+                                        {prof.domain}
+                                        {prof.handle ? ` • @${prof.handle}` : ''}
+                                    </div>
+                                    {(prof.highlight || (prof.verifiedByApi && prof.liveStats?.rating)) && (
+                                        <div className="text-xs font-medium text-gray-200 pt-1 border-t border-white/5 flex items-center justify-between">
+                                            <span>{prof.highlight || `${prof.liveStats.rating} rating`}</span>
+                                            {prof.verifiedByApi && prof.liveStats?.rank && (
+                                                <span className="text-[10px] text-emerald-400 uppercase tracking-wide">
+                                                    {prof.liveStats.rank}
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
+                                </CardTag>
+                            );
+                        })}
                     </div>
                 </BentoCard>
             )}
@@ -1366,6 +1494,41 @@ export default function PublicProfile() {
                                             </span>
                                         ))}
                                     </div>
+                                    {(profile.leetCodeStats ||
+                                        (profile.techProfiles && profile.techProfiles.length > 0)) && (
+                                        <div className="mt-10">
+                                            <h3 className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em] mb-4">
+                                                Profiles
+                                            </h3>
+                                            <div className="flex flex-wrap gap-3">
+                                                {profile.leetCodeStats && (
+                                                    <a
+                                                        href={`https://leetcode.com/u/${encodeURIComponent(profile.leetCodeStats.username || '')}/`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-sm text-gray-300 hover:text-[var(--accent)] underline underline-offset-4"
+                                                    >
+                                                        LeetCode ({profile.leetCodeStats.totalSolved ?? 0} solved)
+                                                    </a>
+                                                )}
+                                                {(profile.techProfiles || []).map((prof, idx) => {
+                                                    const safeHref = getSafeExternalUrl(prof.url);
+                                                    return safeHref ? (
+                                                        <a
+                                                            key={prof.id || idx}
+                                                            href={safeHref}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="text-sm text-gray-300 hover:text-[var(--accent)] underline underline-offset-4"
+                                                        >
+                                                            {prof.platform}
+                                                            {prof.highlight ? ` (${prof.highlight})` : ''}
+                                                        </a>
+                                                    ) : null;
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </motion.div>

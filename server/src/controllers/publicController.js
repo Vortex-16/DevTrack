@@ -8,6 +8,8 @@ const { APIError } = require('../middleware/errorHandler');
 const cache = require('../config/cache');
 const logger = require('../utils/logger');
 const { PLATFORM_STATS_FALLBACK } = require('../constants/appConstants');
+const { sanitizePublicTechProfiles } = require('../services/techProfileService');
+const leetCodeService = require('../services/leetCodeService');
 const {
     gradePublicRepo,
     getGuestQuotaStatus,
@@ -168,6 +170,34 @@ const getProfileByUsername = async (req, res, next) => {
         }
 
         // 4. Sanitize Return Data
+        let leetCodeStats = userData.leetCodeSummary || null;
+        if (!leetCodeStats && userData.leetCodeUsername) {
+            const lcCacheKey = `pub_lc_${userData.leetCodeUsername.toLowerCase()}`;
+            const cachedLc = cache.get(lcCacheKey);
+            if (cachedLc) {
+                leetCodeStats = cachedLc;
+            } else {
+                try {
+                    const profileData = await leetCodeService.getUserPublicProfile(userData.leetCodeUsername);
+                    const ac = profileData?.matchedUser?.submitStats?.acSubmissionNum || [];
+                    leetCodeStats = {
+                        username: userData.leetCodeUsername,
+                        totalSolved: ac.find((s) => s.difficulty === 'All')?.count || 0,
+                        easySolved: ac.find((s) => s.difficulty === 'Easy')?.count || 0,
+                        mediumSolved: ac.find((s) => s.difficulty === 'Medium')?.count || 0,
+                        hardSolved: ac.find((s) => s.difficulty === 'Hard')?.count || 0,
+                        ranking: profileData?.matchedUser?.profile?.ranking || null,
+                        contestRating: Math.round(profileData?.userContestRanking?.rating || 0),
+                    };
+                    cache.set(lcCacheKey, leetCodeStats, 3600);
+                } catch {
+                    leetCodeStats = { username: userData.leetCodeUsername };
+                }
+            }
+        }
+
+        const techProfiles = sanitizePublicTechProfiles(userData.techProfiles || []);
+
         const publicProfile = {
             id: userId,
             username: userData.githubUsername,
@@ -210,6 +240,9 @@ const getProfileByUsername = async (req, res, next) => {
             },
             bannerUrl: publicPrefs.bannerUrl || null,
             social: userData.social || {},
+            selectedDomain: prefs.selectedDomain || null,
+            leetCodeStats,
+            techProfiles,
             resume: null,
         };
 

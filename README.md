@@ -334,20 +334,37 @@ VITE_FIREBASE_PROJECT_ID=your-project-id
 
 - Context-aware chatbot powered by **Google Gemini** tailored exclusively for programming mentoring, debugging advice, and project roadmap guidance.
 
+### 5. Connected Tech Profiles & Public Portfolio
+
+- Connect **arbitrary `http://`/`https://` profile URLs** across **Striver (TakeUForward), GeeksforGeeks, Code360, Codeforces, Kaggle, Hugging Face, TryHackMe**, or custom platforms alongside synced **LeetCode** stats.
+- Auto-hydrates **Codeforces** public ratings with a 6-hour cache and renders sanitized **Verified Coding & Tech Profiles** on `/u/:username`.
+
+### 6. Guided 8-Domain Discovery & Recommender Engine
+
+- Interactive discovery across **8 software domains** (`frontend`, `backend`, `fullstack`, `ai_ml`, `cybersecurity`, `devops`, `mobile`, `dsa_cp`) with 30-second hands-on scenarios, dwell/rating telemetry, and tiebreaker questions.
+- Deterministic, transparent scoring avoids premature guesses when signal separation is close (`margin < 5`) and **locks in** a chosen domain to generate a Roadmap Goal + 3 Week-1 starter tasks.
+
+### 7. Unified Multi-Signal Intelligence (Zero-Repo & Hybrid)
+
+- Automatically adapts Weekly PDF reports and AI Project Ideas across **`zero_repo`**, **`github_only`**, and **`hybrid`** modes—synthesizing GitHub delivery metrics alongside external coding/AI profiles and active domain focus.
+
 ---
 
 ## 📡 API Reference
 
-| Method | Endpoint                        | Access                | Description                                                     |
-| :----- | :------------------------------ | :-------------------- | :-------------------------------------------------------------- |
-| `GET`  | `/api/health`                   | Public                | System status, version & timestamp                              |
-| `GET`  | `/api/public/stats`             | Public (Rate Limited) | Real platform telemetry (stars, commits, developers, retention) |
-| `GET`  | `/api/public/profile/:username` | Public                | Public developer portfolio with verified skills                 |
-| `GET`  | `/api/github/repos`             | Protected             | Fetches synced repositories and commit history                  |
-| `POST` | `/api/insights/productivity`    | Protected             | AI-powered 30/90-day productivity trend analysis                |
-| `GET`  | `/api/reports/history`          | Protected             | Retrieves weekly PDF growth report archive                      |
-| `POST` | `/api/payments/create-session`  | Protected             | Initializes Stripe checkout for Pro tier upgrade                |
-| `POST` | `/api/payments/webhook`         | Stripe Only           | Webhook listener for subscription life-cycle                    |
+| Method | Endpoint                            | Access                | Description                                                       |
+| :----- | :---------------------------------- | :-------------------- | :---------------------------------------------------------------- |
+| `GET`  | `/api/health`                       | Public                | System status, version & timestamp                                |
+| `GET`  | `/api/public/stats`                 | Public (Rate Limited) | Real platform telemetry (stars, commits, developers, retention)   |
+| `GET`  | `/api/public/profile/:username`     | Public                | Public developer portfolio with skills, LeetCode & tech profiles  |
+| `GET`  | `/api/preferences/tech-profiles`    | Protected             | Lists connected external coding & AI platform profile URLs        |
+| `PUT`  | `/api/preferences/tech-profiles`    | Protected             | Validates, saves & hydrates external tech profiles (max 12)       |
+| `POST` | `/api/preferences/domain-discovery` | Protected             | Evaluates domain fit telemetry or locks in a domain + Week-1 plan |
+| `GET`  | `/api/github/repos`                 | Protected             | Fetches synced repositories and commit history                    |
+| `POST` | `/api/insights/productivity`        | Protected             | AI-powered 30/90-day productivity trend analysis                  |
+| `GET`  | `/api/reports/history`              | Protected             | Retrieves weekly PDF growth report archive                        |
+| `POST` | `/api/payments/create-session`      | Protected             | Initializes Stripe checkout for Pro tier upgrade                  |
+| `POST` | `/api/payments/webhook`             | Stripe Only           | Webhook listener for subscription life-cycle                      |
 
 ---
 
@@ -363,27 +380,15 @@ VITE_FIREBASE_PROJECT_ID=your-project-id
 
 ### ⚡ Backend Load Test Benchmarks (`autocannon`)
 
-Executed against `/api/health` under **20 concurrent connections** for **5 seconds**:
+Executed locally against Express `/api/health` under **10 concurrent connections** for **5 seconds**:
 
-| Metric             | Average         | Min       | Median (p50) | p97.5     | p99       | Max         |
-| :----------------- | :-------------- | :-------- | :----------- | :-------- | :-------- | :---------- |
-| **Latency**        | **2.77 ms**     | 0 ms      | 2 ms         | 7 ms      | 10 ms     | 63 ms       |
-| **Requests / Sec** | **6,200 req/s** | 4,495     | 6,563        | 7,083     | 7,083     | 7,083 req/s |
-| **Throughput**     | **55.6 MB/s**   | 40.3 MB/s | 58.8 MB/s    | 63.5 MB/s | 63.5 MB/s | 63.5 MB/s   |
+| Metric             | Average           | Median (p50) | p97.5   | p99     | Max         |
+| :----------------- | :---------------- | :----------- | :------ | :------ | :---------- |
+| **Latency**        | **1.05 ms**       | 1 ms         | 4 ms    | 5 ms    | 47 ms       |
+| **Requests / Sec** | **6,525.8 req/s** | 7,271        | 7,959   | 7,959   | 7,959 req/s |
+| **Throughput**     | **8.2 MB/s**      | 9.14 MB/s    | 10 MB/s | 10 MB/s | 10 MB/s     |
 
-- **Total Requests**: **31,000+ requests** processed with **100% success rate** (0 errors, 0 timeouts).
-
-### ⚡ Backend Load Test Benchmarks (`autocannon`)
-
-Executed against `/api/health` under **20 concurrent connections** for **5 seconds**:
-
-| Metric             | Average         | Min       | Median (p50) | p97.5     | p99       | Max         |
-| :----------------- | :-------------- | :-------- | :----------- | :-------- | :-------- | :---------- |
-| **Latency**        | **2.77 ms**     | 0 ms      | 2 ms         | 7 ms      | 10 ms     | 63 ms       |
-| **Requests / Sec** | **6,200 req/s** | 4,495     | 6,563        | 7,083     | 7,083     | 7,083 req/s |
-| **Throughput**     | **55.6 MB/s**   | 40.3 MB/s | 58.8 MB/s    | 63.5 MB/s | 63.5 MB/s | 63.5 MB/s   |
-
-- **Total Requests**: **31,000+ requests** processed with **100% success rate** (0 errors, 0 timeouts).
+- **Total Requests**: **33k requests** in `5.01s` (`41 MB` read), with `express-rate-limit` enforcing `2,000` 2xx responses cleanly before throttling burst excess (`429`).
 
 ---
 
@@ -422,7 +427,7 @@ npm test
 
 Every push or pull request to `main` automatically triggers our DevSecOps workflows:
 
-- ✅ **CI Pipeline** (`.github/workflows/ci.yml`): Client ESLint check, Server JS syntax check, Server integration tests (`15/15`), and Vite production build.
+- ✅ **CI Pipeline** (`.github/workflows/ci.yml`): Client ESLint check, Server JS syntax check, Server integration & unit tests (`43/43`), and Vite production build.
 - ✅ **CodeQL SAST** (`.github/workflows/codeql.yml`): Automated static security & code quality analysis.
 - ✅ **Security & Secret Scanning** (`.github/workflows/security.yml`): Full-history **Gitleaks** scan, production `npm audit`, and PR **Dependency Review**.
 

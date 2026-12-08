@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@clerk/clerk-react';
 import { goalsApi } from '../services/api';
@@ -8,6 +9,7 @@ import { Plus, Target, CheckCircle, Clock, Trash2, Edit2, AlertTriangle, Check, 
 import { createPortal } from 'react-dom';
 import DatePicker from '../components/ui/DatePicker';
 import DomainCard from '../components/roadmap/DomainCard';
+import DomainDiscoveryStudio from '../components/roadmap/DomainDiscoveryStudio';
 import RoadmapViewer from '../components/roadmap/RoadmapViewer';
 import { allRoadmaps, getRoadmapById } from '../data/roadmaps/index';
 import { toJsDate, toIsoDateInput } from '../utils/dateUtils';
@@ -171,7 +173,7 @@ function GoalCard({ goal, onEdit, onDelete, onUpdate }) {
 }
 
 // ─── Domain Roadmaps Section ──────────────────────────────────────────────────
-function DomainRoadmapsSection() {
+function DomainRoadmapsSection({ initialDiscoveryOpen = false, onDomainLocked }) {
     const [selectedRoadmapId, setSelectedRoadmapId] = useState(null);
     const selectedRoadmap = selectedRoadmapId ? getRoadmapById(selectedRoadmapId) : null;
 
@@ -181,10 +183,17 @@ function DomainRoadmapsSection() {
                 <RoadmapViewer key="viewer" roadmap={selectedRoadmap} onBack={() => setSelectedRoadmapId(null)} />
             ) : (
                 <motion.div key="grid" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <div className="mb-8">
-                        <h2 className="text-2xl font-bold text-white mb-1">Tech Domain Roadmaps</h2>
+                    <DomainDiscoveryStudio
+                        initialDiscoveryOpen={initialDiscoveryOpen}
+                        onSelectRoadmap={(id) => setSelectedRoadmapId(id)}
+                        onDomainLocked={onDomainLocked}
+                    />
+                    <div className="mb-6">
+                        <h2 className="text-2xl font-bold text-white mb-1">
+                            Tech Domain Roadmaps ({allRoadmaps.length} Tracks)
+                        </h2>
                         <p className="text-slate-400 text-sm">
-                            Explore curated, step-by-step learning paths for popular tech domains — inspired by{' '}
+                            Explore curated, step-by-step learning paths for major software domains — inspired by{' '}
                             <span className="text-purple-400 font-medium">roadmap.sh</span>.
                         </p>
                     </div>
@@ -206,6 +215,7 @@ function DomainRoadmapsSection() {
 
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 export default function Roadmap() {
+    const [searchParams] = useSearchParams();
     const { isLoaded, isSignedIn } = useAuth();
     const [loading, setLoading] = useState(true);
     const [goals, setGoals] = useState([]);
@@ -214,7 +224,8 @@ export default function Roadmap() {
     const [deleteConfirm, setDeleteConfirm] = useState(null);
     const [, setError] = useState(null);
     const [refreshTrigger, setRefreshTrigger] = useState(0);
-    const [activeTab, setActiveTab] = useState('goals'); // 'goals' | 'domains'
+    const [activeTab, setActiveTab] = useState(() => (searchParams.get('tab') === 'domains' ? 'domains' : 'goals'));
+    const initialDiscover = searchParams.get('discover') === '1';
 
     const defaultForm = {
         title: '',
@@ -403,7 +414,10 @@ export default function Roadmap() {
                             exit={{ opacity: 0, y: -10 }}
                             transition={{ duration: 0.2 }}
                         >
-                            <DomainRoadmapsSection />
+                            <DomainRoadmapsSection
+                                initialDiscoveryOpen={initialDiscover}
+                                onDomainLocked={() => setRefreshTrigger((prev) => prev + 1)}
+                            />
                         </motion.div>
                     )}
                 </AnimatePresence>

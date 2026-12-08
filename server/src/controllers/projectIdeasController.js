@@ -96,10 +96,36 @@ const generateIdeas = async (req, res, next) => {
             .filter((g) => g.status !== 'Completed' && g.title)
             .map((g) => g.title)
             .slice(0, 5);
-        const careerGoal = userDoc?.exists ? userDoc.data()?.userGoal || null : null;
+        const userData = userDoc?.exists ? userDoc.data() : {};
+        const careerGoal = userData.userGoal || null;
+        const selectedDomain = userData.preferences?.selectedDomain || null;
+        const techProfiles = Array.isArray(userData.techProfiles) ? userData.techProfiles : [];
+        const leetCodeSummary = userData.leetCodeSummary || null;
 
-        // 3. Build rich skill & goal profile
-        const allSkills = [...new Set([...sortedTags, ...sortedTechs])];
+        const techProfileCategories = [
+            ...new Set([...(leetCodeSummary ? ['dsa'] : []), ...techProfiles.map((p) => p?.category).filter(Boolean)]),
+        ];
+        const platformHighlights = [];
+        if (leetCodeSummary?.totalSolved > 0) {
+            platformHighlights.push(
+                `LeetCode: ${leetCodeSummary.totalSolved} problems solved (${leetCodeSummary.easySolved || 0}E/${leetCodeSummary.mediumSolved || 0}M/${leetCodeSummary.hardSolved || 0}H)`
+            );
+        }
+        techProfiles.slice(0, 6).forEach((p) => {
+            if (!p) return;
+            const label = p.platform || p.domain || 'Platform';
+            const detail = p.liveStats?.rating
+                ? `${p.liveStats.rating} rating (${p.liveStats.rank || 'rated'})`
+                : p.highlight || (p.handle ? `@${p.handle}` : 'connected');
+            platformHighlights.push(`${label}: ${detail}`);
+        });
+
+        const hasRepos = existingProjectNames.length > 0;
+        const hasExternal = platformHighlights.length > 0 || Boolean(selectedDomain);
+        const profileMode = hasRepos && hasExternal ? 'hybrid' : !hasRepos ? 'zero_repo' : 'github_only';
+
+        // 3. Build rich skill & goal profile merging GitHub + external coding/domain signals
+        const allSkills = [...new Set([...sortedTags, ...sortedTechs, ...techProfileCategories])];
         const skillProfile = {
             primarySkills: allSkills.slice(0, 8), // Top 8 skills
             recentSkills: sortedTags.slice(0, 5), // Recent learning focus
@@ -107,6 +133,11 @@ const generateIdeas = async (req, res, next) => {
             existingProjectNames: existingProjectNames.slice(0, 12),
             activeGoals,
             careerGoal,
+            selectedDomain,
+            techProfileCategories,
+            platformHighlights,
+            leetCodeSummary,
+            profileMode,
         };
 
         const mergedExcluded = [...new Set([...(excludeTitles || []), ...existingProjectNames])];

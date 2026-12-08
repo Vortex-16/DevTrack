@@ -21,21 +21,41 @@ const getStats = async (req, res, next) => {
             return res.status(200).json({
                 success: true,
                 data: null,
-                message: 'LeetCode username not configured'
+                message: 'LeetCode username not configured',
             });
         }
 
         // Fetch data from LeetCode
         const [profileData, submissionsData] = await Promise.all([
             leetCodeService.getUserPublicProfile(leetCodeUsername),
-            leetCodeService.getRecentSubmissions(leetCodeUsername)
+            leetCodeService.getRecentSubmissions(leetCodeUsername),
         ]);
 
         const stats = profileData.matchedUser.submitStats.acSubmissionNum;
-        const totalSolved = stats.find(s => s.difficulty === 'All').count;
-        const easySolved = stats.find(s => s.difficulty === 'Easy').count;
-        const mediumSolved = stats.find(s => s.difficulty === 'Medium').count;
-        const hardSolved = stats.find(s => s.difficulty === 'Hard').count;
+        const totalSolved = stats.find((s) => s.difficulty === 'All').count;
+        const easySolved = stats.find((s) => s.difficulty === 'Easy').count;
+        const mediumSolved = stats.find((s) => s.difficulty === 'Medium').count;
+        const hardSolved = stats.find((s) => s.difficulty === 'Hard').count;
+        const contestRating = profileData.userContestRanking?.rating || 0;
+        const ranking = profileData.matchedUser.profile.ranking;
+
+        // Cache summary non-blocking on user doc for Public Profile, Weekly PDF & Project Ideas
+        collections
+            .users()
+            .doc(userId)
+            .update({
+                leetCodeSummary: {
+                    username: leetCodeUsername,
+                    totalSolved,
+                    easySolved,
+                    mediumSolved,
+                    hardSolved,
+                    ranking,
+                    contestRating: Math.round(contestRating),
+                    syncedAt: new Date().toISOString(),
+                },
+            })
+            .catch(() => null);
 
         res.status(200).json({
             success: true,
@@ -43,16 +63,15 @@ const getStats = async (req, res, next) => {
                 username: leetCodeUsername,
                 realName: profileData.matchedUser.profile.realName,
                 avatar: profileData.matchedUser.profile.userAvatar,
-                ranking: profileData.matchedUser.profile.ranking,
+                ranking,
                 totalSolved,
                 easySolved,
                 mediumSolved,
                 hardSolved,
-                contestRating: profileData.userContestRanking?.rating || 0,
-                recentSubmissions: submissionsData.recentAcSubmissionList || []
-            }
+                contestRating,
+                recentSubmissions: submissionsData.recentAcSubmissionList || [],
+            },
         });
-
     } catch (error) {
         next(error);
     }
@@ -85,21 +104,42 @@ const updateConfig = async (req, res, next) => {
             const code = verificationCode.toLowerCase();
 
             if (!summary.includes(code)) {
-                throw new APIError('Verification failed. Please ensure the code is added to your LeetCode summary/about section.', 400);
+                throw new APIError(
+                    'Verification failed. Please ensure the code is added to your LeetCode summary/about section.',
+                    400
+                );
             }
         }
 
+        const stats = profileData.matchedUser?.submitStats?.acSubmissionNum || [];
+        const totalSolved = stats.find((s) => s.difficulty === 'All')?.count || 0;
+        const easySolved = stats.find((s) => s.difficulty === 'Easy')?.count || 0;
+        const mediumSolved = stats.find((s) => s.difficulty === 'Medium')?.count || 0;
+        const hardSolved = stats.find((s) => s.difficulty === 'Hard')?.count || 0;
+
         // Update user profile
-        await collections.users().doc(userId).update({
-            leetCodeUsername: username,
-            updatedAt: new Date().toISOString()
-        });
+        await collections
+            .users()
+            .doc(userId)
+            .update({
+                leetCodeUsername: username,
+                leetCodeSummary: {
+                    username,
+                    totalSolved,
+                    easySolved,
+                    mediumSolved,
+                    hardSolved,
+                    ranking: profileData.matchedUser?.profile?.ranking || null,
+                    contestRating: Math.round(profileData.userContestRanking?.rating || 0),
+                    syncedAt: new Date().toISOString(),
+                },
+                updatedAt: new Date().toISOString(),
+            });
 
         res.status(200).json({
             success: true,
-            message: 'LeetCode username connected successfully'
+            message: 'LeetCode username connected successfully',
         });
-
     } catch (error) {
         next(error);
     }
@@ -107,5 +147,5 @@ const updateConfig = async (req, res, next) => {
 
 module.exports = {
     getStats,
-    updateConfig
+    updateConfig,
 };
