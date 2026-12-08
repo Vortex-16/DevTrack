@@ -174,7 +174,7 @@ async function fetchCodeforcesStats(handle, fetchFn = global.fetch) {
     }
 
     const cacheKey = `cf_user_info_${handle.toLowerCase()}`;
-    const cached = cache.get(cacheKey);
+    const cached = await cache.getAsync(cacheKey);
     if (cached !== undefined) {
         return cached;
     }
@@ -321,7 +321,7 @@ async function fetchCodeforcesCalendar(handle, fetchFn = global.fetch) {
     }
 
     const cacheKey = `cf_calendar_${handle.toLowerCase()}`;
-    const cached = cache.get(cacheKey);
+    const cached = await cache.getAsync(cacheKey);
     if (cached !== undefined) {
         return cached;
     }

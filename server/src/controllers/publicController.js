@@ -11,6 +11,7 @@ const { PLATFORM_STATS_FALLBACK } = require('../constants/appConstants');
 const { sanitizePublicTechProfiles } = require('../services/techProfileService');
 const {
     collectExternalLearningSources,
+    logsToDailyMap,
     mergeDailyMaps,
     filterMapToTrailingDays,
     computeStreaksFromDailyMap,
@@ -39,17 +40,19 @@ const getProfileByUsername = async (req, res, next) => {
         const cleanUsername = username.trim();
         const lowerUsername = cleanUsername.toLowerCase();
 
-        // 1. Case-insensitive lookup by githubUsername
+        // 1. Indexed lookup by githubUsernameLower, with graceful fallback + lazy backfill
         const usersRef = collections.users();
-        let snapshot = await usersRef.where('githubUsername', '==', cleanUsername).limit(1).get();
+        let snapshot = await usersRef.where('githubUsernameLower', '==', lowerUsername).limit(1).get();
 
+        if (snapshot.empty) {
+            snapshot = await usersRef.where('githubUsername', '==', cleanUsername).limit(1).get();
+        }
         if (snapshot.empty && lowerUsername !== cleanUsername) {
             snapshot = await usersRef.where('githubUsername', '==', lowerUsername).limit(1).get();
         }
 
         let userDoc = snapshot.empty ? null : snapshot.docs[0];
 
-        // Fallback case-insensitive match when stored with mixed casing (e.g. "Vortex-16")
         if (!userDoc) {
             const allUsersSnap = await usersRef.select('githubUsername').get();
             const matchedMeta = allUsersSnap.docs.find(
@@ -57,6 +60,11 @@ const getProfileByUsername = async (req, res, next) => {
             );
             if (matchedMeta) {
                 userDoc = await usersRef.doc(matchedMeta.id).get();
+                // Lazy backfill so subsequent requests hit the O(1) index
+                usersRef
+                    .doc(matchedMeta.id)
+                    .update({ githubUsernameLower: lowerUsername })
+                    .catch(() => null);
             }
         }
 
@@ -67,54 +75,61 @@ const getProfileByUsername = async (req, res, next) => {
         const userData = userDoc.data();
         const userId = userDoc.id;
 
-        // 2. Fetch Projects & Logs for Streak/Heatmap
-        const [projectsSnapshot, logsSnapshot] = await Promise.all([
-            collections.projects().where('uid', '==', userId).get(),
-            collections.logs().where('uid', '==', userId).get(),
-        ]);
+        const ghToken = getActiveGithubToken(userData) || process.env.GITHUB_PAT;
+        const resolveGithubCalendar = async () => {
+            if (!userData.githubUsername || !ghToken) return {};
+            const ghCalKey = `pub_gh_cal_${userData.githubUsername.toLowerCase()}`;
+            const cachedGhMap = await cache.getAsync(ghCalKey);
+            if (cachedGhMap) return cachedGhMap;
+
+            const ghMap = {};
+            try {
+                const ghSvc = new GitHubService(ghToken);
+                const ghContribs = await ghSvc.getContributions(userData.githubUsername, 365);
+                if (ghContribs?.weeks) {
+                    for (const w of ghContribs.weeks) {
+                        for (const d of w.contributionDays || []) {
+                            if (d.date && d.contributionCount > 0) {
+                                ghMap[d.date] = d.contributionCount;
+                            }
+                        }
+                    }
+                }
+                cache.set(ghCalKey, ghMap, 3600);
+            } catch {
+                return {};
+            }
+            return ghMap;
+        };
+
+        // 2. Fetch Firestore collections + GitHub + LeetCode/Codeforces calendars concurrently in one batch
+        const [projectsSnapshot, logsSnapshot, resumeDoc, endorsementsSnapshot, githubMap, externalSources] =
+            await Promise.all([
+                collections.projects().where('uid', '==', userId).get(),
+                collections.logs().where('uid', '==', userId).select('date', 'createdAt').get(),
+                collections
+                    .resumes()
+                    .doc(userId)
+                    .get()
+                    .catch(() => ({ exists: false })),
+                collections
+                    .endorsements()
+                    .where('toUid', '==', userId)
+                    .get()
+                    .catch(() => ({ docs: [] })),
+                resolveGithubCalendar(),
+                collectExternalLearningSources(userData, { logs: [] }),
+            ]);
 
         const allProjects = projectsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
         const nonForkProjects = allProjects.filter((p) => !p.isFork && !p.fork);
         const logs = logsSnapshot.docs.map((doc) => doc.data());
 
-        // Compute Learning & Coding Streak + live LeetCode/Codeforces calendars (kept separate from GitHub Project streak)
-        const {
-            logsMap,
-            leetcodeMap,
-            codeforcesMap,
-            learningCombinedMap,
-            learningStreaks,
-            leetcodeStats: leetCodeStats,
-            contestsCount,
-        } = await collectExternalLearningSources(userData, { logs });
-
-        // Fetch 365-day GitHub contribution map (cached 1h) for separated GitHub Project Streak
-        let githubMap = {};
-        const ghToken = getActiveGithubToken(userData) || process.env.GITHUB_PAT;
-        if (userData.githubUsername && ghToken) {
-            const ghCalKey = `pub_gh_cal_${userData.githubUsername.toLowerCase()}`;
-            const cachedGhMap = cache.get(ghCalKey);
-            if (cachedGhMap) {
-                githubMap = cachedGhMap;
-            } else {
-                try {
-                    const ghSvc = new GitHubService(ghToken);
-                    const ghContribs = await ghSvc.getContributions(userData.githubUsername, 365);
-                    if (ghContribs?.weeks) {
-                        for (const w of ghContribs.weeks) {
-                            for (const d of w.contributionDays || []) {
-                                if (d.date && d.contributionCount > 0) {
-                                    githubMap[d.date] = d.contributionCount;
-                                }
-                            }
-                        }
-                    }
-                    cache.set(ghCalKey, githubMap, 3600);
-                } catch {
-                    githubMap = {};
-                }
-            }
-        }
+        // Merge field-masked DevTrack learning logs with pre-fetched LeetCode & Codeforces calendars
+        const logsMap = logsToDailyMap(logs);
+        const { leetcodeMap, codeforcesMap, leetcodeStats: leetCodeStats, contestsCount } = externalSources;
+        const learningCombinedMap = mergeDailyMaps(logsMap, leetcodeMap, codeforcesMap);
+        const learningStreaks = computeStreaksFromDailyMap(learningCombinedMap);
 
         const githubStreaks = computeStreaksFromDailyMap(githubMap);
         const githubStreak = Object.keys(githubMap).length > 0 ? githubStreaks.currentStreak : userData.streak || 0;
@@ -251,8 +266,7 @@ const getProfileByUsername = async (req, res, next) => {
             resume: null,
         };
 
-        // Fetch Resume Data if exists
-        const resumeDoc = await collections.resumes().doc(userId).get();
+        // Hydrate Resume Data (already fetched in Wave 1 Promise.all)
         if (resumeDoc.exists) {
             const resumeData = resumeDoc.data();
 
@@ -279,12 +293,9 @@ const getProfileByUsername = async (req, res, next) => {
             };
         }
 
-        // Fetch Endorsements (Vouches)
-        const endorsementsSnapshot = await collections.endorsements().where('toUid', '==', userId).get();
+        // Hydrate Endorsements (already fetched in Wave 1; fetch endorser profiles concurrently)
         const endorsements = endorsementsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-
-        // Get unique fromUids to fetch their basic info (names/avatars)
-        const fromUids = [...new Set(endorsements.map((e) => e.fromUid))];
+        const fromUids = [...new Set(endorsements.map((e) => e.fromUid).filter(Boolean))];
         const endorsersInfo = {};
 
         if (fromUids.length > 0) {
@@ -293,12 +304,17 @@ const getProfileByUsername = async (req, res, next) => {
                 chunkedUids.push(fromUids.slice(i, i + 10));
             }
 
-            for (const chunk of chunkedUids) {
-                const endorsersSnapshot = await collections
-                    .users()
-                    .where(admin.firestore.FieldPath.documentId(), 'in', chunk)
-                    .get();
-                endorsersSnapshot.forEach((doc) => {
+            const endorserSnaps = await Promise.all(
+                chunkedUids.map((chunk) =>
+                    collections
+                        .users()
+                        .where(admin.firestore.FieldPath.documentId(), 'in', chunk)
+                        .select('name', 'avatarUrl', 'githubUsername')
+                        .get()
+                )
+            );
+            for (const snap of endorserSnaps) {
+                snap.forEach((doc) => {
                     const d = doc.data();
                     endorsersInfo[doc.id] = {
                         name: d.name,

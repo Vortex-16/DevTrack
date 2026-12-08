@@ -225,6 +225,7 @@ const syncUser = async (req, res, next) => {
             name: `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || null,
             avatarUrl: clerkUser.imageUrl || null,
             githubUsername: githubUsername,
+            githubUsernameLower: githubUsername ? githubUsername.trim().toLowerCase() : null,
             githubId: githubId,
             githubAccessToken: null,
             grantedGithubScopes: grantedGithubScopes || null,
@@ -291,6 +292,9 @@ const syncUser = async (req, res, next) => {
 
             const newUserData = {
                 ...userData,
+                ...(githubAccessUpdate || {}),
+                avatarUrl: githubAvatarUrl || userData.avatarUrl || null,
+                ...(githubAvatarUrl ? { githubAvatarUrl } : {}),
                 tier: TIERS.PRO,
                 tierExpiresAt: isPermanentPro ? null : proTrialExpiry,
                 isExemptFromDowngrade: Boolean(isPermanentPro),
@@ -299,15 +303,6 @@ const syncUser = async (req, res, next) => {
             };
 
             await userRef.set(newUserData, { merge: true });
-            if (githubAvatarUrl) {
-                await userRef.update({
-                    avatarUrl: githubAvatarUrl,
-                    githubAvatarUrl,
-                });
-            }
-            if (githubAccessUpdate) {
-                await userRef.update(githubAccessUpdate);
-            }
         }
 
         const updatedUser = await userRef.get();

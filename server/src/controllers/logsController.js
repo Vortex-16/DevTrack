@@ -195,9 +195,9 @@ const getStats = async (req, res, next) => {
     try {
         const { userId } = req.auth;
 
-        // Fetch user's logs and profile (for connected LeetCode / Codeforces calendars) in parallel
+        // Fetch user's field-masked logs and profile in parallel
         const [logsSnapshot, userDoc] = await Promise.all([
-            collections.logs().where('uid', '==', userId).get(),
+            collections.logs().where('uid', '==', userId).select('date', 'createdAt', 'tags').get(),
             collections
                 .users()
                 .doc(userId)
