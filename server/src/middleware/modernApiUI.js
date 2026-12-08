@@ -1,171 +1,287 @@
 /**
  * Modern API UI Middleware
- * Intercepts JSON responses and serves a beautiful, modern HTML interface
- * when the request comes from a web browser (accepts text/html).
+ * Intercepts JSON responses and serves a clean, minimal, responsive HTML view
+ * when a human visits a backend endpoint directly in a web browser (Accept: text/html).
  */
 
+const escapeHtml = (str) =>
+    String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
 const getHtmlTemplate = (req, data, statusCodeStr) => {
-    const jsonString = JSON.stringify(data, null, 2);
-    const endpoint = req.originalUrl;
-    const method = req.method;
+    const jsonString = escapeHtml(JSON.stringify(data, null, 2));
+    const endpoint = escapeHtml(req.originalUrl || '/');
+    const method = escapeHtml(req.method || 'GET');
+    const appUrl =
+        process.env.NODE_ENV === 'production'
+            ? 'https://devtrackweb.xyz'
+            : process.env.CLIENT_URL || 'https://devtrackweb.xyz';
+    const safeAppUrl = escapeHtml(appUrl);
+    const requestId = escapeHtml(req.id || req.headers['x-request-id'] || 'n/a');
+    const envName = escapeHtml(process.env.NODE_ENV || 'development');
 
-    // Determine status color
-    const statusClass = statusCodeStr.startsWith('2')
-        ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
+    const statusBadge = statusCodeStr.startsWith('2')
+        ? { bg: 'rgba(16, 185, 129, 0.12)', text: '#34d399', border: 'rgba(16, 185, 129, 0.28)' }
         : statusCodeStr.startsWith('4')
-          ? 'text-amber-400 bg-amber-400/10 border-amber-400/20'
+          ? { bg: 'rgba(245, 158, 11, 0.12)', text: '#fbbf24', border: 'rgba(245, 158, 11, 0.28)' }
           : statusCodeStr.startsWith('5')
-            ? 'text-rose-400 bg-rose-400/10 border-rose-400/20'
-            : 'text-blue-400 bg-blue-400/10 border-blue-400/20';
+            ? { bg: 'rgba(244, 63, 94, 0.12)', text: '#fb7185', border: 'rgba(244, 63, 94, 0.28)' }
+            : { bg: 'rgba(59, 130, 246, 0.12)', text: '#60a5fa', border: 'rgba(59, 130, 246, 0.28)' };
 
-    return `
-<!DOCTYPE html>
-<html lang="en" class="dark">
+    return `<!DOCTYPE html>
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DevTrack API | ${endpoint}</title>
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-    <script>hljs.highlightAll();</script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DevTrack API — ${endpoint}</title>
     <style>
         :root {
-            --color-background: #0f172a;
-            --color-surface: #1e293b;
-            --color-primary: #8b5cf6;
+            --bg: #09090b;
+            --surface: #111116;
+            --surface-2: #18181f;
+            --border: #27272a;
+            --text: #fafafa;
+            --muted: #a1a1aa;
+            --accent: #8b5cf6;
+            --accent-hover: #7c3aed;
         }
-        body { 
-            font-family: 'Inter', sans-serif; 
-            background-color: var(--color-background);
-            color: #cbd5e1;
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
         }
-        pre, code { font-family: 'JetBrains Mono', monospace; }
-        
-        /* Custom scrollbar */
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #475569; }
-        
-        /* Glassmorphism effects */
-        .glass-panel {
-            background: rgba(30, 41, 59, 0.7);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+        .wrap {
+            max-width: 920px;
+            margin: 0 auto;
+            padding: 28px 20px 48px;
         }
-        
-        .animated-bg {
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            z-index: -1;
-            background: radial-gradient(circle at 15% 50%, rgba(139, 92, 246, 0.15), transparent 25%),
-                        radial-gradient(circle at 85% 30%, rgba(56, 189, 248, 0.15), transparent 25%);
-            animation: pulse-bg 15s ease-in-out infinite alternate;
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 24px;
         }
-
-        @keyframes pulse-bg {
-            0% { transform: scale(1); }
-            100% { transform: scale(1.05); }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
         }
-        
-        /* hljs overrides for better blending */
-        .hljs { background: transparent !important; padding: 0 !important; }
+        .logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: var(--accent);
+            display: grid;
+            place-items: center;
+            font-weight: 800;
+            font-size: 16px;
+            color: #fff;
+        }
+        .title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+        .subtitle { font-size: 12px; color: var(--muted); }
+        .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .btn-ghost {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            transition: color 0.15s, border-color 0.15s;
+        }
+        .btn-ghost:hover { color: var(--text); border-color: #3f3f46; }
+        .btn-primary {
+            padding: 8px 16px;
+            border-radius: 8px;
+            background: var(--accent);
+            color: #fff;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.15s;
+        }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .notice {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 18px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+        .notice strong { color: var(--text); font-weight: 600; }
+        .notice a { color: #c4b5fd; text-decoration: none; font-weight: 600; }
+        .notice a:hover { text-decoration: underline; }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+        .card-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface-2);
+        }
+        .route {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+        .method {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: rgba(139, 92, 246, 0.15);
+            color: #c4b5fd;
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            letter-spacing: 0.04em;
+        }
+        .endpoint {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 13px;
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
+        .status {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: ${statusBadge.bg};
+            color: ${statusBadge.text};
+            border: 1px solid ${statusBadge.border};
+            white-space: nowrap;
+        }
+        .payload {
+            padding: 18px;
+            overflow-x: auto;
+            max-height: 62vh;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #e4e4e7;
+        }
+        .meta {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .meta-item {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+        }
+        .meta-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+        .meta-val {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        footer {
+            margin-top: 28px;
+            text-align: center;
+            font-size: 12px;
+            color: #71717a;
+        }
+        @media (max-width: 600px) {
+            .wrap { padding: 18px 14px 36px; }
+            .payload { padding: 14px; font-size: 12px; }
+        }
     </style>
 </head>
-<body class="min-h-screen antialiased">
-    <div class="animated-bg"></div>
-    
-    <div class="max-w-6xl mx-auto p-6 lg:p-12">
-        <header class="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
-                <div class="flex items-center gap-3 mb-2">
-                    <div class="w-10 h-10 rounded-xl bg-purple-600 flex items-center justify-center shadow-lg">
-                        <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                        </svg>
-                    </div>
-                    <h1 class="text-2xl font-bold text-white">
-                        DevTrack API
-                    </h1>
+<body>
+    <div class="wrap">
+        <header class="header">
+            <div class="brand">
+                <div class="logo">D</div>
+                <div>
+                    <div class="title">DevTrack API</div>
+                    <div class="subtitle">Live Backend Endpoint</div>
                 </div>
-                <p class="text-gray-400 text-sm">System & API Status Interface</p>
             </div>
-            
-            <div class="flex items-center gap-4">
-                <a href="${req.baseUrl || '/'}" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-800 transition-colors border border-transparent">
-                    API Root
-                </a>
-                <a href="http://localhost:5173" class="px-4 py-2 rounded-lg text-sm font-medium bg-white bg-opacity-10 hover:bg-opacity-20 text-white transition-colors border border-white border-opacity-10 backdrop-blur-sm">
-                    Open App
-                </a>
+            <div class="actions">
+                <a class="btn-ghost" href="/api/health">Health</a>
+                <a class="btn-primary" href="${safeAppUrl}">Go to devtrackweb.xyz &rarr;</a>
             </div>
         </header>
 
-        <main class="space-y-6">
-            <!-- Request Card -->
-            <div class="glass-panel rounded-2xl p-6 lg:p-8 shadow-2xl">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-                    <div class="flex items-center gap-3 overflow-hidden">
-                        <span class="px-3 py-1 text-xs font-bold rounded-md bg-blue-900 text-blue-300 border border-blue-700 uppercase tracking-widest">
-                            ${method}
-                        </span>
-                        <code class="text-sm text-gray-300 sm:text-base break-all bg-gray-900 px-3 py-1.5 rounded-md border border-gray-700">
-                            ${endpoint}
-                        </code>
-                    </div>
-                    <div class="flex items-center gap-2 px-4 py-1.5 rounded-full border ${statusClass} shadow-sm">
-                        <div class="w-2 h-2 rounded-full bg-current animate-pulse"></div>
-                        <span class="text-sm font-semibold tracking-wide">Status: ${statusCodeStr}</span>
-                    </div>
-                </div>
+        <div class="notice">
+            <span>You are viewing a <strong>backend API endpoint</strong>. For the full web app, use <a href="${safeAppUrl}">devtrackweb.xyz</a>.</span>
+        </div>
 
-                <!-- Payload Payload -->
-                <div class="relative group">
-                    <div class="absolute inset-x-0 top-0 bg-gray-900 rounded-t-xl border-b border-gray-700 z-10 h-10 flex items-center px-4">
-                        <div class="flex gap-1.5">
-                            <div class="w-3 h-3 rounded-full bg-gray-600"></div>
-                            <div class="w-3 h-3 rounded-full bg-gray-600"></div>
-                            <div class="w-3 h-3 rounded-full bg-gray-600"></div>
-                        </div>
-                        <span class="text-xs text-gray-400 font-mono ml-4 select-none">Response Payload</span>
-                    </div>
-                    <div class="bg-black bg-opacity-50 rounded-xl border border-gray-800 overflow-hidden shadow-inner pt-10">
-                        <pre><code class="language-json p-6 text-sm sm:text-base">${jsonString}</code></pre>
-                    </div>
+        <section class="card">
+            <div class="card-head">
+                <div class="route">
+                    <span class="method">${method}</span>
+                    <code class="endpoint">${endpoint}</code>
                 </div>
+                <span class="status">HTTP ${escapeHtml(statusCodeStr)}</span>
             </div>
-            
-            <!-- Metadata Footer -->
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div class="glass-panel rounded-xl p-4 flex flex-col items-center justify-center text-center">
-                    <span class="text-xs text-gray-500 uppercase tracking-wider mb-1">Time</span>
-                    <span class="text-sm font-medium text-gray-300">${new Date().toLocaleTimeString()}</span>
-                </div>
-                <div class="glass-panel rounded-xl p-4 flex flex-col items-center justify-center text-center">
-                    <span class="text-xs text-gray-500 uppercase tracking-wider mb-1">Engine</span>
-                    <span class="text-sm font-medium text-gray-300">Node.js Express</span>
-                </div>
-                <div class="glass-panel rounded-xl p-4 flex flex-col items-center justify-center text-center">
-                    <span class="text-xs text-gray-500 uppercase tracking-wider mb-1">Response Type</span>
-                    <span class="text-sm font-medium text-gray-300">application/json</span>
-                </div>
-                <div class="glass-panel rounded-xl p-4 flex flex-col items-center justify-center text-center">
-                    <span class="text-xs text-gray-500 uppercase tracking-wider mb-1">Environment</span>
-                    <span class="text-sm font-medium text-purple-400">${process.env.NODE_ENV || 'development'}</span>
-                </div>
+            <pre class="payload"><code>${jsonString}</code></pre>
+        </section>
+
+        <div class="meta">
+            <div class="meta-item">
+                <div class="meta-label">Environment</div>
+                <div class="meta-val">${envName}</div>
             </div>
-        </main>
-        
-        <footer class="mt-12 text-center text-gray-500 text-sm pb-8">
-            Powered by DevTrack Backend &copy; ${new Date().getFullYear()}
-        </footer>
+            <div class="meta-item">
+                <div class="meta-label">Content-Type</div>
+                <div class="meta-val">application/json</div>
+            </div>
+            <div class="meta-item">
+                <div class="meta-label">Request ID</div>
+                <div class="meta-val" title="${requestId}">${requestId}</div>
+            </div>
+            <div class="meta-item">
+                <div class="meta-label">Timestamp</div>
+                <div class="meta-val">${escapeHtml(new Date().toISOString())}</div>
+            </div>
+        </div>
+
+        <footer>DevTrack Backend &copy; ${new Date().getFullYear()}</footer>
     </div>
 </body>
-</html>
-    `;
+</html>`;
 };
 
 const modernApiUI = (req, res, next) => {
@@ -175,27 +291,18 @@ const modernApiUI = (req, res, next) => {
         return next();
     }
 
-    // Store original res.json
     const originalJson = res.json;
 
-    // Override res.json
     res.json = function (data) {
-        // Check if the request accepts HTML and doesn't explicitly prefer JSON
         const acceptsHtml = req.accepts('html', 'json') === 'html';
 
         if (acceptsHtml) {
-            // Restore original json method to prevent recursive loops if used later
             res.json = originalJson;
-
-            // Generate HTML
             const statusCode = res.statusCode || 200;
             const html = getHtmlTemplate(req, data, statusCode.toString());
-
-            // Send HTML response
             return res.status(statusCode).setHeader('Content-Type', 'text/html').send(html);
         }
 
-        // If not a browser request, proceed with normal JSON response
         return originalJson.call(this, data);
     };
 
