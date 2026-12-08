@@ -30,6 +30,7 @@ import { Github } from '../components/ui/BrandIcons';
 import ProfessionalLoader from '../components/ui/ProfessionalLoader';
 import Button from '../components/ui/Button';
 import { publicApi, preferencesApi, projectsApi, socialApi } from '../services/api';
+import ConsistencyHeatmap from '../components/profile/ConsistencyHeatmap';
 import ResumePaper from '../components/ResumePaper';
 import confetti from 'canvas-confetti';
 import { useUser } from '@clerk/clerk-react';
@@ -997,33 +998,34 @@ export default function PublicProfile() {
                 </div>
             </BentoCard>
 
-            {/* 2. STATS CARD */}
+            {/* 2. STATS CARD (Separated GitHub Project Streak vs. Learning & Coding Streak) */}
             <BentoCard className="md:col-span-4 lg:col-span-4" title="Developer Impact" icon={Trophy} delay={0.2}>
-                <div className="grid grid-cols-2 gap-4 h-full items-center py-2">
+                <div className="grid grid-cols-2 gap-3 h-full items-center py-1">
                     <div className="text-center group/stat p-3 rounded-2xl bg-white/[0.02] border border-white/5">
-                        <div className="text-3xl font-black text-white group-hover:text-[var(--accent)] transition-colors">
+                        <div className="text-2xl font-black text-white group-hover:text-[var(--accent)] transition-colors">
                             {profile.stats.totalProjects}
                         </div>
                         <div className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">Original Repos</div>
                     </div>
                     <div className="text-center group/stat p-3 rounded-2xl bg-white/[0.02] border border-white/5">
-                        <div className="text-3xl font-black text-white group-hover:text-[var(--accent)] transition-colors">
+                        <div className="text-2xl font-black text-white group-hover:text-[var(--accent)] transition-colors">
                             {profile.stats.totalCommits.toLocaleString()}
                         </div>
                         <div className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">Total Commits</div>
                     </div>
                     <div className="text-center group/stat p-3 rounded-2xl bg-white/[0.02] border border-white/5">
-                        <div className="text-3xl font-black text-orange-400 flex items-center justify-center gap-1">
-                            <Flame size={22} />
-                            {profile.stats.learningStreak || 0}
+                        <div className="text-2xl font-black text-blue-400 flex items-center justify-center gap-1">
+                            <Flame size={18} />
+                            {profile.stats.githubStreak || 0}
                         </div>
-                        <div className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">Day Streak</div>
+                        <div className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">GitHub Streak</div>
                     </div>
                     <div className="text-center group/stat p-3 rounded-2xl bg-white/[0.02] border border-white/5">
-                        <div className="text-3xl font-black text-emerald-400">
-                            {profile.stats.consistencyScore ?? 0}%
+                        <div className="text-2xl font-black text-orange-400 flex items-center justify-center gap-1">
+                            <Flame size={18} />
+                            {profile.stats.learningStreak || 0}
                         </div>
-                        <div className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">30d Consistency</div>
+                        <div className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">Learning Streak</div>
                     </div>
                 </div>
             </BentoCard>
@@ -1221,53 +1223,11 @@ export default function PublicProfile() {
                 </BentoCard>
             )}
 
-            {/* CONSISTENCY HEATMAP CARD */}
-            {Array.isArray(profile.heatmap) && profile.heatmap.length > 0 && (
-                <BentoCard
-                    className="md:col-span-12"
-                    title="Consistency & Activity (Last 12 Weeks)"
-                    icon={Activity}
-                    delay={0.55}
-                >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-                        <div className="flex items-center gap-4 text-xs text-gray-400">
-                            <span className="flex items-center gap-1.5 text-orange-400 font-semibold">
-                                <Flame size={14} /> {profile.stats.learningStreak || 0} day current streak
-                            </span>
-                            <span>•</span>
-                            <span className="text-emerald-400 font-semibold">
-                                {profile.stats.consistencyScore ?? 0}% 30-day consistency
-                            </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[10px] text-gray-500">
-                            <span>Less</span>
-                            <span className="w-2.5 h-2.5 rounded-sm bg-white/5 border border-white/5" />
-                            <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500/30" />
-                            <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500/60" />
-                            <span className="w-2.5 h-2.5 rounded-sm bg-emerald-400" />
-                            <span>More</span>
-                        </div>
-                    </div>
-                    <div className="grid grid-flow-col grid-rows-7 gap-1.5 overflow-x-auto pb-1">
-                        {profile.heatmap.map((cell) => {
-                            const level =
-                                cell.count === 0
-                                    ? 'bg-white/5 border border-white/5'
-                                    : cell.count === 1
-                                      ? 'bg-emerald-500/30 border border-emerald-500/20'
-                                      : cell.count <= 3
-                                        ? 'bg-emerald-500/60 border border-emerald-500/40'
-                                        : 'bg-emerald-400 border border-emerald-300';
-                            return (
-                                <div
-                                    key={cell.date}
-                                    title={`${cell.date}: ${cell.count} ${cell.count === 1 ? 'entry' : 'entries'}`}
-                                    className={`w-3.5 h-3.5 rounded-sm transition-transform hover:scale-125 ${level}`}
-                                />
-                            );
-                        })}
-                    </div>
-                </BentoCard>
+            {/* 12-MONTH MULTI-PLATFORM CONSISTENCY HEATMAP */}
+            {(profile.consistency || (Array.isArray(profile.heatmap) && profile.heatmap.length > 0)) && (
+                <div className="md:col-span-12">
+                    <ConsistencyHeatmap consistency={profile.consistency} fallbackHeatmap={profile.heatmap || []} />
+                </div>
             )}
 
             {/* 6. PROJECTS - FULL WIDTH GRID */}

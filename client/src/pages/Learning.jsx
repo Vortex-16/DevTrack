@@ -10,7 +10,7 @@ import { ReactLenis, useLenis } from 'lenis/react';
 import DatePicker from '../components/ui/DatePicker';
 import TimePicker from '../components/ui/TimePicker';
 import LeetCodeStats from '../components/learning/LeetCodeStats';
-import ConnectedProfilesCard from '../components/learning/ConnectedProfilesCard';
+import ConnectedProfilesStrip from '../components/learning/ConnectedProfilesStrip';
 import TopSkills from '../components/learning/TopSkills';
 import { formatDateDisplay, toIsoDateInput } from '../utils/dateUtils';
 
@@ -540,6 +540,9 @@ export default function Learning() {
                         </Button>
                     </div>
 
+                    {/* Compact Connected Tech Profiles Pill Strip */}
+                    <ConnectedProfilesStrip onProfilesChanged={() => fetchData()} />
+
                     {/* Stats Row - Full Width */}
                     <div className="flex md:grid md:grid-cols-3 gap-3 md:gap-4 overflow-x-auto md:overflow-visible pb-2 md:pb-0 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0 mb-4 flex-shrink-0">
                         <div className="flex-shrink-0 w-48 sm:w-auto">
@@ -554,7 +557,7 @@ export default function Learning() {
                         <div className="flex-shrink-0 w-48 sm:w-auto">
                             <StatCard
                                 icon={<Flame size={20} />}
-                                label="Current Streak"
+                                label="Learning & Coding Streak"
                                 value={stats.currentStreak || 0}
                                 color="cyan"
                                 delay={0.15}
@@ -683,11 +686,6 @@ export default function Learning() {
                                 {/* LeetCode Integration */}
                                 <div className="h-[250px] flex-shrink-0">
                                     <LeetCodeStats />
-                                </div>
-
-                                {/* Connected External Tech Profiles */}
-                                <div className="flex-shrink-0">
-                                    <ConnectedProfilesCard />
                                 </div>
 
                                 {/* Top Skills */}

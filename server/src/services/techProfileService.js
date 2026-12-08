@@ -311,12 +311,84 @@ function sanitizePublicTechProfiles(rawProfiles = []) {
     return safe;
 }
 
+/**
+ * Fetches public Codeforces submission & contest calendar via official JSON APIs.
+ * Cached for 6h and fails open on error/timeout.
+ */
+async function fetchCodeforcesCalendar(handle, fetchFn = global.fetch) {
+    if (!handle || !/^[A-Za-z0-9_.-]{1,40}$/.test(handle)) {
+        return { dailyMap: {}, contestsCount: 0 };
+    }
+
+    const cacheKey = `cf_calendar_${handle.toLowerCase()}`;
+    const cached = cache.get(cacheKey);
+    if (cached !== undefined) {
+        return cached;
+    }
+
+    if (typeof fetchFn !== 'function') {
+        return { dailyMap: {}, contestsCount: 0 };
+    }
+
+    const cutoffSec = Math.floor((Date.now() - 366 * 86400000) / 1000);
+    const dailyMap = {};
+    let contestsCount = 0;
+
+    try {
+        const statusUrl = `https://codeforces.com/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=1000`;
+        const ratingUrl = `https://codeforces.com/api/user.rating?handle=${encodeURIComponent(handle)}`;
+        const signal =
+            typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+                ? AbortSignal.timeout(CODEFORCES_TIMEOUT_MS)
+                : undefined;
+
+        const [statusRes, ratingRes] = await Promise.all([
+            fetchFn(statusUrl, {
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                ...(signal ? { signal } : {}),
+            }).catch(() => null),
+            fetchFn(ratingUrl, {
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                ...(signal ? { signal } : {}),
+            }).catch(() => null),
+        ]);
+
+        if (statusRes && statusRes.ok) {
+            const payload = await statusRes.json();
+            if (payload?.status === 'OK' && Array.isArray(payload.result)) {
+                for (const sub of payload.result) {
+                    if (!sub || typeof sub.creationTimeSeconds !== 'number') continue;
+                    if (sub.creationTimeSeconds < cutoffSec) continue;
+                    const dateKey = new Date(sub.creationTimeSeconds * 1000).toISOString().slice(0, 10);
+                    dailyMap[dateKey] = (dailyMap[dateKey] || 0) + 1;
+                }
+            }
+        }
+
+        if (ratingRes && ratingRes.ok) {
+            const payload = await ratingRes.json();
+            if (payload?.status === 'OK' && Array.isArray(payload.result)) {
+                contestsCount = payload.result.length;
+            }
+        }
+
+        const out = { dailyMap, contestsCount };
+        cache.set(cacheKey, out, CODEFORCES_CACHE_TTL_SEC);
+        return out;
+    } catch {
+        return { dailyMap: {}, contestsCount: 0 };
+    }
+}
+
 module.exports = {
     VALID_CATEGORIES,
     MAX_TECH_PROFILES,
     normalizeProfileUrl,
     extractHandleFromPath,
     fetchCodeforcesStats,
+    fetchCodeforcesCalendar,
     sanitizeAndHydrateTechProfiles,
     sanitizePublicTechProfiles,
 };
