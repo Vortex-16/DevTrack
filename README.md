@@ -378,9 +378,9 @@ VITE_FIREBASE_PROJECT_ID=your-project-id
 - **Firestore Cost Minimization**: Uses native `.count().get()` aggregations (charges 1 read per 1,000 docs) to keep operations well within the free tier.
 - **Frontend Code Splitting**: All authenticated pages use `React.lazy()` + `Suspense`, dropping initial JavaScript payload from **2.29 MB to < 150 KB**.
 
-### ⚡ Backend Load Test Benchmarks (`autocannon`)
+### ⚡ Load Test Benchmarks (`autocannon`)
 
-Executed locally against Express `/api/health` under **10 concurrent connections** for **5 seconds**:
+#### 1. Local Express API (`http://127.0.0.1/api/health` — 10 connections, 5s)
 
 | Metric             | Average           | Median (p50) | p97.5   | p99     | Max         |
 | :----------------- | :---------------- | :----------- | :------ | :------ | :---------- |
@@ -389,6 +389,17 @@ Executed locally against Express `/api/health` under **10 concurrent connections
 | **Throughput**     | **8.2 MB/s**      | 9.14 MB/s    | 10 MB/s | 10 MB/s | 10 MB/s     |
 
 - **Total Requests**: **33k requests** in `5.01s` (`41 MB` read), with `express-rate-limit` enforcing `2,000` 2xx responses cleanly before throttling burst excess (`429`).
+
+#### 2. Live Edge Deployment (`https://devtrackweb.xyz` — 10 connections, 5s)
+
+| Metric             | Average         | Median (p50) | p97.5    | p99      | Max       |
+| :----------------- | :-------------- | :----------- | :------- | :------- | :-------- |
+| **Latency**        | **56.27 ms**    | 51 ms        | 75 ms    | 412 ms   | 429 ms    |
+| **Requests / Sec** | **175.8 req/s** | 190          | 195      | 195      | 195 req/s |
+| **Throughput**     | **499 kB/s**    | 539 kB/s     | 553 kB/s | 553 kB/s | 553 kB/s  |
+
+- **Total Requests**: **889 requests** in `5.07s` (`2.49 MB` read).
+- **Render API Note**: `https://devtrack.onrender.com/api/health` timed out at `60.0s` (HTTP `000` / cold-sleep unreachable) during the live probe.
 
 ---
 

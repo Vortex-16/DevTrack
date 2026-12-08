@@ -9,7 +9,14 @@ const cache = require('../config/cache');
 const logger = require('../utils/logger');
 const { PLATFORM_STATS_FALLBACK } = require('../constants/appConstants');
 const { sanitizePublicTechProfiles } = require('../services/techProfileService');
-const leetCodeService = require('../services/leetCodeService');
+const {
+    collectExternalLearningSources,
+    mergeDailyMaps,
+    filterMapToTrailingDays,
+    computeStreaksFromDailyMap,
+} = require('../services/consistencyCalendarService');
+const GitHubService = require('../services/githubService');
+const { getActiveGithubToken } = require('../services/githubAccessService');
 const {
     gradePublicRepo,
     getGuestQuotaStatus,
@@ -68,64 +75,78 @@ const getProfileByUsername = async (req, res, next) => {
 
         const allProjects = projectsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
         const nonForkProjects = allProjects.filter((p) => !p.isFork && !p.fork);
+        const logs = logsSnapshot.docs.map((doc) => doc.data());
 
-        // Compute daily activity map (YYYY-MM-DD -> count) from learning logs
-        const activityMap = {};
-        const toDateKey = (val) => {
-            if (!val) return null;
-            const d = typeof val.toDate === 'function' ? val.toDate() : new Date(val);
-            if (Number.isNaN(d.getTime())) return null;
-            return d.toISOString().slice(0, 10);
-        };
+        // Compute Learning & Coding Streak + live LeetCode/Codeforces calendars (kept separate from GitHub Project streak)
+        const {
+            logsMap,
+            leetcodeMap,
+            codeforcesMap,
+            learningCombinedMap,
+            learningStreaks,
+            leetcodeStats,
+            contestsCount,
+        } = await collectExternalLearningSources(userData, { logs });
 
-        logsSnapshot.docs.forEach((doc) => {
-            const data = doc.data();
-            const key = toDateKey(data.date || data.createdAt);
-            if (key) {
-                activityMap[key] = (activityMap[key] || 0) + 1;
-            }
-        });
-
-        // Build 84-day (12-week) heatmap & compute streak + 30-day consistency
-        const today = new Date();
-        today.setUTCHours(0, 0, 0, 0);
-        const heatmap = [];
-        let activeDaysLast30 = 0;
-
-        for (let i = 83; i >= 0; i--) {
-            const d = new Date(today);
-            d.setUTCDate(today.getUTCDate() - i);
-            const dateKey = d.toISOString().slice(0, 10);
-            const count = activityMap[dateKey] || 0;
-            heatmap.push({ date: dateKey, count });
-            if (i < 30 && count > 0) {
-                activeDaysLast30++;
-            }
-        }
-
-        // Calculate consecutive day streak (allowing today or yesterday as start)
-        let learningStreak = 0;
-        const todayKey = today.toISOString().slice(0, 10);
-        const yesterday = new Date(today);
-        yesterday.setUTCDate(today.getUTCDate() - 1);
-        const yesterdayKey = yesterday.toISOString().slice(0, 10);
-
-        let checkOffset = activityMap[todayKey] > 0 ? 0 : activityMap[yesterdayKey] > 0 ? 1 : -1;
-        if (checkOffset >= 0) {
-            while (checkOffset < 365) {
-                const d = new Date(today);
-                d.setUTCDate(today.getUTCDate() - checkOffset);
-                const key = d.toISOString().slice(0, 10);
-                if (activityMap[key] > 0) {
-                    learningStreak++;
-                    checkOffset++;
-                } else {
-                    break;
+        // Fetch 365-day GitHub contribution map (cached 1h) for separated GitHub Project Streak
+        let githubMap = {};
+        const ghToken = getActiveGithubToken(userData) || process.env.GITHUB_PAT;
+        if (userData.githubUsername && ghToken) {
+            const ghCalKey = `pub_gh_cal_${userData.githubUsername.toLowerCase()}`;
+            const cachedGhMap = cache.get(ghCalKey);
+            if (cachedGhMap) {
+                githubMap = cachedGhMap;
+            } else {
+                try {
+                    const ghSvc = new GitHubService(ghToken);
+                    const ghContribs = await ghSvc.getContributions(userData.githubUsername, 365);
+                    if (ghContribs?.weeks) {
+                        for (const w of ghContribs.weeks) {
+                            for (const d of w.contributionDays || []) {
+                                if (d.date && d.contributionCount > 0) {
+                                    githubMap[d.date] = d.contributionCount;
+                                }
+                            }
+                        }
+                    }
+                    cache.set(ghCalKey, githubMap, 3600);
+                } catch {
+                    githubMap = {};
                 }
             }
         }
 
-        const consistencyScore = Math.min(100, Math.round((activeDaysLast30 / 30) * 100));
+        const githubStreaks = computeStreaksFromDailyMap(githubMap);
+        const githubStreak = Object.keys(githubMap).length > 0 ? githubStreaks.currentStreak : userData.streak || 0;
+        const learningStreak = learningStreaks.currentStreak;
+        const consistencyScore = learningStreaks.consistencyScore;
+
+        // Build backwards-compatible 84-day heatmap (learning + coding) + 365-day multi-source consistency
+        const today = new Date();
+        today.setUTCHours(0, 0, 0, 0);
+        const heatmap = [];
+        for (let i = 83; i >= 0; i--) {
+            const d = new Date(today);
+            d.setUTCDate(today.getUTCDate() - i);
+            const dateKey = d.toISOString().slice(0, 10);
+            heatmap.push({ date: dateKey, count: learningCombinedMap[dateKey] || 0 });
+        }
+
+        const consistencySources = {
+            all: filterMapToTrailingDays(mergeDailyMaps(githubMap, logsMap, leetcodeMap, codeforcesMap), 365, today),
+        };
+        if (Object.keys(githubMap).length > 0) {
+            consistencySources.github = filterMapToTrailingDays(githubMap, 365, today);
+        }
+        if (Object.keys(leetcodeMap).length > 0) {
+            consistencySources.leetcode = filterMapToTrailingDays(leetcodeMap, 365, today);
+        }
+        if (Object.keys(codeforcesMap).length > 0) {
+            consistencySources.codeforces = filterMapToTrailingDays(codeforcesMap, 365, today);
+        }
+        if (Object.keys(logsMap).length > 0) {
+            consistencySources.logs = filterMapToTrailingDays(logsMap, 365, today);
+        }
 
         // 3. Calculate/Get Verified Skills (if not already stored)
         let verifiedSkills = userData.verifiedSkills || [];
@@ -169,34 +190,11 @@ const getProfileByUsername = async (req, res, next) => {
                 .slice(0, 6);
         }
 
-        // 4. Sanitize Return Data
-        let leetCodeStats = userData.leetCodeSummary || null;
-        if (!leetCodeStats && userData.leetCodeUsername) {
-            const lcCacheKey = `pub_lc_${userData.leetCodeUsername.toLowerCase()}`;
-            const cachedLc = cache.get(lcCacheKey);
-            if (cachedLc) {
-                leetCodeStats = cachedLc;
-            } else {
-                try {
-                    const profileData = await leetCodeService.getUserPublicProfile(userData.leetCodeUsername);
-                    const ac = profileData?.matchedUser?.submitStats?.acSubmissionNum || [];
-                    leetCodeStats = {
-                        username: userData.leetCodeUsername,
-                        totalSolved: ac.find((s) => s.difficulty === 'All')?.count || 0,
-                        easySolved: ac.find((s) => s.difficulty === 'Easy')?.count || 0,
-                        mediumSolved: ac.find((s) => s.difficulty === 'Medium')?.count || 0,
-                        hardSolved: ac.find((s) => s.difficulty === 'Hard')?.count || 0,
-                        ranking: profileData?.matchedUser?.profile?.ranking || null,
-                        contestRating: Math.round(profileData?.userContestRanking?.rating || 0),
-                    };
-                    cache.set(lcCacheKey, leetCodeStats, 3600);
-                } catch {
-                    leetCodeStats = { username: userData.leetCodeUsername };
-                }
-            }
-        }
-
         const techProfiles = sanitizePublicTechProfiles(userData.techProfiles || []);
+        const platformsConnected =
+            (userData.githubUsername ? 1 : 0) +
+            (userData.leetCodeUsername ? 1 : 0) +
+            techProfiles.filter((p) => p.domain !== 'leetcode.com').length;
 
         const publicProfile = {
             id: userId,
@@ -214,10 +212,17 @@ const getProfileByUsername = async (req, res, next) => {
             stats: {
                 totalProjects: nonForkProjects.length,
                 totalCommits: allProjects.reduce((sum, p) => sum + (p.commits || 0), 0),
+                githubStreak,
                 learningStreak,
+                bestLearningStreak: learningStreaks.bestStreak,
                 consistencyScore,
             },
             heatmap,
+            consistency: {
+                platformsConnected,
+                contestsCount,
+                sources: consistencySources,
+            },
             verifiedSkills: publicPrefs.showSkills !== false ? verifiedSkills : [], // Hide if disabled
             projects: showcaseProjects.map((p) => ({
                 id: p.id,
