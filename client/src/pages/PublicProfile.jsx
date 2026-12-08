@@ -21,7 +21,6 @@ import {
     Loader2,
     ShieldCheck,
     Flame,
-    Activity,
     GripVertical,
     ChevronUp,
     ChevronDown,
