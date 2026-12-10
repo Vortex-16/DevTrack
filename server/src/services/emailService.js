@@ -56,9 +56,9 @@ class EmailService {
      * @param {Array}  [options.attachments] - Array of attachment objects
      * @returns {Promise<Object>} - Send result
      */
-    async sendEmail({ to, subject, html, from, attachments = [] }) {
+    async sendEmail({ to, subject, html, from, attachments = [], priority, headers, forceBrevo = false }) {
         try {
-            if (this.transporter) {
+            if (this.transporter && !(forceBrevo && this.apiKey)) {
                 try {
                     const mailOptions = {
                         from: from
@@ -67,6 +67,8 @@ class EmailService {
                         to,
                         subject,
                         html,
+                        ...(priority ? { priority } : {}),
+                        ...(headers ? { headers } : {}),
                         attachments: attachments.map((att) => ({
                             filename: att.filename,
                             content: att.content,
@@ -98,10 +100,16 @@ class EmailService {
                 htmlContent: html,
             };
 
+            if (headers && typeof headers === 'object') {
+                payload.headers = headers;
+            } else if (priority === 'high') {
+                payload.headers = { 'X-Priority': '1', Importance: 'high' };
+            }
+
             if (attachments.length > 0) {
                 payload.attachment = attachments.map((att) => ({
                     name: att.filename,
-                    content: att.content, // base64 string
+                    content: Buffer.isBuffer(att.content) ? att.content.toString('base64') : att.content,
                 }));
             }
 

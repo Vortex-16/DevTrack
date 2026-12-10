@@ -2,7 +2,7 @@
 
 > AI-powered developer analytics platform that tracks GitHub velocity, maps learning consistency, analyzes engineering DNA, and ships automated growth intelligence.
 >
-> **Live Web App:** [https://devtrackweb.xyz](https://devtrackweb.xyz) • **API Status:** [https://devtrack.onrender.com/api/health](https://devtrack.onrender.com/api/health) • **Project Brief:** [docs/DevTrack_Briefing.md](docs/DevTrack_Briefing.md)
+> **Live Web App:** [https://devtrackweb.xyz](https://devtrackweb.xyz) • **API Status:** [https://devtrack-api.onrender.com/api/health](https://devtrack-api.onrender.com/api/health) • **Project Brief:** [docs/DevTrack_Briefing.md](docs/DevTrack_Briefing.md)
 
 ---
 
@@ -382,24 +382,23 @@ VITE_FIREBASE_PROJECT_ID=your-project-id
 
 #### 1. Local Express API (`http://127.0.0.1/api/health` — 10 connections, 5s)
 
-| Metric             | Average           | Median (p50) | p97.5   | p99     | Max         |
-| :----------------- | :---------------- | :----------- | :------ | :------ | :---------- |
-| **Latency**        | **1.05 ms**       | 1 ms         | 4 ms    | 5 ms    | 47 ms       |
-| **Requests / Sec** | **6,525.8 req/s** | 7,271        | 7,959   | 7,959   | 7,959 req/s |
-| **Throughput**     | **8.2 MB/s**      | 9.14 MB/s    | 10 MB/s | 10 MB/s | 10 MB/s     |
+| Metric             | Average           | Median (p50) | p97.5     | p99       | Max          |
+| :----------------- | :---------------- | :----------- | :-------- | :-------- | :----------- |
+| **Latency**        | **0.46 ms**       | 0 ms         | 3 ms      | 5 ms      | 63 ms        |
+| **Requests / Sec** | **9,082.6 req/s** | 10,151       | 13,399    | 13,399    | 13,399 req/s |
+| **Throughput**     | **11.4 MB/s**     | 12.8 MB/s    | 16.8 MB/s | 16.8 MB/s | 16.8 MB/s    |
 
-- **Total Requests**: **33k requests** in `5.01s` (`41 MB` read), with `express-rate-limit` enforcing `2,000` 2xx responses cleanly before throttling burst excess (`429`).
+- **Total Requests**: **45k requests** in `5.01s` (`57.1 MB` read), with `express-rate-limit` enforcing `2,000` 2xx responses cleanly before throttling burst excess (`429`).
 
-#### 2. Live Edge Deployment (`https://devtrackweb.xyz` — 10 connections, 5s)
+#### 2. Live Render API (`https://devtrack-api.onrender.com/api/health` — 10 connections, 5s)
 
-| Metric             | Average         | Median (p50) | p97.5    | p99      | Max       |
-| :----------------- | :-------------- | :----------- | :------- | :------- | :-------- |
-| **Latency**        | **56.27 ms**    | 51 ms        | 75 ms    | 412 ms   | 429 ms    |
-| **Requests / Sec** | **175.8 req/s** | 190          | 195      | 195      | 195 req/s |
-| **Throughput**     | **499 kB/s**    | 539 kB/s     | 553 kB/s | 553 kB/s | 553 kB/s  |
+| Metric             | Average        | Median (p50) | p97.5     | p99       | Max       |
+| :----------------- | :------------- | :----------- | :-------- | :-------- | :-------- |
+| **Latency**        | **398.34 ms**  | 368 ms       | 837 ms    | 883 ms    | 956 ms    |
+| **Requests / Sec** | **24.2 req/s** | 27           | 28        | 28        | 28 req/s  |
+| **Throughput**     | **35.8 kB/s**  | 39.9 kB/s    | 41.4 kB/s | 41.4 kB/s | 41.4 kB/s |
 
-- **Total Requests**: **889 requests** in `5.07s` (`2.49 MB` read).
-- **Render API Note**: `https://devtrack.onrender.com/api/health` timed out at `60.0s` (HTTP `000` / cold-sleep unreachable) during the live probe.
+- **Total Requests**: **131 requests** in `5.07s` (`179 kB` read).
 
 ---
 
