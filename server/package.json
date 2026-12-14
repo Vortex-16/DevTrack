@@ -41,7 +41,7 @@
         "multer": "^2.5.0",
         "node-cache": "^5.1.2",
         "node-cron": "^4.6.0",
-        "nodemailer": "^10.6.2",
+        "nodemailer": "^10.6.6",
         "octokit": "^5.0.7",
         "pdfkit": "^0.17.2",
         "stripe": "^23.2.0"
