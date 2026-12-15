@@ -15,42 +15,42 @@ test('monthly quota reset and TTL use UTC when the server timezone is IST', asyn
     };
     const originalUsers = collections.users;
 
-    process.env.TZ = 'Asia/Kolkata';
-    assert.equal(new originalDate().getTimezoneOffset(), -330);
-    const fixedNow = new originalDate('2026-12-31T18:00:00.000Z');
-    class FixedDate extends originalDate {
-        constructor(...args) {
-            if (args.length === 0) {
-                super(fixedNow.getTime());
-            } else {
-                super(...args);
+    try {
+        process.env.TZ = 'Asia/Kolkata';
+        assert.equal(new originalDate().getTimezoneOffset(), -330);
+        const fixedNow = new originalDate('2026-12-31T18:00:00.000Z');
+        class FixedDate extends originalDate {
+            constructor(...args) {
+                if (args.length === 0) {
+                    super(fixedNow.getTime());
+                } else {
+                    super(...args);
+                }
+            }
+
+            static now() {
+                return fixedNow.getTime();
             }
         }
 
-        static now() {
-            return fixedNow.getTime();
-        }
-    }
-
-    global.Date = FixedDate;
-    cache.get = () => undefined;
-    cache.set = () => {};
-    cache.getAsync = async () => 0;
-    let monthlyTTL;
-    cache.incr = async (_key, ttl) => {
-        monthlyTTL = ttl;
-        return 1;
-    };
-    collections.users = () => ({
-        doc: () => ({
-            get: async () => ({
-                exists: true,
-                data: () => ({ tier: 'free' }),
+        global.Date = FixedDate;
+        cache.get = () => undefined;
+        cache.set = () => {};
+        cache.getAsync = async () => 0;
+        let monthlyTTL;
+        cache.incr = async (_key, ttl) => {
+            monthlyTTL = ttl;
+            return 1;
+        };
+        collections.users = () => ({
+            doc: () => ({
+                get: async () => ({
+                    exists: true,
+                    data: () => ({ tier: 'free' }),
+                }),
             }),
-        }),
-    });
+        });
 
-    try {
         const { usage } = await quotaService.getUsageSummary('quota-window-test');
         assert.equal(usage.pdf_report.resetAt, '2027-01-01T00:00:00.000Z');
 
