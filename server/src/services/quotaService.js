@@ -61,7 +61,7 @@ function _ttlForWindow(window) {
             return Math.ceil((endOfDay - now) / 1000) + 1;
         }
         case QUOTA_WINDOWS.MONTH: {
-            const endOfMonth = new Date(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+            const endOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
             return Math.ceil((endOfMonth - now) / 1000);
         }
         case QUOTA_WINDOWS.LIFETIME:
@@ -84,7 +84,7 @@ function _resetAt(window) {
             return tomorrow.toISOString();
         }
         case QUOTA_WINDOWS.MONTH: {
-            const nextMonth = new Date(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+            const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
             return nextMonth.toISOString();
         }
         case QUOTA_WINDOWS.LIFETIME:
