@@ -28,7 +28,7 @@
         "@getbrevo/brevo": "^6.2.0",
         "@google-cloud/firestore": "^9.4.1",
         "@google/generative-ai": "^0.24.1",
-        "cloudinary": "^2.8.0",
+        "cloudinary": "^2.11.0",
         "cors": "^2.8.6",
         "dotenv": "^16.4.5",
         "express": "^5.3.0",
