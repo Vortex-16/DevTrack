@@ -174,8 +174,15 @@ const sanitizeRequest = (req, res, next) => {
 
         if (hasQuery) {
             const sanitizedQuery = sanitizeObject(req.query, { maxLength: 500 });
-            Object.keys(req.query).forEach((key) => delete req.query[key]);
-            Object.assign(req.query, sanitizedQuery);
+            // Express 5 exposes req.query as a getter that re-parses the URL on every
+            // access, so mutating it in place is a silent no-op. Shadow it with the
+            // sanitized copy so downstream handlers actually receive the clean values.
+            Object.defineProperty(req, 'query', {
+                value: sanitizedQuery,
+                writable: true,
+                configurable: true,
+                enumerable: true,
+            });
         }
 
         // Params are URL-decoded by Express — sanitize to prevent path traversal attempts
