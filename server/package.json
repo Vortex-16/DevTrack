@@ -22,7 +22,7 @@
         "consistency"
     ],
     "author": "Vortex-16",
-    "license": "MIT",
+    "license": "PolyForm-Noncommercial-1.0.0",
     "dependencies": {
         "@clerk/clerk-sdk-node": "^5.0.0",
         "@getbrevo/brevo": "^6.2.0",
