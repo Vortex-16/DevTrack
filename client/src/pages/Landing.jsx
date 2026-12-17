@@ -37,8 +37,8 @@ const teamMembers = [
     {
         name: 'Vikash Gupta',
         github: 'Vortex-16',
-        role: 'Full Stack & AI Architect',
-        bio: 'Core architecture, real-time sync engine, and Gemini AI integration.',
+        role: 'Lead Architect',
+        bio: 'Core architecture, real-time sync engine, and AI intelligence pipelines.',
     },
     {
         name: 'Ayush Chowdhury',
