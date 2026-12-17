@@ -470,4 +470,11 @@ Thanks to everyone who has contributed to DevTrack!
 
 ## 📄 License
 
-DevTrack is open-source software licensed under the **[MIT License](LICENSE)**.
+DevTrack is licensed under the **[PolyForm Noncommercial License 1.0.0](LICENSE)**.
+
+Allows non-commercial use, modification, and redistribution under its terms:
+
+- **Personal use:** Yes
+- **Commercial use:** No
+- **Modify the code:** Yes
+- **Redistribute copies:** Yes, non-commercially
