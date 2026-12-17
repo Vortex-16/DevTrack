@@ -447,9 +447,15 @@ Every push or pull request to `main` automatically triggers our DevSecOps workfl
 
 Developed with ❤️ by **Alpha Coders**:
 
-- **Vikash Gupta** ([@Vortex-16](https://github.com/Vortex-16)) — _Full Stack & AI Architect_
+- **Vikash Gupta** ([@Vortex-16](https://github.com/Vortex-16)) — _Lead Architect_
 - **Ayush Chowdhury** ([@AyushChowdhuryCSE](https://github.com/AyushChowdhuryCSE)) — _Product & Developer Workflows_
 - **Rajdeep Das** ([@yourajdeep](https://github.com/yourajdeep)) — _UI/UX & Design Systems_
+
+### 🤝 Contributors
+
+Thanks to everyone who has contributed to DevTrack!
+
+[![Contributors](https://contrib.rocks/image?repo=Vortex-16/DevTrack)](https://github.com/Vortex-16/DevTrack/graphs/contributors)
 
 ---
 
