@@ -6,6 +6,14 @@
 
 ---
 
+## 🎬 Product Demo
+
+> **45-second walkthrough** covering unified GitHub + coding platform consistency, AI repository audits, smart project suggestions, and weekly growth briefs.
+>
+> ▶ **[Watch `demo.mp4`](https://github.com/Vortex-16/DevTrack/blob/main/client/public/demo.mp4)** • **[Direct Stream / Raw](https://raw.githubusercontent.com/Vortex-16/DevTrack/main/client/public/demo.mp4)**
+
+---
+
 ## 📑 Table of Contents
 
 1. [Tech Stack](#-tech-stack)
