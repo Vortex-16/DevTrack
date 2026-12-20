@@ -45,6 +45,7 @@ import SavedIdeasModal from '../components/projects/SavedIdeasModal';
 import ReadmeGeneratorModal from '../components/projects/ReadmeGeneratorModal';
 import PixelTransition from '../components/ui/PixelTransition';
 import Skeleton, { SkeletonCard } from '../components/ui/Skeleton';
+import QuickHelpTip from '../components/common/QuickHelpTip';
 import { useGitHubScopes } from '../hooks/useGitHubScopes';
 import GitHubPermissionModal from '../components/auth/GitHubPermissionModal';
 
@@ -2185,6 +2186,11 @@ export default function Projects() {
                             </Button>
                         </div>
                     </div>
+
+                    <QuickHelpTip
+                        id="projects"
+                        text="Sync GitHub repos to track commits & traffic, run Analyze on any project for AI & security audits, or open Get Ideas for skill-matched builds."
+                    />
 
                     {/* Mobile buttons row - scrollable */}
                     <div className="md:hidden flex gap-3 overflow-x-auto pb-3 scrollbar-hide -mx-4 px-4 flex-shrink-0">

@@ -1,8 +1,8 @@
 import { logsApi, projectsApi, githubApi } from '../services/api';
 import Calendar from '../components/dashboard/Calendar';
 import { useState, useEffect, useRef } from 'react';
-import AppDownloadPopup from '../components/AppDownloadPopup';
 import { Link } from 'react-router-dom';
+import QuickHelpTip from '../components/common/QuickHelpTip';
 import PixelTransition from '../components/ui/PixelTransition';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useUser } from '@clerk/clerk-react';
@@ -1047,6 +1047,12 @@ export default function Dashboard() {
                         </div>
                     </div>
 
+                    <QuickHelpTip
+                        id="dashboard"
+                        text="Sync GitHub in Projects, connect LeetCode or coding profiles in Learning, and track your unified streak here."
+                        actionLabel="User Guide"
+                    />
+
                     {/* Empty State */}
                     <AnimatePresence>
                         {hasNoData && (
@@ -1171,7 +1177,6 @@ export default function Dashboard() {
                         </div>
                     )}
                 </div>
-                <AppDownloadPopup />
             </motion.div>
         </PixelTransition>
     );

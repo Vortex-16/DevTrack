@@ -1,130 +1,227 @@
 import { motion } from 'framer-motion';
-import { BookOpen, BarChart3, Bot, Bell, Shield, Zap, ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import {
+    LayoutDashboard,
+    FolderGit2,
+    BookOpen,
+    Compass,
+    Bot,
+    ShieldCheck,
+    Globe,
+    Smartphone,
+    ArrowLeft,
+    ArrowUpRight,
+    RotateCcw,
+} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
+
+const GUIDE_SECTIONS = [
+    {
+        title: '1. Dashboard & Daily Overview',
+        icon: LayoutDashboard,
+        route: '/dashboard',
+        routeLabel: 'Open Dashboard',
+        summary: 'Your central snapshot combining GitHub activity, learning consistency, tasks, and quick actions.',
+        steps: [
+            'View separated Project Streak (GitHub commits) and Learning Streak (study logs + coding platforms).',
+            'Inspect your recent activity feed, active project cards, and quick daily trivia.',
+            'Click View Public Profile in the header anytime to preview what recruiters or peers see.',
+        ],
+    },
+    {
+        title: '2. Projects, Traffic & Repo Grader',
+        icon: FolderGit2,
+        route: '/projects',
+        routeLabel: 'Open Projects',
+        summary: 'Manage synced GitHub repositories, inspect traffic, discover project ideas, and run code audits.',
+        steps: [
+            'Click Sync GitHub to import repositories, commit counts, open issues, and language breakdowns.',
+            'Run Analyze on any repository for AI architecture feedback, CVE dependency scans, and next concrete tasks.',
+            'Use Get Ideas for personalized project suggestions matched to your tech stack and DSA history, or grade any public repo at /repo-grader.',
+        ],
+    },
+    {
+        title: '3. Learning, LeetCode & Tech Profiles',
+        icon: BookOpen,
+        route: '/learning',
+        routeLabel: 'Open Learning',
+        summary: 'Track daily learning hours alongside your problem-solving and engineering profiles.',
+        steps: [
+            'Click Add Entry to log courses, documentation sessions, bugs fixed, or articles read.',
+            'Enter your LeetCode username to pull live Easy/Medium/Hard solved stats and contribution calendar days.',
+            'Add external profile URLs (Codeforces, GeeksforGeeks, Striver TUF, Kaggle, CodeChef, etc.) in Connected Tech Profiles to merge streaks without double-counting.',
+        ],
+    },
+    {
+        title: '4. Roadmaps & Domain Discovery',
+        icon: Compass,
+        route: '/roadmap',
+        routeLabel: 'Open Roadmaps',
+        summary: 'Follow structured developer learning paths or discover which software engineering track suits you.',
+        steps: [
+            'Switch between curated roadmaps (Fullstack, AI/ML, Cybersecurity, DSA/CP, DevOps, Mobile) and track completion milestones.',
+            'Unsure which specialization fits best? Open Domain Discovery to explore stacks interactively and get a confidence-scored recommendation.',
+        ],
+    },
+    {
+        title: '5. AI Assistant & Weekly Briefs',
+        icon: Bot,
+        route: '/chat',
+        routeLabel: 'Open AI Chat',
+        summary: 'Context-aware technical mentor and automated weekly progress digests.',
+        steps: [
+            'Ask coding, architecture, or debugging questions in AI Chat with context from your synced repos and learning logs.',
+            'Open Notification Settings from the sidebar to schedule automated weekly PDF progress reports delivered in your local timezone.',
+            'Choose Adaptive daily reminders (learned from your coding hours) or a Fixed Time alert to protect your streak.',
+        ],
+    },
+    {
+        title: '6. Public Profile, Mobile PWA & Security',
+        icon: ShieldCheck,
+        route: '/showcase',
+        routeLabel: 'Open Showcase',
+        summary: 'Share verified proof of work, install DevTrack on mobile, and keep your tokens protected.',
+        steps: [
+            'Share your devtrackweb.xyz/u/<username> profile featuring unified streaks, connected tech profiles, and your DevTrack README badge.',
+            'Install DevTrack directly on Android (Chrome menu -> Install app) or iOS (Safari Share -> Add to Home Screen) as a Mobile PWA.',
+            'GitHub OAuth tokens are encrypted at rest with AES-256-GCM; DevTrack never stores proprietary repository source code.',
+        ],
+    },
+];
 
 const UserGuide = () => {
     const { isSignedIn } = useUser();
-    const sections = [
-        {
-            title: 'Getting Started',
-            icon: <Zap className="w-6 h-6 text-cyan-400" />,
-            content:
-                "Welcome to DevTrack! To begin, connect your GitHub account. DevTrack requests read-only access to your public data by default. To unlock advanced traffic stats (clones and views), you can temporarily elevate your permissions using the 'Locked' badge on your dashboard.",
-            color: 'cyan',
-        },
-        {
-            title: 'Analytics & Traffic',
-            icon: <BarChart3 className="w-6 h-6 text-purple-400" />,
-            content:
-                "The Projects dashboard gives you a real-time view of your repository health. You can track stars, forks, issues, and traffic. If your traffic stats show as 'Locked', click the badge to grant DevTrack the required GitHub 'repo' scope. We only hold this elevated access for a maximum of 7 days before automatically discarding it.",
-            color: 'purple',
-        },
-        {
-            title: 'AI Insights & Mentorship',
-            icon: <Bot className="w-6 h-6 text-blue-400" />,
-            content:
-                'DevTrack integrates advanced AI (powered by Gemini/Groq) to analyze your code and commit history. On any project card, you can view AI-generated insights regarding architecture maturity, code quality, and security vulnerabilities. Our AI is configured to understand your specific tech stack.',
-            color: 'blue',
-        },
-        {
-            title: 'Automated PDF Reports',
-            icon: <BookOpen className="w-6 h-6 text-emerald-400" />,
-            content:
-                'Showcase your progress with automated weekly PDF reports. Configure your preferred delivery time in Settings > Notifications. The report provides a comprehensive summary of your commits, streak calendar, and project milestones.',
-            color: 'emerald',
-        },
-        {
-            title: 'Smart Notifications',
-            icon: <Bell className="w-6 h-6 text-pink-400" />,
-            content:
-                "Never break your streak. DevTrack's smart notification system learns your coding habits. Choose between 'Adaptive' reminders (which ping you at the same time you coded yesterday) or a 'Fixed Time' daily schedule.",
-            color: 'pink',
-        },
-        {
-            title: 'Security & Privacy',
-            icon: <Shield className="w-6 h-6 text-orange-400" />,
-            content:
-                'Your data security is our top priority. DevTrack encrypts all GitHub OAuth tokens at rest using AES-256-GCM. We never store your passwords, as all authentication is handled securely via Clerk.',
-            color: 'orange',
-        },
-    ];
+    const navigate = useNavigate();
 
-    const gradients = {
-        cyan: 'from-cyan-500/20 via-cyan-500/5 to-transparent',
-        purple: 'from-purple-500/20 via-purple-500/5 to-transparent',
-        blue: 'from-blue-500/20 via-blue-500/5 to-transparent',
-        emerald: 'from-emerald-500/20 via-emerald-500/5 to-transparent',
-        pink: 'from-pink-500/20 via-pink-500/5 to-transparent',
-        orange: 'from-orange-500/20 via-orange-500/5 to-transparent',
-    };
-
-    const borders = {
-        cyan: 'border-cyan-500/30',
-        purple: 'border-purple-500/30',
-        blue: 'border-blue-500/30',
-        emerald: 'border-emerald-500/30',
-        pink: 'border-pink-500/30',
-        orange: 'border-orange-500/30',
+    const handleRestartTour = () => {
+        localStorage.removeItem('devtrack_onboarding_completed');
+        window.dispatchEvent(new Event('devtrack:restart-tour'));
+        if (!isSignedIn) {
+            navigate('/');
+        } else {
+            navigate('/dashboard');
+        }
     };
 
     return (
-        <div className="text-slate-300 py-4 px-4">
-            <div className="max-w-4xl mx-auto">
-                <Link
-                    to={isSignedIn ? '/dashboard' : '/'}
-                    className="inline-flex items-center gap-2 text-cyan-400 hover:text-cyan-300 transition-colors mb-8"
-                >
-                    <ArrowLeft size={20} />
-                    <span>{isSignedIn ? 'Back to Dashboard' : 'Back to Home'}</span>
-                </Link>
+        <div className="text-zinc-300 py-4 px-2 sm:px-4">
+            <div className="max-w-5xl mx-auto">
+                <div className="flex flex-wrap items-center justify-between gap-4 mb-10">
+                    <Link
+                        to={isSignedIn ? '/dashboard' : '/'}
+                        className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors"
+                    >
+                        <ArrowLeft size={16} />
+                        <span>{isSignedIn ? 'Back to Dashboard' : 'Back to Home'}</span>
+                    </Link>
 
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                    className="text-center mb-16"
-                >
-                    <h1 className="text-4xl md:text-5xl font-black text-white mb-6">
-                        DevTrack{' '}
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
-                            User Guide
-                        </span>
-                    </h1>
-                    <p className="text-lg text-slate-400 max-w-2xl mx-auto">
-                        Everything you need to know to master your developer workflow, track your progress, and leverage
-                        AI insights.
-                    </p>
-                </motion.div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {sections.map((section, index) => (
-                        <motion.div
-                            key={index}
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.5, delay: index * 0.1 }}
-                            className={`p-6 md:p-8 rounded-2xl bg-gradient-to-br ${gradients[section.color]} border ${borders[section.color]} backdrop-blur-xl hover:scale-[1.02] transition-transform duration-300`}
+                    <div className="flex items-center gap-2.5">
+                        {isSignedIn && (
+                            <button
+                                type="button"
+                                onClick={handleRestartTour}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition-colors"
+                            >
+                                <RotateCcw size={13} className="text-blue-400" />
+                                Restart Guided Tour
+                            </button>
+                        )}
+                        <Link
+                            to="/?install=pwa"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition-colors"
                         >
-                            <div className="flex items-center gap-4 mb-4">
-                                <div className="p-3 bg-slate-900/50 rounded-xl border border-white/5">
-                                    {section.icon}
-                                </div>
-                                <h3 className="text-xl font-bold text-white">{section.title}</h3>
-                            </div>
-                            <p className="text-slate-400 leading-relaxed">{section.content}</p>
-                        </motion.div>
-                    ))}
+                            <Smartphone size={13} className="text-emerald-400" />
+                            Install Mobile PWA
+                        </Link>
+                    </div>
                 </div>
 
                 <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.8 }}
-                    className="mt-16 text-center text-sm text-slate-500"
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.35 }}
+                    className="mb-12"
                 >
-                    <p>Still have questions? Reach out to us on our Discord community.</p>
+                    <span className="font-mono text-xs font-semibold uppercase tracking-wider text-blue-400">
+                        Documentation
+                    </span>
+                    <h1 className="text-3xl md:text-4xl font-bold text-white tracking-tight mt-2 mb-3">
+                        DevTrack Developer Guide
+                    </h1>
+                    <p className="text-sm md:text-base text-zinc-400 max-w-2xl leading-relaxed">
+                        A clear, step-by-step reference for every module in DevTrack — from syncing GitHub projects and
+                        LeetCode streaks to generating AI audits and sharing your public developer profile.
+                    </p>
                 </motion.div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {GUIDE_SECTIONS.map((section, index) => {
+                        const Icon = section.icon;
+                        return (
+                            <motion.div
+                                key={section.title}
+                                initial={{ opacity: 0, y: 14 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.3, delay: index * 0.05 }}
+                                className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-950 p-6 hover:border-zinc-700 transition-colors"
+                            >
+                                <div>
+                                    <div className="flex items-start justify-between gap-3 mb-3">
+                                        <div className="flex items-center gap-3">
+                                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-blue-400">
+                                                <Icon size={18} />
+                                            </div>
+                                            <h2 className="text-base font-semibold text-white">{section.title}</h2>
+                                        </div>
+                                    </div>
+
+                                    <p className="text-xs text-zinc-400 leading-relaxed mb-4">{section.summary}</p>
+
+                                    <ul className="space-y-2 mb-5">
+                                        {section.steps.map((step, i) => (
+                                            <li
+                                                key={i}
+                                                className="flex items-start gap-2.5 text-xs text-zinc-300 leading-relaxed"
+                                            >
+                                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
+                                                <span>{step}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+
+                                <div className="pt-3 border-t border-zinc-900 flex items-center justify-between">
+                                    <Link
+                                        to={section.route}
+                                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors"
+                                    >
+                                        {section.routeLabel}
+                                        <ArrowUpRight size={14} />
+                                    </Link>
+                                </div>
+                            </motion.div>
+                        );
+                    })}
+                </div>
+
+                <div className="mt-10 rounded-xl border border-zinc-800 bg-zinc-950 px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-zinc-400">
+                    <div className="flex items-center gap-2.5">
+                        <Globe size={15} className="text-zinc-400 shrink-0" />
+                        <span>
+                            Need keyboard navigation? Press{' '}
+                            <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200">
+                                Ctrl + K
+                            </kbd>{' '}
+                            anywhere to open the Command Palette.
+                        </span>
+                    </div>
+                    <Link
+                        to="/privacy"
+                        className="font-medium text-zinc-300 hover:text-white transition-colors whitespace-nowrap"
+                    >
+                        Privacy Policy
+                    </Link>
+                </div>
             </div>
         </div>
     );

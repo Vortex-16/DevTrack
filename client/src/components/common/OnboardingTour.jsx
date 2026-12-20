@@ -1,30 +1,49 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
+import { LayoutDashboard, FolderGit2, BookOpen, Compass, Bot, Globe, ArrowLeft, ArrowRight, Check } from 'lucide-react';
 
 const TOUR_STEPS = [
     {
-        title: '👋 Welcome to DevTrack!',
-        content: 'DevTrack connects your learning logs, GitHub projects, and AI insights to map your growth.',
-        actionText: 'Next: GitHub Sync',
+        title: 'Dashboard Overview',
+        icon: LayoutDashboard,
+        content:
+            'Your central command view. Monitor daily commit streaks, learning sessions, active tasks, and launch your public developer profile.',
         path: '/dashboard',
     },
     {
-        title: '🐙 Connect GitHub',
-        content: 'Sync your repositories to track commits, clone count traffic, and generate automated AI project reports.',
-        actionText: 'Next: AI Assistant',
+        title: 'Projects & Repo Audits',
+        icon: FolderGit2,
+        content:
+            'Sync GitHub repositories, inspect commit velocity and clone traffic, generate project READMEs, or run AI architecture and security audits.',
         path: '/projects',
     },
     {
-        title: '🤖 Intelligent AI Assistant',
-        content: 'Ask technical questions, perform automated code reviews, or generate strategic weekly growth briefs.',
-        actionText: 'Next: Pro Features',
+        title: 'Learning, LeetCode & Tech Profiles',
+        icon: BookOpen,
+        content:
+            'Log study hours, link your LeetCode handle for live problem counts, and add Codeforces, GFG, Striver TUF, or Kaggle URLs to unify streaks.',
+        path: '/learning',
+    },
+    {
+        title: 'Roadmaps & Domain Discovery',
+        icon: Compass,
+        content:
+            'Follow step-by-step engineering roadmaps, or open Domain Discovery if you are exploring which software track fits your strengths best.',
+        path: '/roadmap',
+    },
+    {
+        title: 'AI Assistant & Weekly Briefs',
+        icon: Bot,
+        content:
+            'Ask technical questions grounded in your actual codebase, get next-project suggestions, and configure automated weekly PDF reports in Settings.',
         path: '/chat',
     },
     {
-        title: '🚀 Pro Features & Quotas',
-        content: 'Track limits directly from your header. Upgrade anytime for unlimited AI usage and deep PDF reports.',
-        actionText: 'Got it!',
-        path: '/pricing',
+        title: 'Public Profile & Mobile PWA',
+        icon: Globe,
+        content:
+            'Showcase verified stats and your DevTrack README badge on your public profile, or install DevTrack directly from your mobile browser as a PWA.',
+        path: '/showcase',
     },
 ];
 
@@ -34,15 +53,22 @@ const OnboardingTour = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
-        const completed = localStorage.getItem('devtrack_onboarding_completed');
-        if (!completed) {
-            setActive(true);
-        }
+        const checkTour = () => {
+            const completed = localStorage.getItem('devtrack_onboarding_completed');
+            if (!completed) {
+                setStepIndex(0);
+                setActive(true);
+            }
+        };
+        checkTour();
+        window.addEventListener('devtrack:restart-tour', checkTour);
+        return () => window.removeEventListener('devtrack:restart-tour', checkTour);
     }, []);
 
     if (!active) return null;
 
     const currentStep = TOUR_STEPS[stepIndex];
+    const StepIcon = currentStep.icon;
 
     const handleNext = () => {
         if (stepIndex < TOUR_STEPS.length - 1) {
@@ -56,45 +82,93 @@ const OnboardingTour = () => {
         }
     };
 
+    const handlePrev = () => {
+        if (stepIndex > 0) {
+            const prevIndex = stepIndex - 1;
+            setStepIndex(prevIndex);
+            if (TOUR_STEPS[prevIndex].path) {
+                navigate(TOUR_STEPS[prevIndex].path);
+            }
+        }
+    };
+
     const dismissTour = () => {
         localStorage.setItem('devtrack_onboarding_completed', 'true');
         setActive(false);
     };
 
     return (
-        <div className="fixed bottom-6 right-6 z-40 max-w-sm p-5 bg-slate-900/95 border border-purple-500/40 rounded-2xl shadow-2xl backdrop-blur-md text-slate-100 animate-slide-up">
-            <div className="flex justify-between items-center mb-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-400">
-                    Guide • Step {stepIndex + 1} of {TOUR_STEPS.length}
-                </span>
-                <button
-                    onClick={dismissTour}
-                    className="text-xs text-slate-400 hover:text-slate-200"
-                >
-                    Skip
-                </button>
+        <div className="fixed bottom-5 right-5 z-40 w-[calc(100%-2.5rem)] max-w-sm rounded-xl border border-zinc-800 bg-zinc-950/95 p-4 text-zinc-100 shadow-2xl backdrop-blur">
+            <div className="flex items-center justify-between mb-2.5">
+                <div className="flex items-center gap-2">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-500/15 text-blue-400">
+                        <StepIcon className="h-3.5 w-3.5" />
+                    </div>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Quick Tour &bull; {stepIndex + 1} / {TOUR_STEPS.length}
+                    </span>
+                </div>
+                <div className="flex items-center gap-3">
+                    <Link
+                        to="/guide"
+                        onClick={dismissTour}
+                        className="text-[11px] font-medium text-blue-400 hover:text-blue-300 transition-colors"
+                    >
+                        Full Guide
+                    </Link>
+                    <button
+                        type="button"
+                        onClick={dismissTour}
+                        className="text-[11px] text-zinc-400 hover:text-zinc-200 transition-colors"
+                    >
+                        Skip
+                    </button>
+                </div>
             </div>
 
-            <h4 className="text-base font-bold text-white mb-1.5">{currentStep.title}</h4>
-            <p className="text-xs text-slate-300 mb-4 leading-relaxed">{currentStep.content}</p>
+            <h4 className="text-sm font-semibold text-white mb-1">{currentStep.title}</h4>
+            <p className="text-xs text-zinc-400 mb-4 leading-relaxed">{currentStep.content}</p>
 
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between gap-2">
                 <div className="flex gap-1">
                     {TOUR_STEPS.map((_, i) => (
                         <div
                             key={i}
-                            className={`h-1.5 rounded-full transition-all ${
-                                i === stepIndex ? 'w-4 bg-purple-500' : 'w-1.5 bg-slate-700'
+                            className={`h-1 rounded-full transition-all ${
+                                i === stepIndex ? 'w-4 bg-blue-500' : 'w-1.5 bg-zinc-700'
                             }`}
                         />
                     ))}
                 </div>
-                <button
-                    onClick={handleNext}
-                    className="px-3.5 py-1.5 text-xs font-semibold text-white bg-purple-600 hover:bg-purple-500 rounded-lg transition-all"
-                >
-                    {currentStep.actionText} →
-                </button>
+                <div className="flex items-center gap-1.5">
+                    {stepIndex > 0 && (
+                        <button
+                            type="button"
+                            onClick={handlePrev}
+                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition-colors"
+                        >
+                            <ArrowLeft className="h-3 w-3" />
+                            Back
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={handleNext}
+                        className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 transition-colors"
+                    >
+                        {stepIndex === TOUR_STEPS.length - 1 ? (
+                            <>
+                                <Check className="h-3 w-3" />
+                                Finish
+                            </>
+                        ) : (
+                            <>
+                                Next
+                                <ArrowRight className="h-3 w-3" />
+                            </>
+                        )}
+                    </button>
+                </div>
             </div>
         </div>
     );
