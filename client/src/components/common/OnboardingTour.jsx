@@ -95,10 +95,11 @@ const OnboardingTour = () => {
     const dismissTour = () => {
         localStorage.setItem('devtrack_onboarding_completed', 'true');
         setActive(false);
+        window.dispatchEvent(new Event('devtrack:tour-closed'));
     };
 
     return (
-        <div className="fixed bottom-5 right-5 z-40 w-[calc(100%-2.5rem)] max-w-sm rounded-xl border border-zinc-800 bg-zinc-950/95 p-4 text-zinc-100 shadow-2xl backdrop-blur">
+        <div className="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-auto sm:right-5 z-40 sm:w-full sm:max-w-sm rounded-xl border border-zinc-800 bg-zinc-950/95 p-4 text-zinc-100 shadow-2xl backdrop-blur">
             <div className="flex items-center justify-between mb-2.5">
                 <div className="flex items-center gap-2">
                     <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-500/15 text-blue-400">
@@ -145,7 +146,7 @@ const OnboardingTour = () => {
                         <button
                             type="button"
                             onClick={handlePrev}
-                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition-colors"
+                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 sm:px-2.5 sm:py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition-colors"
                         >
                             <ArrowLeft className="h-3 w-3" />
                             Back
@@ -154,7 +155,7 @@ const OnboardingTour = () => {
                     <button
                         type="button"
                         onClick={handleNext}
-                        className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 transition-colors"
+                        className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3.5 py-2 sm:px-3 sm:py-1.5 text-xs font-semibold text-white hover:bg-blue-500 transition-colors"
                     >
                         {stepIndex === TOUR_STEPS.length - 1 ? (
                             <>

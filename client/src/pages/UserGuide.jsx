@@ -37,7 +37,7 @@ const GUIDE_SECTIONS = [
         steps: [
             'Click Sync GitHub to import repositories, commit counts, open issues, and language breakdowns.',
             'Run Analyze on any repository for AI architecture feedback, CVE dependency scans, and next concrete tasks.',
-            'Use Get Ideas for personalized project suggestions matched to your tech stack and DSA history, or grade any public repo at /repo-grader.',
+            'Use Get Ideas for personalized project suggestions matched to your tech stack and DSA history, or grade any public repo at /check.',
         ],
     },
     {
@@ -205,7 +205,7 @@ const UserGuide = () => {
                 </div>
 
                 <div className="mt-10 rounded-xl border border-zinc-800 bg-zinc-950 px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-zinc-400">
-                    <div className="flex items-center gap-2.5">
+                    <div className="hidden sm:flex items-center gap-2.5">
                         <Globe size={15} className="text-zinc-400 shrink-0" />
                         <span>
                             Need keyboard navigation? Press{' '}
@@ -214,6 +214,10 @@ const UserGuide = () => {
                             </kbd>{' '}
                             anywhere to open the Command Palette.
                         </span>
+                    </div>
+                    <div className="flex sm:hidden items-center gap-2 text-zinc-400">
+                        <Globe size={14} className="shrink-0" />
+                        <span>Tip: Use the top menu to jump quickly between modules.</span>
                     </div>
                     <Link
                         to="/privacy"

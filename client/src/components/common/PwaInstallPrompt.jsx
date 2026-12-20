@@ -58,7 +58,7 @@ export default function PwaInstallPrompt() {
     };
 
     return (
-        <div className="fixed bottom-5 right-5 z-[14000] max-w-sm w-[calc(100%-2.5rem)] rounded-xl border border-zinc-800 bg-zinc-950/95 p-4 text-zinc-100 shadow-2xl backdrop-blur">
+        <div className="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-auto sm:right-5 z-[14000] sm:w-full sm:max-w-sm rounded-xl border border-zinc-800 bg-zinc-950/95 p-4 text-zinc-100 shadow-2xl backdrop-blur">
             <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-600/15 border border-red-500/30 text-red-500">
                     <Smartphone className="h-5 w-5" />
