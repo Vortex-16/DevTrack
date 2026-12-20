@@ -1,14 +1,14 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import { ClerkProvider } from '@clerk/clerk-react'
-import { BrowserRouter } from 'react-router-dom'
-import App from './App.jsx'
-import './index.css'
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { ClerkProvider } from '@clerk/clerk-react';
+import { BrowserRouter } from 'react-router-dom';
+import App from './App.jsx';
+import './index.css';
 
-const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
+const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 if (!PUBLISHABLE_KEY) {
-    throw new Error("Missing Publishable Key")
+    throw new Error('Missing Publishable Key');
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -40,12 +40,18 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                     footerActionLink: 'text-purple-400 hover:text-purple-300',
                     identityPreviewText: 'text-white',
                     identityPreviewEditButton: 'text-purple-400',
-                }
+                },
             }}
         >
             <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
                 <App />
             </BrowserRouter>
         </ClerkProvider>
-    </React.StrictMode>,
-)
+    </React.StrictMode>
+);
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+}

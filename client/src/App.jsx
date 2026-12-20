@@ -28,6 +28,7 @@ const Pricing = lazy(() => import('./pages/Pricing'));
 import UpgradePrompt from './components/common/UpgradePrompt';
 import CommandPalette from './components/common/CommandPalette';
 import OnboardingTour from './components/common/OnboardingTour';
+import PwaInstallPrompt from './components/common/PwaInstallPrompt';
 import { SubscriptionProvider, useSubscription } from './hooks/useSubscription';
 import { preferencesApi, authApi } from './services/api';
 import paymentApi from './services/paymentApi';
@@ -343,6 +344,7 @@ function App() {
                     </Suspense>
                     <UpgradePrompt />
                     <CommandPalette />
+                    <PwaInstallPrompt />
                     <SignedIn>
                         <OnboardingTour />
                     </SignedIn>

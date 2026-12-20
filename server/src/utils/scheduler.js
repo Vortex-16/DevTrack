@@ -17,6 +17,7 @@ const { refreshProjectsBatch } = require('../services/projectRefreshService');
 const { refreshAllGitHubAvatars } = require('../services/profileSyncService');
 const reportQueue = require('../services/reportQueueService');
 const { sendAnniversaryBroadcast } = require('../services/anniversaryCampaignService');
+const { sendNewYearBroadcast, isInNewYearBroadcastWindow } = require('../services/newYearCampaignService');
 
 const initializeScheduler = () => {
     console.log('Initializing DevTrack Scheduler...');
@@ -173,7 +174,25 @@ const initializeScheduler = () => {
         { timezone: 'UTC' }
     );
 
-    console.log('✅ Scheduler initialized — 11 cron jobs active');
+    // ── JOB 12: DevTrack New Year 2027 Timezone-Aware PWA Broadcast ──────────
+    // Runs hourly during the global Dec 31 09:00 UTC .. Jan 2 16:00 UTC window,
+    // delivering to each user once their local timezone reaches Jan 1, 2027.
+    cron.schedule(
+        '0 0 * * * *',
+        async () => {
+            const now = new Date();
+            if (!isInNewYearBroadcastWindow(now)) return;
+            try {
+                console.log('[Cron] Running timezone-aware DevTrack New Year 2027 sweep...');
+                await sendNewYearBroadcast({ now });
+            } catch (error) {
+                console.error('[Cron] New Year broadcast:', error.message);
+            }
+        },
+        { timezone: 'UTC' }
+    );
+
+    console.log('✅ Scheduler initialized — 12 cron jobs active');
     console.log('   • Every 5 min    → Consistency reminders');
     console.log('   • Every 30 min   → Report queue processor (Firestore-native)');
     console.log('   • Every hour     → Report queue enqueuer (per-user schedule)');
@@ -185,6 +204,7 @@ const initializeScheduler = () => {
     console.log('   • 00:00 UTC Daily → Daily quota reset');
     console.log('   • 1st of month    → Monthly quota reset');
     console.log('   • 12:30:40 PM IST → 1-Year Anniversary mail (Dec 10, 07:00:40 UTC)');
+    console.log('   • Hourly (Jan 1)  → New Year 2027 PWA mail (per-user timezone)');
 };
 
 module.exports = { initializeScheduler };
