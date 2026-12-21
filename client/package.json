@@ -11,7 +11,7 @@
     },
     "dependencies": {
         "@clerk/clerk-react": "^5.2.0",
-        "@lottiefiles/dotlottie-react": "^0.22.3",
+        "@lottiefiles/dotlottie-react": "^0.22.4",
         "axios": "^1.22.0",
         "canvas-confetti": "^1.9.4",
         "docx": "^9.6.1",
