@@ -1,8 +1,21 @@
-# 🚀 DevTrack — Developer Workshop & Habit Engine
+# 🚀 DevTrack — Developer Workshop, Habit Engine & Project Revival Platform
 
 > AI-powered developer analytics platform that tracks GitHub velocity, maps learning consistency, analyzes engineering DNA, and ships automated growth intelligence.
 >
-> **Live Web App:** [https://devtrackweb.xyz](https://devtrackweb.xyz) • **API Status:** [https://devtrack-api.onrender.com/api/health](https://devtrack-api.onrender.com/api/health) • **Project Brief:** [docs/DevTrack_Briefing.md](docs/DevTrack_Briefing.md)
+> **Don't let your projects die after the deadline.** A project revival and lifecycle intelligence platform for developers.
+>
+> **Live Web App:** [https://devtrackweb.xyz](https://devtrackweb.xyz) • **Free Repo Grader:** [https://devtrackweb.xyz/check](https://devtrackweb.xyz/check) • **API Status:** [https://devtrack-api.onrender.com/api/health](https://devtrack-api.onrender.com/api/health) • **Project Brief:** [docs/DevTrack_Briefing.md](docs/DevTrack_Briefing.md)
+
+### The 6-Stage Project Lifecycle
+
+| Stage                       | Description                                                                                    |
+| :-------------------------- | :--------------------------------------------------------------------------------------------- |
+| **1. Build**                | Developers create projects during hackathons, academics, and personal learning.                |
+| **2. Abandonment risk**     | Projects become inactive, bugs remain, and dependencies age.                                   |
+| **3. Analyze**              | DevTrack evaluates repository health, maintenance, security, dependencies, and technical debt. |
+| **4. Revive**               | DevTrack generates prioritized recommendations and actionable tasks.                           |
+| **5. Maintain**             | Developers receive ongoing updates and progress reports.                                       |
+| **6. Production readiness** | Developers work toward a tested, secure, documented, deployable product.                       |
 
 ---
 

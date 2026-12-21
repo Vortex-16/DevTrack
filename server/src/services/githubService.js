@@ -1509,6 +1509,11 @@ class GitHubService {
                 languages = [],
                 openIssues = [],
                 openPullRequests = [],
+                daysSinceLastCommit = null,
+                previousStage = null,
+                statusOverride = 'auto',
+                githubArchived = false,
+                hasLiveUrl = null,
             } = context;
             const [treeEntries, workflowRuns, githubAlerts, latestCommitFiles] = await Promise.all([
                 this.getRepoTreePaths(owner, repo, defaultBranch),
@@ -1591,6 +1596,18 @@ class GitHubService {
                 openPullRequests,
                 languages,
                 latestCommitSha,
+                daysSinceLastCommit,
+                previousStage,
+                statusOverride,
+                githubArchived,
+                hasLiveUrl,
+                evidence: {
+                    treeScanned: treePaths.length > 0,
+                    sourceScanned: Object.keys(sourceFiles).length > 0,
+                    workflowsChecked: Boolean(context.workflowsChecked) || workflowRuns.length > 0,
+                    issuesChecked:
+                        Boolean(context.issuesChecked) || openIssues.length > 0 || openPullRequests.length > 0,
+                },
             });
         } catch (error) {
             console.warn('⚠️ Deterministic repo scan skipped:', error.message);

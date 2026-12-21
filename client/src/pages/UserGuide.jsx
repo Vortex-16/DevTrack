@@ -150,7 +150,9 @@ const UserGuide = () => {
                     </h1>
                     <p className="text-sm md:text-base text-zinc-400 max-w-2xl leading-relaxed">
                         A clear, step-by-step reference for every module in DevTrack — from syncing GitHub projects and
-                        LeetCode streaks to generating AI audits and sharing your public developer profile.
+                        LeetCode streaks to generating AI audits and sharing your public developer profile. Don&apos;t
+                        let your projects die after the deadline: track each repository from build and abandonment risk
+                        through analysis, revival tasks, maintenance, and production readiness.
                     </p>
                 </motion.div>
 

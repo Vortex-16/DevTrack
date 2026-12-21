@@ -38,7 +38,8 @@ const WelcomeStep = ({ onNext, onDiscoverDomains, loading }) => (
 
         <p className="text-sm text-zinc-400 leading-relaxed mb-6">
             One workspace to track your GitHub velocity, daily DSA and learning logs, engineering DNA, and AI code
-            insights. Complete this 30-second setup to configure your reminders and sync.
+            insights — plus keep hackathon and academic projects from dying after the deadline with lifecycle tracking
+            and production-readiness checks.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-7">

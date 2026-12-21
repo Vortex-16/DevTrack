@@ -22,7 +22,7 @@ const GitHubService = require('./githubService');
 const { getActiveGithubToken } = require('./githubAccessService');
 const { getGroqService } = require('./groqService');
 const { buildWeeklyEvidence } = require('./weeklyReportIntelligence');
-const { mergeAnalysisWithDeterministic } = require('./repoAnalyzerService');
+const { mergeAnalysisWithDeterministic, selectProjectsForReportRefresh } = require('./repoAnalyzerService');
 
 class ReportService {
     constructor() {
@@ -1449,7 +1449,7 @@ class ReportService {
     // ─── SHA-gated pre-report scan ─────────────────────────────────────────────
 
     async refreshStaleProjectsForReport(githubService, trackedProjects = []) {
-        const candidates = trackedProjects.filter((p) => p.repositoryUrl).slice(0, 3);
+        const candidates = selectProjectsForReportRefresh(trackedProjects, 4);
         const refreshedMap = new Map();
 
         await Promise.all(
@@ -1462,13 +1462,26 @@ class ReportService {
                         repo: parsed.repo,
                         per_page: 1,
                     });
-                    const latestSha = latestCommits?.[0]?.sha || null;
+                    const latestCommit = latestCommits?.[0] || null;
+                    const latestSha = latestCommit?.sha || null;
+                    const latestDateStr =
+                        latestCommit?.commit?.committer?.date || latestCommit?.commit?.author?.date || null;
+                    const daysSinceLastCommit = latestDateStr
+                        ? Math.max(0, Math.floor((Date.now() - new Date(latestDateStr).getTime()) / 86400000))
+                        : (proj.daysSinceLastCommit ?? null);
                     const needsScan =
-                        (latestSha && latestSha !== proj.lastAnalyzedSha) || !proj.aiAnalysis?.deterministicSummary;
+                        (latestSha && latestSha !== proj.lastAnalyzedSha) ||
+                        !proj.aiAnalysis?.deterministicSummary ||
+                        !proj.productionReadiness;
                     if (!needsScan) return;
 
                     const det = await githubService.runDeterministicRepoScan(parsed.owner, parsed.repo, {
                         latestCommitSha: latestSha,
+                        daysSinceLastCommit,
+                        previousStage: proj.lifecycleStage || null,
+                        statusOverride: proj.statusOverride || 'auto',
+                        githubArchived: Boolean(proj.githubArchived),
+                        hasLiveUrl: proj.liveUrl ? true : proj.homepage ? true : null,
                     });
                     if (!det) return;
 
@@ -1482,6 +1495,9 @@ class ReportService {
                             hasTests: mergedAi.codeQuality?.hasTests ?? false,
                             hasCICD: mergedAi.codeQuality?.hasCI ?? false,
                             securityAlerts: mergedAi.securityVulnerabilities?.length || 0,
+                            securityStatus: mergedAi.securityStatus || 'unknown',
+                            lifecycleStage: mergedAi.lifecycleStage || proj.lifecycleStage || 'unknown',
+                            productionReadiness: mergedAi.productionReadiness || null,
                             lastAnalyzedSha: latestSha || proj.lastAnalyzedSha || null,
                             updatedAt: new Date().toISOString(),
                         })
@@ -1492,6 +1508,9 @@ class ReportService {
                         aiAnalysis: mergedAi,
                         healthScore: mergedAi.healthScore ?? proj.healthScore ?? null,
                         securityAlerts: mergedAi.securityVulnerabilities?.length || 0,
+                        securityStatus: mergedAi.securityStatus || 'unknown',
+                        lifecycleStage: mergedAi.lifecycleStage || proj.lifecycleStage || 'unknown',
+                        productionReadiness: mergedAi.productionReadiness || null,
                         lastAnalyzedSha: latestSha || proj.lastAnalyzedSha || null,
                     });
                 } catch {

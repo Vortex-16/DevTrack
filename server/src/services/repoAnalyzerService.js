@@ -158,6 +158,28 @@ const CODE_RULES = [
         category: 'security',
         recommendation: 'Disable debug mode in production or gate it behind an explicit environment flag.',
     },
+    {
+        id: 'wildcard-cors',
+        extensions: ['.js', '.ts', '.mjs', '.cjs'],
+        regex: /Access-Control-Allow-Origin['"`]\s*,\s*['"`]\*['"`]/,
+        issue: 'Wildcard CORS header (Access-Control-Allow-Origin: *) detected',
+        severity: 'medium',
+        score: 6,
+        category: 'security',
+        recommendation: 'Restrict allowed CORS origins to trusted domains via an environment variable allowlist.',
+    },
+    {
+        id: 'hardcoded-localhost',
+        extensions: ['.js', '.jsx', '.ts', '.tsx', '.py'],
+        skipPathRegex: /(?:^|\/)(?:tests?|__tests__|spec|scripts)\/|\.(?:test|spec|config)\.[jt]sx?$/i,
+        regex: /https?:\/\/(?:localhost|127\.0\.0\.1):\d{2,5}/,
+        issue: 'Hardcoded localhost URL in source code',
+        severity: 'low',
+        score: 5,
+        category: 'bug',
+        recommendation:
+            'Replace hardcoded localhost URLs with an environment variable (e.g. VITE_API_URL / API_BASE_URL).',
+    },
 ];
 
 const SEVERITY_RANK = { critical: 4, high: 3, medium: 2, low: 1 };
@@ -361,6 +383,7 @@ function scanSourceFiles(sourceFiles = {}, treePaths = []) {
                     file: filePath,
                     recommendation: rule.recommendation,
                     source: 'tree-scan',
+                    isSecret: true,
                 });
                 break;
             }
@@ -391,6 +414,8 @@ function scanSourceFiles(sourceFiles = {}, treePaths = []) {
                             file: `${filePath}:${lineNum}`,
                             recommendation: secretRule.recommendation,
                             source: 'secret-scan',
+                            ruleId: secretRule.id,
+                            isSecret: true,
                         });
                         secretHitsInFile++;
                         break;
@@ -401,6 +426,7 @@ function scanSourceFiles(sourceFiles = {}, treePaths = []) {
             if (codeHitsInFile < 3) {
                 for (const codeRule of CODE_RULES) {
                     if (!codeRule.extensions.includes(ext)) continue;
+                    if (codeRule.skipPathRegex && codeRule.skipPathRegex.test(filePath)) continue;
                     if (codeRule.regex.test(line)) {
                         const location = `${filePath}:${lineNum}`;
                         if (codeRule.category === 'security') {
@@ -465,6 +491,21 @@ function evaluateRepoSignals({
             (p) => p.includes('eslint') || p.includes('prettier') || p.includes('ruff') || p.includes('flake8')
         ) || Boolean(pkg?.scripts?.lint);
     const hasEnvExample = lowerPaths.some((p) => p.endsWith('.env.example') || p.endsWith('.env.template'));
+    const hasGitignore = lowerPaths.some((p) => p === '.gitignore' || p.endsWith('/.gitignore'));
+    const hasLicense = lowerPaths.some((p) => /(^|\/)license(\.[a-z0-9]+)?$/i.test(p));
+    const hasCommittedArtifacts = lowerPaths.some(
+        (p) => /(^|\/)(node_modules|__pycache__|venv|\.venv)\//i.test(p) || p.endsWith('.ds_store')
+    );
+    const hasDeployConfig = lowerPaths.some(
+        (p) =>
+            p.endsWith('vercel.json') ||
+            p.endsWith('render.yaml') ||
+            p.endsWith('netlify.toml') ||
+            p.endsWith('fly.toml') ||
+            p.endsWith('railway.json') ||
+            p.endsWith('dockerfile') ||
+            p.includes('docker-compose')
+    );
     const usesTypeScript =
         languages.some((l) => l.name === 'TypeScript') || lowerPaths.some((p) => p.endsWith('tsconfig.json'));
 
@@ -489,12 +530,415 @@ function evaluateRepoSignals({
         hasDocs,
         hasLinting,
         hasEnvExample,
+        hasGitignore,
+        hasLicense,
+        hasCommittedArtifacts,
+        hasDeployConfig,
         typeSafety: usesTypeScript ? 'full' : 'none',
         failingWorkflows,
         githubAlerts,
         staleIssuesCount: staleIssues.length,
         stalePRsCount: stalePRs.length,
     };
+}
+
+function parseSemverCore(raw) {
+    const normalized = normalizeSemver(raw);
+    if (!normalized) return null;
+    const match = normalized.match(/^(\d+)\.(\d+)\.(\d+)/);
+    if (!match) return null;
+    return {
+        major: Number(match[1]),
+        minor: Number(match[2]),
+        patch: Number(match[3]),
+        raw: normalized,
+    };
+}
+
+function hasMajorPeerConflict(pkgName, latestMajor, peerDependencies = {}) {
+    if (!peerDependencies || typeof peerDependencies !== 'object') return null;
+    const conflicts = [];
+    for (const [ownerPkg, constraints] of Object.entries(peerDependencies)) {
+        if (!constraints || typeof constraints !== 'object') continue;
+        const range = constraints[pkgName];
+        if (typeof range !== 'string') continue;
+        // Extract explicit major bounds like "^8", ">=9", "8.x", "|| ^9.7"
+        const majors = [...range.matchAll(/(?:^|\|\||\s)\^?(\d+)(?:\.\d+|\.x)?/g)].map((m) => Number(m[1]));
+        if (majors.length > 0 && !majors.includes(latestMajor) && latestMajor > Math.max(...majors)) {
+            conflicts.push(`${ownerPkg} requires ${pkgName} "${range}"`);
+        }
+    }
+    return conflicts.length > 0 ? conflicts : null;
+}
+
+/**
+ * Compatibility-aware dependency upgrade classifier.
+ * A newer major package version is never assumed to be a safe upgrade.
+ */
+function classifyDependencyUpgrade({
+    name,
+    currentVersion,
+    latestVersion,
+    deprecated = null,
+    peerConstraintMap = null,
+} = {}) {
+    const cur = parseSemverCore(currentVersion);
+    const lat = parseSemverCore(latestVersion);
+
+    if (deprecated) {
+        return {
+            name,
+            currentVersion: cur?.raw || currentVersion || null,
+            latestVersion: lat?.raw || latestVersion || null,
+            changeType: cur && lat && lat.major > cur.major ? 'major' : 'deprecated',
+            riskLevel: 'deprecated',
+            deprecated: String(deprecated),
+            peerConflict: false,
+            warning: `${name} is deprecated: ${deprecated}`,
+        };
+    }
+
+    if (!cur || !lat) {
+        return {
+            name,
+            currentVersion: currentVersion || null,
+            latestVersion: latestVersion || null,
+            changeType: 'unknown',
+            riskLevel: 'unknown',
+            deprecated: null,
+            peerConflict: false,
+            warning: null,
+        };
+    }
+
+    if (lat.major > cur.major) {
+        const peerConflicts = peerConstraintMap ? hasMajorPeerConflict(name, lat.major, peerConstraintMap) : null;
+        return {
+            name,
+            currentVersion: cur.raw,
+            latestVersion: lat.raw,
+            changeType: 'major',
+            riskLevel: 'breaking_review_required',
+            deprecated: null,
+            peerConflict: Boolean(peerConflicts),
+            peerConflicts: peerConflicts || [],
+            warning: peerConflicts
+                ? `Major upgrade (${cur.raw} -> ${lat.raw}) conflicts with peer constraints: ${peerConflicts.join('; ')}`
+                : `Major upgrade (${cur.raw} -> ${lat.raw}) may introduce breaking changes. Verify peer dependencies and migration notes before upgrading.`,
+        };
+    }
+
+    if (lat.major === cur.major && lat.minor > cur.minor) {
+        return {
+            name,
+            currentVersion: cur.raw,
+            latestVersion: lat.raw,
+            changeType: 'minor',
+            riskLevel: 'low_risk',
+            deprecated: null,
+            peerConflict: false,
+            warning: null,
+        };
+    }
+
+    if (lat.major === cur.major && lat.minor === cur.minor && lat.patch > cur.patch) {
+        return {
+            name,
+            currentVersion: cur.raw,
+            latestVersion: lat.raw,
+            changeType: 'patch',
+            riskLevel: 'safe',
+            deprecated: null,
+            peerConflict: false,
+            warning: null,
+        };
+    }
+
+    return {
+        name,
+        currentVersion: cur.raw,
+        latestVersion: lat.raw,
+        changeType: 'current',
+        riskLevel: 'none',
+        deprecated: null,
+        peerConflict: false,
+        warning: null,
+    };
+}
+
+/**
+ * Classify security status STRICTLY from verified findings (independent of activity).
+ */
+function classifySecurityStatus({ vulnerabilities = [], scanCompleted = false } = {}) {
+    const hasSecret = vulnerabilities.some((v) => v.isSecret || v.source === 'secret-scan' || v.source === 'tree-scan');
+    if (hasSecret || vulnerabilities.some((v) => v.severity === 'critical')) {
+        return 'critical';
+    }
+    if (vulnerabilities.some((v) => v.severity === 'high')) {
+        return 'high';
+    }
+    if (vulnerabilities.some((v) => v.severity === 'medium' || v.severity === 'low')) {
+        return 'moderate';
+    }
+    return scanCompleted ? 'clean' : 'unknown';
+}
+
+/**
+ * Evidence-based Production Readiness scorecard (0-100) with 3-state checks:
+ *   passed | failed | unknown
+ * Unknown checks NEVER count as passed and earn 0 points.
+ * Hard gates force isProductionReady = false regardless of numeric score.
+ */
+function computeProductionReadiness({
+    signals = null,
+    securityStatus = 'unknown',
+    vulnerabilities = [],
+    codeWarnings = [],
+    dependencyUpgrades = [],
+    lifecycleStage = 'build',
+    hasLiveUrl = null,
+    usesEnvVars = null,
+    evidence = {},
+} = {}) {
+    const treeScanned = evidence.treeScanned !== undefined ? Boolean(evidence.treeScanned) : Boolean(signals);
+    const depsChecked = Boolean(evidence.depsChecked);
+    const sourceScanned = Boolean(evidence.sourceScanned);
+    const workflowsChecked = Boolean(evidence.workflowsChecked);
+
+    const tri = (verified, cond) => {
+        if (!verified) return 'unknown';
+        return cond ? 'passed' : 'failed';
+    };
+
+    const hasExposedSecret = vulnerabilities.some(
+        (v) => v.isSecret || v.source === 'secret-scan' || v.source === 'tree-scan'
+    );
+    const hasCriticalOrHighVuln = vulnerabilities.some((v) => v.severity === 'critical' || v.severity === 'high');
+    const securityVerified = securityStatus !== 'unknown';
+
+    const deprecatedDeps = dependencyUpgrades.filter((d) => d.riskLevel === 'deprecated');
+    const peerConflictDeps = dependencyUpgrades.filter((d) => d.peerConflict);
+
+    const hasDebugger = codeWarnings.some((w) => /debugger/i.test(w.reason || ''));
+    const hasLocalhost = codeWarnings.some((w) => /localhost/i.test(w.reason || ''));
+    const hasFailingCi = Boolean(signals?.failingWorkflows && signals.failingWorkflows.length > 0);
+
+    const checks = [
+        // Secure (30)
+        {
+            id: 'no_critical_high_cve',
+            pillar: 'secure',
+            weight: 14,
+            status: tri(securityVerified, !hasCriticalOrHighVuln),
+        },
+        {
+            id: 'no_exposed_secrets',
+            pillar: 'secure',
+            weight: 10,
+            status: tri(sourceScanned || treeScanned, !hasExposedSecret),
+        },
+        {
+            id: 'no_unsafe_config',
+            pillar: 'secure',
+            weight: 6,
+            status: tri(
+                sourceScanned,
+                !vulnerabilities.some((v) => /wildcard cors|debug=true|rejectunauthorized/i.test(v.issue || ''))
+            ),
+        },
+        // Tested & Reliable (20)
+        {
+            id: 'has_tests',
+            pillar: 'testedAndReliable',
+            weight: 8,
+            status: tri(treeScanned, Boolean(signals?.hasTests)),
+        },
+        { id: 'has_ci', pillar: 'testedAndReliable', weight: 6, status: tri(treeScanned, Boolean(signals?.hasCI)) },
+        { id: 'ci_passing', pillar: 'testedAndReliable', weight: 4, status: tri(workflowsChecked, !hasFailingCi) },
+        {
+            id: 'no_leftover_debug_localhost',
+            pillar: 'testedAndReliable',
+            weight: 2,
+            status: tri(sourceScanned, !hasDebugger && !hasLocalhost),
+        },
+        // Fresh Dependencies (15)
+        {
+            id: 'no_deprecated_deps',
+            pillar: 'freshDependencies',
+            weight: 8,
+            status: tri(depsChecked, deprecatedDeps.length === 0),
+        },
+        {
+            id: 'no_peer_conflicts',
+            pillar: 'freshDependencies',
+            weight: 7,
+            status: tri(depsChecked, peerConflictDeps.length === 0),
+        },
+        // Technical Debt & Hygiene (15)
+        {
+            id: 'has_linting',
+            pillar: 'techDebtAndHygiene',
+            weight: 5,
+            status: tri(treeScanned, Boolean(signals?.hasLinting)),
+        },
+        {
+            id: 'has_gitignore_clean_tree',
+            pillar: 'techDebtAndHygiene',
+            weight: 6,
+            status: tri(treeScanned, Boolean(signals?.hasGitignore) && !signals?.hasCommittedArtifacts),
+        },
+        {
+            id: 'no_excessive_stale_backlog',
+            pillar: 'techDebtAndHygiene',
+            weight: 4,
+            status: tri(
+                Boolean(evidence.issuesChecked),
+                (signals?.staleIssuesCount || 0) < 10 && (signals?.stalePRsCount || 0) < 5
+            ),
+        },
+        // Documented (10)
+        { id: 'has_docs', pillar: 'documented', weight: 5, status: tri(treeScanned, Boolean(signals?.hasDocs)) },
+        {
+            id: 'has_env_example',
+            pillar: 'documented',
+            weight: 3,
+            status:
+                usesEnvVars === false
+                    ? 'passed'
+                    : tri(treeScanned && usesEnvVars !== null, Boolean(signals?.hasEnvExample)),
+        },
+        { id: 'has_license', pillar: 'documented', weight: 2, status: tri(treeScanned, Boolean(signals?.hasLicense)) },
+        // Deployable (10)
+        {
+            id: 'has_deploy_config',
+            pillar: 'deployable',
+            weight: 6,
+            status: tri(treeScanned, Boolean(signals?.hasDeployConfig)),
+        },
+        {
+            id: 'has_live_url',
+            pillar: 'deployable',
+            weight: 4,
+            status: hasLiveUrl === null ? 'unknown' : hasLiveUrl ? 'passed' : 'failed',
+        },
+    ];
+
+    const totalWeight = checks.reduce((s, c) => s + c.weight, 0);
+    const earnedWeight = checks.reduce((s, c) => s + (c.status === 'passed' ? c.weight : 0), 0);
+    const verifiedWeight = checks.reduce((s, c) => s + (c.status !== 'unknown' ? c.weight : 0), 0);
+
+    const score = totalWeight > 0 ? Math.round((earnedWeight / totalWeight) * 100) : 0;
+    const evidenceCoverage = totalWeight > 0 ? Math.round((verifiedWeight / totalWeight) * 100) : 0;
+
+    const pillarTotals = {};
+    for (const c of checks) {
+        if (!pillarTotals[c.pillar]) pillarTotals[c.pillar] = { earned: 0, total: 0, verified: 0 };
+        pillarTotals[c.pillar].total += c.weight;
+        if (c.status === 'passed') pillarTotals[c.pillar].earned += c.weight;
+        if (c.status !== 'unknown') pillarTotals[c.pillar].verified += c.weight;
+    }
+
+    const pillars = {};
+    for (const [k, v] of Object.entries(pillarTotals)) {
+        pillars[k] = {
+            score: v.total > 0 ? Math.round((v.earned / v.total) * 100) : 0,
+            verifiedPct: v.total > 0 ? Math.round((v.verified / v.total) * 100) : 0,
+        };
+    }
+
+    const checkById = Object.fromEntries(checks.map((c) => [c.id, c.status]));
+    const blockingGates = [];
+    if (securityStatus === 'critical') blockingGates.push('security_critical');
+    if (securityStatus === 'high') blockingGates.push('security_high');
+    if (securityStatus === 'unknown') blockingGates.push('security_unknown');
+    if (hasExposedSecret) blockingGates.push('exposed_secret');
+    if (checkById.has_tests !== 'passed') blockingGates.push(`tests_${checkById.has_tests}`);
+    if (checkById.has_ci !== 'passed') blockingGates.push(`ci_${checkById.has_ci}`);
+    if (checkById.has_docs !== 'passed') blockingGates.push(`docs_${checkById.has_docs}`);
+    if (evidenceCoverage < 80) blockingGates.push('insufficient_evidence');
+    if (lifecycleStage === 'paused' || lifecycleStage === 'archived') {
+        blockingGates.push(`lifecycle_${lifecycleStage}`);
+    }
+
+    return {
+        score,
+        evidenceCoverage,
+        isProductionReady: blockingGates.length === 0,
+        blockingGates,
+        pillars,
+        checks,
+    };
+}
+
+/**
+ * Classify lifecycle stage strictly from activity & developer intent
+ * (completely independent of securityStatus).
+ */
+function classifyLifecycleStage({
+    daysSinceLastCommit = null,
+    previousStage = null,
+    statusOverride = 'auto',
+    githubArchived = false,
+    isProductionReady = false,
+} = {}) {
+    if (githubArchived === true) {
+        return { lifecycleStage: 'archived', inactivityReason: 'github_archived' };
+    }
+    if (statusOverride === 'archived') {
+        return { lifecycleStage: 'archived', inactivityReason: 'user_archived' };
+    }
+    if (statusOverride === 'paused') {
+        return { lifecycleStage: 'paused', inactivityReason: 'user_paused' };
+    }
+    if (typeof daysSinceLastCommit !== 'number' || Number.isNaN(daysSinceLastCommit) || daysSinceLastCommit < 0) {
+        return { lifecycleStage: 'unknown', inactivityReason: null };
+    }
+    if (daysSinceLastCommit <= 14) {
+        if (isProductionReady) return { lifecycleStage: 'maintaining', inactivityReason: null };
+        if (previousStage === 'dusty' || previousStage === 'cooling') {
+            return { lifecycleStage: 'reviving', inactivityReason: null };
+        }
+        return { lifecycleStage: 'build', inactivityReason: null };
+    }
+    if (daysSinceLastCommit <= 44) {
+        return { lifecycleStage: 'cooling', inactivityReason: 'inactive_15_44d' };
+    }
+    return { lifecycleStage: 'dusty', inactivityReason: 'inactive_45d_plus' };
+}
+
+/**
+ * Prioritize which tracked repos to refresh before weekly report generation.
+ * Order:
+ *  1. Never scanned or missing deterministic summary
+ *  2. Active critical/high security alerts (even if paused/archived)
+ *  3. Non-paused, non-archived dusty/cooling repos (oldest first)
+ *  4. Remaining repos
+ */
+function selectProjectsForReportRefresh(trackedProjects = [], maxCount = 4) {
+    const scorePriority = (p) => {
+        const neverScanned = !p.aiAnalysis?.deterministicSummary;
+        const hasAlerts = (p.securityAlerts || 0) > 0 || ['critical', 'high'].includes(p.securityStatus);
+        const intentionalInactive =
+            p.statusOverride === 'paused' || p.statusOverride === 'archived' || p.githubArchived === true;
+        const days = Number(p.daysSinceLastCommit ?? -1);
+        const isDusty = !intentionalInactive && days >= 45;
+        const isCooling = !intentionalInactive && days >= 15 && days < 45;
+
+        if (neverScanned) return 0;
+        if (hasAlerts) return 1;
+        if (isDusty) return 2;
+        if (isCooling) return 3;
+        return 4;
+    };
+
+    return [...trackedProjects]
+        .filter((p) => p && p.repositoryUrl)
+        .sort((a, b) => {
+            const diff = scorePriority(a) - scorePriority(b);
+            if (diff !== 0) return diff;
+            return (Number(b.daysSinceLastCommit) || 0) - (Number(a.daysSinceLastCommit) || 0);
+        })
+        .slice(0, maxCount);
 }
 
 /**
@@ -511,6 +955,14 @@ async function analyzeRepoDeterministically(repoContext = {}, options = {}) {
         openPullRequests = [],
         languages = [],
         latestCommitSha = null,
+        daysSinceLastCommit = null,
+        previousStage = null,
+        statusOverride = 'auto',
+        githubArchived = false,
+        hasLiveUrl = null,
+        dependencyUpgrades = [],
+        scanCompleted = null,
+        evidence = null,
     } = repoContext;
 
     const deps = extractDependenciesFromManifests(manifests);
@@ -526,9 +978,63 @@ async function analyzeRepoDeterministically(repoContext = {}, options = {}) {
         languages,
     });
 
+    const usesEnvVars =
+        Object.keys(sourceFiles).length > 0
+            ? Object.values(sourceFiles).some(
+                  (content) =>
+                      typeof content === 'string' && /(?:process\.env\.|os\.getenv\(|os\.environ)/.test(content)
+              )
+            : null;
+
     const allVulnerabilities = [...githubAlerts, ...osvVulnerabilities, ...staticVulns].sort(
         (a, b) => (SEVERITY_RANK[b.severity] || 0) - (SEVERITY_RANK[a.severity] || 0)
     );
+
+    const securityScanCompleted =
+        scanCompleted !== null
+            ? Boolean(scanCompleted)
+            : treePaths.length > 0 || Object.keys(sourceFiles).length > 0 || deps.length > 0;
+    const securityStatus = classifySecurityStatus({
+        vulnerabilities: allVulnerabilities,
+        scanCompleted: securityScanCompleted,
+    });
+
+    const effectiveEvidence = {
+        treeScanned: treePaths.length > 0,
+        sourceScanned: Object.keys(sourceFiles).length > 0,
+        depsChecked: deps.length > 0 || Boolean(evidence?.depsChecked),
+        workflowsChecked: workflowRuns.length > 0 || Boolean(evidence?.workflowsChecked),
+        issuesChecked: Boolean(evidence?.issuesChecked),
+        ...(evidence || {}),
+    };
+
+    const initialLifecycle = classifyLifecycleStage({
+        daysSinceLastCommit,
+        previousStage,
+        statusOverride,
+        githubArchived,
+        isProductionReady: false,
+    });
+
+    const productionReadiness = computeProductionReadiness({
+        signals,
+        securityStatus,
+        vulnerabilities: allVulnerabilities,
+        codeWarnings,
+        dependencyUpgrades,
+        lifecycleStage: initialLifecycle.lifecycleStage,
+        hasLiveUrl,
+        usesEnvVars,
+        evidence: effectiveEvidence,
+    });
+
+    const { lifecycleStage, inactivityReason } = classifyLifecycleStage({
+        daysSinceLastCommit,
+        previousStage,
+        statusOverride,
+        githubArchived,
+        isProductionReady: productionReadiness.isProductionReady,
+    });
 
     const hotspotWarnings = [...codeWarnings];
     for (const run of signals.failingWorkflows.slice(0, 2)) {
@@ -656,8 +1162,19 @@ async function analyzeRepoDeterministically(repoContext = {}, options = {}) {
             hasCI: signals.hasCI,
             hasDocker: signals.hasDocker,
             hasLinting: signals.hasLinting,
+            hasEnvExample: signals.hasEnvExample,
+            hasGitignore: signals.hasGitignore,
+            hasLicense: signals.hasLicense,
+            hasCommittedArtifacts: signals.hasCommittedArtifacts,
+            hasDeployConfig: signals.hasDeployConfig,
             typeSafety: signals.typeSafety,
         },
+        securityStatus,
+        lifecycleStage,
+        inactivityReason,
+        daysSinceLastCommit,
+        productionReadiness,
+        dependencyUpgrades,
         summary: {
             osvVulnerabilities: osvVulnerabilities.length,
             staticVulnerabilities: staticVulns.length,
@@ -742,6 +1259,12 @@ function mergeAnalysisWithDeterministic(aiResult = {}, deterministic = null) {
             ...(aiResult.codeQuality || {}),
             ...deterministic.codeQuality,
         },
+        securityStatus: deterministic.securityStatus,
+        lifecycleStage: deterministic.lifecycleStage,
+        inactivityReason: deterministic.inactivityReason,
+        daysSinceLastCommit: deterministic.daysSinceLastCommit,
+        productionReadiness: deterministic.productionReadiness,
+        dependencyUpgrades: deterministic.dependencyUpgrades,
         deterministicSummary: deterministic.summary,
     };
 }
@@ -751,6 +1274,12 @@ module.exports = {
     queryOsvVulnerabilities,
     scanSourceFiles,
     evaluateRepoSignals,
+    parseSemverCore,
+    classifyDependencyUpgrade,
+    classifySecurityStatus,
+    computeProductionReadiness,
+    classifyLifecycleStage,
+    selectProjectsForReportRefresh,
     analyzeRepoDeterministically,
     mergeAnalysisWithDeterministic,
 };
