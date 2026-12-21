@@ -26,6 +26,14 @@ test('newYearCampaignService timezone scheduling', async (t) => {
     await t.test('falls back cleanly to IST on missing or invalid timezone', () => {
         assert.equal(resolveUserTimezone({}, {}), DEFAULT_TIMEZONE);
         assert.equal(
+            resolveUserTimezone({ reportPreferences: { timezone: 'Europe/London' }, timezone: 'Europe/Berlin' }),
+            'Europe/London'
+        );
+        assert.equal(
+            resolveUserTimezone({ preferences: { timezone: 'Asia/Tokyo' }, timezone: 'Europe/Berlin' }),
+            'Asia/Tokyo'
+        );
+        assert.equal(
             resolveUserTimezone({ timezone: 'Europe/Berlin' }, { reportPreferences: { timezone: 'America/Chicago' } }),
             'America/Chicago'
         );

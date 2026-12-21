@@ -52,7 +52,15 @@ function getLocalCalendarDate(now = new Date(), timezone = DEFAULT_TIMEZONE) {
 }
 
 function resolveUserTimezone(userDoc = {}, prefDoc = {}) {
-    const candidates = [prefDoc?.reportPreferences?.timezone, prefDoc?.timezone, userDoc?.timezone, DEFAULT_TIMEZONE];
+    const candidates = [
+        userDoc?.reportPreferences?.timezone,
+        userDoc?.preferences?.reportPreferences?.timezone,
+        userDoc?.preferences?.timezone,
+        prefDoc?.reportPreferences?.timezone,
+        prefDoc?.timezone,
+        userDoc?.timezone,
+        DEFAULT_TIMEZONE,
+    ];
     for (const tz of candidates) {
         if (typeof tz === 'string' && tz.trim()) {
             return tz.trim();
@@ -224,24 +232,17 @@ async function sendNewYearBroadcast({ now = new Date() } = {}) {
         return { skipped: true };
     }
 
-    const [usersSnap, prefsSnap, sentSnap] = await Promise.all([
-        collections.users().select('email', 'name', 'githubUsername', 'timezone').get(),
+    const [usersSnap, sentSnap] = await Promise.all([
         collections
-            .preferences()
-            .select('timezone', 'reportPreferences')
-            .get()
-            .catch(() => ({ docs: [] })),
+            .users()
+            .select('email', 'name', 'githubUsername', 'timezone', 'preferences', 'reportPreferences')
+            .get(),
         lockRef
             .collection('sent')
             .select('email')
             .get()
             .catch(() => ({ docs: [] })),
     ]);
-
-    const prefsByUid = {};
-    for (const pDoc of prefsSnap.docs) {
-        prefsByUid[pDoc.id] = pDoc.data();
-    }
 
     const alreadySent = new Set();
     for (const sDoc of sentSnap.docs) {
@@ -261,7 +262,7 @@ async function sendNewYearBroadcast({ now = new Date() } = {}) {
 
         if (alreadySent.has(email)) continue;
 
-        const tz = resolveUserTimezone(d, prefsByUid[doc.id]);
+        const tz = resolveUserTimezone(d);
         if (isUserNewYearReached(now, tz)) {
             dueRecipients.push({
                 email,
