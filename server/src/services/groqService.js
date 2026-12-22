@@ -2281,24 +2281,48 @@ Return ONLY the JSON, no other text.`;
             ? activityData.reposWorkedOn
             : Array.from((activityData.reposWorkedOn || new Map()).values());
 
-        const allMessages = repoList.flatMap((r) => r.recentCommits || []).map((m) => m.toLowerCase());
+        const allMessages = repoList
+            .flatMap((r) => r.recentCommits || [])
+            .map((m) => (typeof m === 'string' ? m : m?.message || m?.headline || ''))
+            .map((m) => m.trim().toLowerCase())
+            .filter(Boolean);
+        const hasCommitMessages = allMessages.length > 0;
         const totalMsgs = allMessages.length || 1;
-        const typeBreakdown = {
-            features: Math.round(
-                (allMessages.filter((m) => /feat|add|implement|new|creat/.test(m)).length / totalMsgs) * 100
-            ),
-            fixes: Math.round(
-                (allMessages.filter((m) => /fix|bug|patch|hotfix|resolve|error/.test(m)).length / totalMsgs) * 100
-            ),
-            docs: Math.round((allMessages.filter((m) => /doc|readme|comment/.test(m)).length / totalMsgs) * 100),
-            refactors: Math.round(
-                (allMessages.filter((m) => /refactor|clean|rewrite|improve|optimiz/.test(m)).length / totalMsgs) * 100
-            ),
-        };
-        typeBreakdown.other = Math.max(
-            0,
-            100 - typeBreakdown.features - typeBreakdown.fixes - typeBreakdown.docs - typeBreakdown.refactors
-        );
+        const typeCounts = { features: 0, fixes: 0, docs: 0, refactors: 0, other: 0 };
+        if (hasCommitMessages) {
+            for (const m of allMessages) {
+                // Mutually exclusive classification so donut percentages ALWAYS sum to 100%
+                if (/\b(feat|add|implement|new|creat|build|ship|introduc)/.test(m)) typeCounts.features++;
+                else if (/\b(fix|bug|patch|hotfix|resolve|error|revert|prevent)/.test(m)) typeCounts.fixes++;
+                else if (/\b(doc|docs|readme|comment|license|guide)/.test(m)) typeCounts.docs++;
+                else if (
+                    /\b(refactor|clean|rewrite|improve|optimiz|chore|bump|deps|update|upgrade|ci|test|style|merge)/.test(
+                        m
+                    )
+                )
+                    typeCounts.refactors++;
+                else typeCounts.other++;
+            }
+        }
+        const pct = (n) => Math.round((n / totalMsgs) * 100);
+        const typeBreakdown = hasCommitMessages
+            ? {
+                  features: pct(typeCounts.features),
+                  fixes: pct(typeCounts.fixes),
+                  docs: pct(typeCounts.docs),
+                  refactors: pct(typeCounts.refactors),
+                  other: 0,
+                  unavailable: false,
+              }
+            : { features: 0, fixes: 0, docs: 0, refactors: 0, other: 0, unavailable: true };
+        if (hasCommitMessages) {
+            const keys = ['features', 'fixes', 'docs', 'refactors', 'other'];
+            const sum = keys.reduce((acc, k) => acc + typeBreakdown[k], 0);
+            if (sum !== 100) {
+                const largestKey = keys.reduce((best, k) => (typeCounts[k] > typeCounts[best] ? k : best), 'features');
+                typeBreakdown[largestKey] = Math.max(0, typeBreakdown[largestKey] + (100 - sum));
+            }
+        }
 
         const repoStateHints = repoList.map((r) => {
             const msgs = (r.recentCommits || []).join(' ').toLowerCase();
@@ -2385,7 +2409,11 @@ WORKSPACE & VERIFIED SCAN EVIDENCE:
 - Peak Day: ${weeklyStats?.behavioral?.peakDay ?? 'N/A'} (${weeklyStats?.behavioral?.peakDayCount ?? 0} contributions)
 
 BEHAVIORAL ANALYSIS:
-- Commit Types: ${typeBreakdown.features}% Features | ${typeBreakdown.fixes}% Fixes | ${typeBreakdown.docs}% Docs | ${typeBreakdown.refactors}% Refactors | ${typeBreakdown.other}% Other
+- Commit Types: ${
+            typeBreakdown.unavailable
+                ? 'UNAVAILABLE (no commit messages — do NOT judge work quality, claim "no feature work", or call commits "placeholder/bulk")'
+                : `${typeBreakdown.features}% Features | ${typeBreakdown.fixes}% Fixes | ${typeBreakdown.docs}% Docs | ${typeBreakdown.refactors}% Refactors | ${typeBreakdown.other}% Other`
+        }
 ${deltaContext}${evidenceSection}
 
 REPOSITORIES THIS WEEK:
@@ -2417,6 +2445,7 @@ ${repoLines}`;
                     weeklyStats,
                     previousReport,
                     usedFallback: false,
+                    commitTypeBreakdown: typeBreakdown,
                 });
             } catch (error) {
                 lastError = error;
@@ -2567,6 +2596,7 @@ ${repoLines}`;
             weeklyStats,
             previousReport,
             usedFallback: true,
+            commitTypeBreakdown: typeBreakdown,
         });
     }
 

@@ -56,7 +56,7 @@ describe('weeklyReportIntelligence', () => {
         assert.equal(evidence.learningSummary.logsThisWeek, 1);
         assert.deepEqual(evidence.learningSummary.topTags, ['GraphQL', 'Redis']);
         assert.equal(evidence.verifiedSecurity.length, 1);
-        assert.equal(evidence.verifiedSecurity[0].severity, 'High');
+        assert.equal(evidence.verifiedSecurity[0].severity, 'Critical');
         assert.equal(evidence.avgHealthScore, 84);
         assert.equal(evidence.nextActions[0].title, 'Complete overdue task: Overdue migration');
     });
@@ -210,5 +210,50 @@ describe('weeklyReportIntelligence', () => {
         assert.match(enriched.narrative, /Balanced build and skill momentum/i);
         const platformRow = enriched.weeklyDelta.metrics.find((m) => m.label === 'Platforms & Domain');
         assert.equal(platformRow.current, 3);
+    });
+
+    it('always overwrites AI-invented fake weeklyDelta and reconciles securityCounts', () => {
+        const evidence = buildWeeklyEvidence({
+            projects: [
+                {
+                    name: 'DemoRepo',
+                    aiAnalysis: {
+                        securityVulnerabilities: [
+                            { severity: 'high', issue: 'CVE-1', file: 'package-lock.json', recommendation: 'Upgrade' },
+                            { severity: 'medium', issue: 'CORS wildcard', file: 'app.js', recommendation: 'Restrict' },
+                        ],
+                    },
+                },
+            ],
+            tasks: [],
+            logs: [],
+            weeklyStats: { weekly: { commits: 8, prs: 1 } },
+        });
+
+        const enriched = enrichWeeklyInsights(
+            {
+                dashboard: {
+                    kpis: { weeklyCommits: 8, weeklyPRs: 1 },
+                    biggestRisk: 'AI wrongly claims four high severity issues',
+                },
+                weeklyDelta: {
+                    note: 'Estimated prior week ~87 commits',
+                    metrics: [{ label: 'Commits', current: 8, estimated: '~87', delta: '-91%', signal: '↓' }],
+                },
+            },
+            {
+                evidence,
+                weeklyStats: { weekly: { commits: 8, prs: 1 } },
+                previousReport: null,
+                usedFallback: false,
+            }
+        );
+
+        const commitsRow = enriched.weeklyDelta.metrics.find((m) => m.label === 'Commits');
+        assert.equal(commitsRow.estimated, 'N/A');
+        assert.equal(commitsRow.delta, 'Baseline');
+        assert.equal(enriched.dashboard.kpis.commitsDelta, null);
+        assert.deepEqual(enriched.securityCounts, { critical: 0, high: 1, medium: 1, low: 0, total: 2 });
+        assert.match(enriched.dashboard.biggestRisk, /2 verified finding\(s\) \(1 high, 1 medium\)/);
     });
 });
