@@ -56,9 +56,9 @@ class EmailService {
      * @param {Array}  [options.attachments] - Array of attachment objects
      * @returns {Promise<Object>} - Send result
      */
-    async sendEmail({ to, subject, html, from, attachments = [] }) {
+    async sendEmail({ to, subject, html, from, attachments = [], priority, headers, forceBrevo = false }) {
         try {
-            if (this.transporter) {
+            if (this.transporter && !(forceBrevo && this.apiKey)) {
                 try {
                     const mailOptions = {
                         from: from
@@ -67,6 +67,8 @@ class EmailService {
                         to,
                         subject,
                         html,
+                        ...(priority ? { priority } : {}),
+                        ...(headers ? { headers } : {}),
                         attachments: attachments.map((att) => ({
                             filename: att.filename,
                             content: att.content,
@@ -98,10 +100,16 @@ class EmailService {
                 htmlContent: html,
             };
 
+            if (headers && typeof headers === 'object') {
+                payload.headers = headers;
+            } else if (priority === 'high') {
+                payload.headers = { 'X-Priority': '1', Importance: 'high' };
+            }
+
             if (attachments.length > 0) {
                 payload.attachment = attachments.map((att) => ({
                     name: att.filename,
-                    content: att.content, // base64 string
+                    content: Buffer.isBuffer(att.content) ? att.content.toString('base64') : att.content,
                 }));
             }
 
@@ -139,45 +147,69 @@ class EmailService {
      * @param {string} aiSummary - AI generated summary snippet
      * @returns {Promise<Object>}
      */
-    async sendWeeklyReport(to, userName, pdfBuffer, aiSummary = '') {
-        const subject = `Your Weekly GitHub Report - ${new Date().toLocaleDateString()}`;
+    async sendWeeklyReport(to, userName, pdfBuffer, aiSummary = '', lifecycleSummary = null) {
+        const subject = `Your Weekly DevTrack Lifecycle Report - ${new Date().toLocaleDateString()}`;
 
         const aiSection = aiSummary
             ? `
-            <div style="background: #111111; border-left: 4px solid #e8a838; padding: 20px; margin: 24px 0; border-radius: 8px;">
-                <h3 style="color: #e8a838; margin-top: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 800;">✨ AI Weekly Insight</h3>
-                <p style="color: #bbbbbb; margin-bottom: 0; font-style: italic; line-height: 1.6;">"${aiSummary}"</p>
+            <div style="background: #111111; border-left: 4px solid #e8a838; padding: 18px 20px; margin: 20px 0; border-radius: 8px;">
+                <h3 style="color: #e8a838; margin: 0 0 8px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800;">Weekly Insight</h3>
+                <p style="color: #cccccc; margin: 0; line-height: 1.6; font-size: 13.5px;">${aiSummary}</p>
             </div>
         `
             : '';
 
+        const lcCounts = lifecycleSummary?.counts || null;
+        const topProj = lifecycleSummary?.priorityProjects?.[0] || null;
+        const lifecycleSection =
+            lcCounts && lcCounts.total > 0
+                ? `
+            <div style="background: #111111; border: 1px solid #333333; border-left: 4px solid #dc2626; padding: 16px 18px; margin: 18px 0; border-radius: 8px;">
+                <div style="font-size: 11px; color: #f87171; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px;">Lifecycle &amp; Security Snapshot</div>
+                <div style="color: #e2e8f0; font-size: 12.5px; line-height: 1.6;">
+                    <strong>Lifecycle:</strong> ${lcCounts.build} build &middot; ${lcCounts.maintaining} maintaining &middot; ${lcCounts.dusty} dusty &middot; ${lcCounts.paused} paused &middot; ${lcCounts.archived} archived<br/>
+                    <strong>Security:</strong> ${lcCounts.securityCritical} critical &middot; ${lcCounts.securityHigh} high &middot; ${lcCounts.securityClean} clean &middot; ${lcCounts.securityUnknown} unknown
+                </div>
+                ${
+                    topProj
+                        ? `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #262626; color: #cbd5e1; font-size: 12px; line-height: 1.55;">
+                            <strong>Priority Repo:</strong> ${topProj.name} (Stage: ${String(topProj.lifecycleStage).toUpperCase()} | Security: ${String(topProj.securityStatus).toUpperCase()}${topProj.readinessScore !== null ? ` | Readiness: ${topProj.readinessScore}/100` : ''})<br/>
+                            <span style="color: #94a3b8;">Next step: ${topProj.topAction}</span>
+                        </div>`
+                        : ''
+                }
+            </div>
+        `
+                : '';
+
         const html = `
             <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #1a1a1a; border-radius: 16px; overflow: hidden;">
                 <div style="padding: 32px 28px 24px 28px;">
-                    <div style="text-align: center; margin-bottom: 20px;">
-                        <div style="background: #4dd0e1; color: #1a1a1a; font-weight: 800; padding: 8px 18px; border-radius: 6px; display: inline-block; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;">📊 Weekly Analytics</div>
+                    <div style="text-align: center; margin-bottom: 18px;">
+                        <div style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 6px 14px; border-radius: 6px; display: inline-block; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;">Weekly Lifecycle Brief</div>
                     </div>
                     
-                    <h1 style="color: #ffffff; font-size: 24px; font-weight: 800; margin: 0 0 8px 0; text-align: center;">Weekly DevTrack Report</h1>
-                    <p style="color: #cccccc; font-size: 15px; line-height: 1.7; text-align: center; margin: 0 0 28px 0;">Hi ${userName},</p>
+                    <h1 style="color: #ffffff; font-size: 22px; font-weight: 800; margin: 0 0 8px 0; text-align: center;">Weekly DevTrack Report</h1>
+                    <p style="color: #cccccc; font-size: 14.5px; line-height: 1.65; text-align: center; margin: 0 0 22px 0;">Hi ${userName},</p>
                     
-                    <div style="background: #222222; border: 1px solid #4dd0e1; border-radius: 10px; padding: 18px 20px; margin-bottom: 12px; text-align: center;">
-                        <p style="color: #bbbbbb; font-size: 14px; line-height: 1.6; margin: 0;">
-                            Your weekly GitHub activity report has been compiled and is <strong style="color: #4dd0e1;">attached as a PDF</strong>.
+                    <div style="background: #222222; border: 1px solid #333333; border-radius: 10px; padding: 16px 18px; margin-bottom: 12px; text-align: center;">
+                        <p style="color: #bbbbbb; font-size: 13.5px; line-height: 1.6; margin: 0;">
+                            Your weekly consistency, security, and project revival PDF report is <strong style="color: #ffffff;">attached</strong>.
                         </p>
                     </div>
                     
+                    ${lifecycleSection}
                     ${aiSection}
                     
-                    <p style="color: #ffffff; font-size: 16px; font-weight: 800; text-align: center; margin: 32px 0 24px 0;">
-                        Build Faster. Track Smarter. <span style="color: #e8a838;">Ship Like a Team.</span>
+                    <p style="color: #ffffff; font-size: 15px; font-weight: 700; text-align: center; margin: 28px 0 18px 0;">
+                        Don't let your projects die after the deadline.
                     </p>
                 </div>
                 
-                <div style="border-top: 1px solid #333333; padding: 24px 28px; text-align: center;">
-                    <p style="color: #777777; font-size: 12px; margin: 0 0 6px 0;">DevTrack • Empowering Developers &amp; Engineering Teams</p>
+                <div style="border-top: 1px solid #333333; padding: 20px 28px; text-align: center;">
+                    <p style="color: #777777; font-size: 12px; margin: 0 0 6px 0;">Team DevTrack &bull; Project Revival &amp; Habit Engine</p>
                     <p style="color: #555555; font-size: 11px; margin: 0;">
-                        <a href="https://devtrackweb.xyz" style="color: #4dd0e1; text-decoration: none;">devtrackweb.xyz</a>
+                        <a href="https://devtrackweb.xyz" style="color: #f87171; text-decoration: none;">devtrackweb.xyz</a>
                     </p>
                 </div>
             </div>

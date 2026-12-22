@@ -12,6 +12,7 @@ import TimePicker from '../components/ui/TimePicker';
 import LeetCodeStats from '../components/learning/LeetCodeStats';
 import ConnectedProfilesStrip from '../components/learning/ConnectedProfilesStrip';
 import TopSkills from '../components/learning/TopSkills';
+import QuickHelpTip from '../components/common/QuickHelpTip';
 import { formatDateDisplay, toIsoDateInput } from '../utils/dateUtils';
 
 import { createPortal } from 'react-dom';
@@ -542,6 +543,11 @@ export default function Learning() {
 
                     {/* Compact Connected Tech Profiles Pill Strip */}
                     <ConnectedProfilesStrip onProfilesChanged={() => fetchData()} />
+
+                    <QuickHelpTip
+                        id="learning"
+                        text="Log daily study entries, enter your LeetCode username for live solved stats, and link any coding profile URL above to merge streaks cleanly."
+                    />
 
                     {/* Stats Row - Full Width */}
                     <div className="flex md:grid md:grid-cols-3 gap-3 md:gap-4 overflow-x-auto md:overflow-visible pb-2 md:pb-0 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0 mb-4 flex-shrink-0">

@@ -5,7 +5,7 @@
  */
 
 const { mergeAnalysisWithDeterministic } = require('./repoAnalyzerService');
-const { enrichWeeklyInsights } = require('./weeklyReportIntelligence');
+const { enrichWeeklyInsights, computeCommitTypeBreakdown } = require('./weeklyReportIntelligence');
 
 class GroqService {
     constructor() {
@@ -2281,24 +2281,8 @@ Return ONLY the JSON, no other text.`;
             ? activityData.reposWorkedOn
             : Array.from((activityData.reposWorkedOn || new Map()).values());
 
-        const allMessages = repoList.flatMap((r) => r.recentCommits || []).map((m) => m.toLowerCase());
-        const totalMsgs = allMessages.length || 1;
-        const typeBreakdown = {
-            features: Math.round(
-                (allMessages.filter((m) => /feat|add|implement|new|creat/.test(m)).length / totalMsgs) * 100
-            ),
-            fixes: Math.round(
-                (allMessages.filter((m) => /fix|bug|patch|hotfix|resolve|error/.test(m)).length / totalMsgs) * 100
-            ),
-            docs: Math.round((allMessages.filter((m) => /doc|readme|comment/.test(m)).length / totalMsgs) * 100),
-            refactors: Math.round(
-                (allMessages.filter((m) => /refactor|clean|rewrite|improve|optimiz/.test(m)).length / totalMsgs) * 100
-            ),
-        };
-        typeBreakdown.other = Math.max(
-            0,
-            100 - typeBreakdown.features - typeBreakdown.fixes - typeBreakdown.docs - typeBreakdown.refactors
-        );
+        const rawMessages = repoList.flatMap((r) => r.recentCommits || []);
+        const typeBreakdown = computeCommitTypeBreakdown(rawMessages);
 
         const repoStateHints = repoList.map((r) => {
             const msgs = (r.recentCommits || []).join(' ').toLowerCase();
@@ -2385,7 +2369,11 @@ WORKSPACE & VERIFIED SCAN EVIDENCE:
 - Peak Day: ${weeklyStats?.behavioral?.peakDay ?? 'N/A'} (${weeklyStats?.behavioral?.peakDayCount ?? 0} contributions)
 
 BEHAVIORAL ANALYSIS:
-- Commit Types: ${typeBreakdown.features}% Features | ${typeBreakdown.fixes}% Fixes | ${typeBreakdown.docs}% Docs | ${typeBreakdown.refactors}% Refactors | ${typeBreakdown.other}% Other
+- Commit Types: ${
+            typeBreakdown.unavailable
+                ? 'UNAVAILABLE (no commit messages — do NOT judge work quality, claim "no feature work", or call commits "placeholder/bulk")'
+                : `${typeBreakdown.features}% Features | ${typeBreakdown.fixes}% Fixes | ${typeBreakdown.docs}% Docs | ${typeBreakdown.refactors}% Refactors | ${typeBreakdown.other}% Other`
+        }
 ${deltaContext}${evidenceSection}
 
 REPOSITORIES THIS WEEK:
@@ -2417,6 +2405,7 @@ ${repoLines}`;
                     weeklyStats,
                     previousReport,
                     usedFallback: false,
+                    commitTypeBreakdown: typeBreakdown,
                 });
             } catch (error) {
                 lastError = error;
@@ -2567,6 +2556,7 @@ ${repoLines}`;
             weeklyStats,
             previousReport,
             usedFallback: true,
+            commitTypeBreakdown: typeBreakdown,
         });
     }
 

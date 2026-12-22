@@ -16,6 +16,8 @@ const { getNotificationService } = require('../services/notificationService');
 const { refreshProjectsBatch } = require('../services/projectRefreshService');
 const { refreshAllGitHubAvatars } = require('../services/profileSyncService');
 const reportQueue = require('../services/reportQueueService');
+const { sendAnniversaryBroadcast } = require('../services/anniversaryCampaignService');
+const { sendNewYearBroadcast, isInNewYearBroadcastWindow } = require('../services/newYearCampaignService');
 
 const initializeScheduler = () => {
     console.log('Initializing DevTrack Scheduler...');
@@ -108,7 +110,9 @@ const initializeScheduler = () => {
         try {
             console.log('[Cron] Auto project refresh batch...');
             const summary = await refreshProjectsBatch();
-            console.log(`[Cron] Project refresh | scanned=${summary.scanned} due=${summary.due} refreshed=${summary.refreshed} failed=${summary.failed}`);
+            console.log(
+                `[Cron] Project refresh | scanned=${summary.scanned} due=${summary.due} refreshed=${summary.refreshed} failed=${summary.failed}`
+            );
         } catch (error) {
             console.error('[Cron] Auto project refresh:', error.message);
         }
@@ -120,7 +124,9 @@ const initializeScheduler = () => {
         try {
             console.log('[Cron] Weekly GitHub avatar refresh...');
             const summary = await refreshAllGitHubAvatars();
-            console.log(`[Cron] Avatar refresh | checked=${summary.checked} updated=${summary.updated} skipped=${summary.skipped}`);
+            console.log(
+                `[Cron] Avatar refresh | checked=${summary.checked} updated=${summary.updated} skipped=${summary.skipped}`
+            );
         } catch (error) {
             console.error('❌ [Cron] Avatar refresh:', error.message);
         }
@@ -152,7 +158,41 @@ const initializeScheduler = () => {
         }
     });
 
-    console.log('✅ Scheduler initialized — 10 cron jobs active');
+    // ── JOB 11: DevTrack 1-Year Anniversary Broadcast ────────────────────────
+    // Dec 10, 2026 at 12:30:40 PM IST (07:00:40 UTC) — idempotent via Firestore lock.
+    cron.schedule(
+        '40 0 7 10 12 *',
+        async () => {
+            if (new Date().getUTCFullYear() !== 2026) return;
+            try {
+                console.log('[Cron] Triggering DevTrack 1-Year Anniversary broadcast (12:30:40 PM IST)...');
+                await sendAnniversaryBroadcast();
+            } catch (error) {
+                console.error('[Cron] Anniversary broadcast:', error.message);
+            }
+        },
+        { timezone: 'UTC' }
+    );
+
+    // ── JOB 12: DevTrack New Year 2027 Timezone-Aware PWA Broadcast ──────────
+    // Runs hourly during the global Dec 31 09:00 UTC .. Jan 2 16:00 UTC window,
+    // delivering to each user once their local timezone reaches Jan 1, 2027.
+    cron.schedule(
+        '0 0 * * * *',
+        async () => {
+            const now = new Date();
+            if (!isInNewYearBroadcastWindow(now)) return;
+            try {
+                console.log('[Cron] Running timezone-aware DevTrack New Year 2027 sweep...');
+                await sendNewYearBroadcast({ now });
+            } catch (error) {
+                console.error('[Cron] New Year broadcast:', error.message);
+            }
+        },
+        { timezone: 'UTC' }
+    );
+
+    console.log('✅ Scheduler initialized — 12 cron jobs active');
     console.log('   • Every 5 min    → Consistency reminders');
     console.log('   • Every 30 min   → Report queue processor (Firestore-native)');
     console.log('   • Every hour     → Report queue enqueuer (per-user schedule)');
@@ -163,6 +203,8 @@ const initializeScheduler = () => {
     console.log('   • Mon 2:10 AM    → Weekly GitHub avatar refresh');
     console.log('   • 00:00 UTC Daily → Daily quota reset');
     console.log('   • 1st of month    → Monthly quota reset');
+    console.log('   • 12:30:40 PM IST → 1-Year Anniversary mail (Dec 10, 07:00:40 UTC)');
+    console.log('   • Hourly (Jan 1)  → New Year 2027 PWA mail (per-user timezone)');
 };
 
 module.exports = { initializeScheduler };

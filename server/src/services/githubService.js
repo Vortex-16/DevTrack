@@ -619,8 +619,12 @@ class GitHubService {
             const collection = response.user?.contributionsCollection;
             if (!collection) return null;
 
-            const allDays = collection.contributionCalendar.weeks.flatMap((w) => w.contributionDays);
+            const rawDays = collection.contributionCalendar.weeks.flatMap((w) => w.contributionDays);
+            // Single source of truth: exact trailing 7 calendar days so activeDays,
+            // consistencyScore, and the 7-day heatmap ALWAYS match identically.
+            const allDays = rawDays.slice(-7);
             const activeDays = allDays.filter((d) => d.contributionCount > 0);
+            const totalCalendarContribs = allDays.reduce((sum, d) => sum + (Number(d.contributionCount) || 0), 0);
             const totalWeeklyCommits = collection.totalCommitContributions;
 
             // Day-of-week distribution (0=Sun, 1=Mon, ..., 6=Sat)
@@ -637,8 +641,7 @@ class GitHubService {
                 (max, d) => (d.count > max.count ? d : max),
                 dayDistribution[0] || { count: 0 }
             );
-            const consistencyScore =
-                activeDays.length > 0 ? Math.round((activeDays.length / Math.min(allDays.length, 7)) * 100) : 0;
+            const consistencyScore = allDays.length > 0 ? Math.round((activeDays.length / allDays.length) * 100) : 0;
 
             // Longest active run (consecutive days)
             let longestRun = 0,
@@ -657,7 +660,7 @@ class GitHubService {
                     commits: totalWeeklyCommits,
                     prs: collection.totalPullRequestContributions,
                     issues: collection.totalIssueContributions,
-                    totalContributions: collection.contributionCalendar.totalContributions,
+                    totalContributions: totalCalendarContribs,
                     reposActive: collection.totalRepositoriesWithContributedCommits,
                     activeDays: activeDays.length,
                     totalDays: allDays.length,
@@ -667,12 +670,12 @@ class GitHubService {
                     longestActiveRun: longestRun,
                     peakDay: peakDay.dayName || 'N/A',
                     peakDayCount: peakDay.count || 0,
-                    activeDayPercent: Math.round((activeDays.length / Math.max(allDays.length, 1)) * 100),
+                    activeDayPercent: consistencyScore,
                     dayDistribution,
                 },
                 dateRange: {
-                    from: from.toISOString().split('T')[0],
-                    to: to.toISOString().split('T')[0],
+                    from: allDays[0]?.date || from.toISOString().split('T')[0],
+                    to: allDays[allDays.length - 1]?.date || to.toISOString().split('T')[0],
                 },
             };
 
@@ -1094,6 +1097,25 @@ class GitHubService {
                     }
 
                     const repoInfo = summary.reposWorkedOn.get(repoFullName);
+                    let recentCommits = (repoInfo?.recentCommits || []).filter(Boolean);
+                    // GitHub PushEvent payloads may omit commit messages; fetch real recent messages as fallback
+                    if (recentCommits.length === 0) {
+                        try {
+                            const sinceIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+                            const { data: apiCommits } = await this.octokit.rest.repos.listCommits({
+                                owner,
+                                repo,
+                                since: sinceIso,
+                                per_page: 5,
+                            });
+                            recentCommits = (apiCommits || [])
+                                .map((c) => c.commit?.message?.split('\n')[0]?.trim())
+                                .filter(Boolean);
+                        } catch {
+                            recentCommits = [];
+                        }
+                    }
+
                     return {
                         name: repoFullName,
                         shortName: repo,
@@ -1102,6 +1124,7 @@ class GitHubService {
                         language: repoData.language || null,
                         stars: repoData.stargazers_count || 0,
                         commitsThisWeek: repoInfo.commitsThisWeek,
+                        recentCommits,
                         description: repoData.description || null,
                         clones: cloneCount,
                         clonesAvailable,
@@ -1117,6 +1140,7 @@ class GitHubService {
                         language: null,
                         stars: 0,
                         commitsThisWeek: repoInfo?.commitsThisWeek || 0,
+                        recentCommits: (repoInfo?.recentCommits || []).filter(Boolean),
                         description: null,
                         clones: null,
                         clonesAvailable: false,
@@ -1509,6 +1533,11 @@ class GitHubService {
                 languages = [],
                 openIssues = [],
                 openPullRequests = [],
+                daysSinceLastCommit = null,
+                previousStage = null,
+                statusOverride = 'auto',
+                githubArchived = false,
+                hasLiveUrl = null,
             } = context;
             const [treeEntries, workflowRuns, githubAlerts, latestCommitFiles] = await Promise.all([
                 this.getRepoTreePaths(owner, repo, defaultBranch),
@@ -1591,6 +1620,18 @@ class GitHubService {
                 openPullRequests,
                 languages,
                 latestCommitSha,
+                daysSinceLastCommit,
+                previousStage,
+                statusOverride,
+                githubArchived,
+                hasLiveUrl,
+                evidence: {
+                    treeScanned: treePaths.length > 0,
+                    sourceScanned: Object.keys(sourceFiles).length > 0,
+                    workflowsChecked: Boolean(context.workflowsChecked) || workflowRuns.length > 0,
+                    issuesChecked:
+                        Boolean(context.issuesChecked) || openIssues.length > 0 || openPullRequests.length > 0,
+                },
             });
         } catch (error) {
             console.warn('⚠️ Deterministic repo scan skipped:', error.message);

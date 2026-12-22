@@ -308,7 +308,7 @@ export default function Landing() {
                 <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-zinc-200 shadow-sm mb-6">
                     <span className="w-2 h-2 rounded-full bg-sprout animate-pulse" />
                     <span className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-sprout">
-                        DEVELOPER PAIR-PROGRAMMING &amp; HABIT ENGINE
+                        DEVELOPER WORKSHOP, HABIT ENGINE &amp; LIFECYCLE INTELLIGENCE
                     </span>
                 </div>
 
@@ -318,13 +318,14 @@ export default function Landing() {
                     <span className="text-coral underline decoration-coral/30 decoration-wavy decoration-2">
                         building habits
                     </span>{' '}
-                    that ship.
+                    — and reviving projects after the deadline.
                 </h1>
 
                 {/* Subtitle */}
                 <p className="text-base sm:text-lg text-zinc-500 max-w-2xl mx-auto leading-relaxed mb-8">
-                    DevTrack synchronizes your GitHub commits, analyzes your engineering DNA, and helps you stay in
-                    consistent flow. Flat, clean, and engineered strictly for developers.
+                    DevTrack synchronizes your GitHub commits, learning consistency, and engineering DNA — while helping
+                    you analyze, revive, and maintain hackathon, academic, and side projects into production-ready
+                    software.
                 </p>
 
                 {/* CTA Area with Exclusive Violet Button */}
@@ -349,9 +350,56 @@ export default function Landing() {
                 </div>
 
                 {/* Micro-copy */}
-                <p className="font-mono text-xs text-zinc-500 tracking-tight mb-16">
+                <p className="font-mono text-xs text-zinc-500 tracking-tight mb-12">
                     Free for individual developers · Instant GitHub OAuth · Zero source-code storage
                 </p>
+
+                {/* 6-Stage Project Lifecycle */}
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-left max-w-[1160px] mx-auto mb-14">
+                    {[
+                        {
+                            step: '01',
+                            title: 'Build',
+                            desc: 'Hackathons, academics, and personal learning.',
+                        },
+                        {
+                            step: '02',
+                            title: 'Abandonment risk',
+                            desc: 'Inactive repos, leftover bugs, aging dependencies.',
+                        },
+                        {
+                            step: '03',
+                            title: 'Analyze',
+                            desc: 'Health, security, dependencies, and tech debt.',
+                        },
+                        {
+                            step: '04',
+                            title: 'Revive',
+                            desc: 'Prioritized recommendations and actionable tasks.',
+                        },
+                        {
+                            step: '05',
+                            title: 'Maintain',
+                            desc: 'Ongoing updates and weekly progress reports.',
+                        },
+                        {
+                            step: '06',
+                            title: 'Production ready',
+                            desc: 'Tested, secure, documented, deployable product.',
+                        },
+                    ].map((stage) => (
+                        <div
+                            key={stage.step}
+                            className="rounded-xl border border-zinc-200 bg-white p-3.5 shadow-sm hover:border-zinc-300 transition-colors"
+                        >
+                            <span className="font-mono text-[10px] font-semibold tracking-wider text-coral">
+                                {stage.step}
+                            </span>
+                            <h3 className="text-xs font-bold text-zinc-900 mt-1">{stage.title}</h3>
+                            <p className="text-[11px] leading-relaxed text-zinc-500 mt-1">{stage.desc}</p>
+                        </div>
+                    ))}
+                </div>
 
                 {/* Product Screenshot Frame with macOS chrome & dev preview */}
                 <div className="relative mx-auto max-w-5xl rounded-[12px] p-2 bg-gradient-to-b from-zinc-200 via-zinc-100 to-zinc-200 shadow-xl border border-zinc-300">

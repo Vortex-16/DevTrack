@@ -28,29 +28,29 @@
         "@getbrevo/brevo": "^6.2.0",
         "@google-cloud/firestore": "^9.4.1",
         "@google/generative-ai": "^0.24.1",
-        "cloudinary": "^2.8.0",
+        "cloudinary": "^2.11.0",
         "cors": "^2.8.6",
-        "dotenv": "^16.4.5",
+        "dotenv": "^18.0.10",
         "express": "^5.3.0",
         "express-rate-limit": "^8.7.5",
         "firebase-admin": "^14.5.1",
-        "helmet": "^8.3.0",
+        "helmet": "^9.0.0",
         "ioredis": "^6.1.1",
         "joi": "^18.3.2",
         "morgan": "^1.12.1",
         "multer": "^2.5.0",
         "node-cache": "^5.1.2",
         "node-cron": "^4.6.0",
-        "nodemailer": "^10.6.2",
+        "nodemailer": "^10.6.6",
         "octokit": "^5.0.7",
-        "pdfkit": "^0.17.2",
+        "pdfkit": "^0.21.0",
         "stripe": "^23.2.0"
     },
     "devDependencies": {
         "nodemon": "^3.1.14"
     },
     "engines": {
-        "node": ">=22.0.0"
+        "node": ">=24.0.0 <26.0.0"
     },
     "overrides": {
         "js-cookie": ">=3.0.7",

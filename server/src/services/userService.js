@@ -10,6 +10,7 @@
 const { collections, getFirestore } = require('../config/firebase');
 const { TIERS } = require('../config/constants');
 const logger = require('../utils/logger');
+const { normalizeRepoUrl } = require('../utils/projectSyncHelper');
 
 /**
  * UserEntity — Domain model representing a DevTrack user
@@ -379,7 +380,45 @@ class UserManager {
 
         // Collections referencing 'uid'
         await migrateCollection(this.logsCollection, 'uid', 'logs');
-        await migrateCollection(this.projectsCollection, 'uid', 'projects');
+
+        // Projects require URL-based deduplication so merging two accounts never creates duplicate repo docs
+        try {
+            const [canonicalProjSnap, dupProjSnap] = await Promise.all([
+                this.projectsCollection.where('uid', '==', canonicalUserId).get(),
+                this.projectsCollection.where('uid', '==', duplicateUserId).get(),
+            ]);
+            const existingByUrl = new Map();
+            const hasScan = (d) => Boolean(d?.productionReadiness || d?.aiAnalysis?.deterministicSummary);
+            const readDocData = (doc) => (typeof doc?.data === 'function' ? doc.data() || {} : {});
+            canonicalProjSnap.forEach((doc) => {
+                const data = readDocData(doc);
+                const key = normalizeRepoUrl(data.repositoryUrl);
+                if (key) existingByUrl.set(key, { doc, data });
+            });
+            dupProjSnap.forEach((doc) => {
+                const data = readDocData(doc);
+                const key = normalizeRepoUrl(data.repositoryUrl);
+                if (key && existingByUrl.has(key)) {
+                    const canon = existingByUrl.get(key);
+                    if (!hasScan(canon.data) && hasScan(data)) {
+                        // Incoming duplicate has richer scan evidence — keep it and remove unscanned copy
+                        batch.delete(canon.doc.ref);
+                        batch.update(doc.ref, { uid: canonicalUserId, updatedAt: new Date().toISOString() });
+                        existingByUrl.set(key, { doc, data });
+                        migratedCounts.projects++;
+                    } else {
+                        batch.delete(doc.ref);
+                    }
+                    return;
+                }
+                if (key) existingByUrl.set(key, { doc, data });
+                batch.update(doc.ref, { uid: canonicalUserId, updatedAt: new Date().toISOString() });
+                migratedCounts.projects++;
+            });
+        } catch (err) {
+            logger.warn(`Could not query collection for migration (projects): ${err.message}`);
+        }
+
         await migrateCollection(this.tasksCollection, 'uid', 'tasks');
         await migrateCollection(this.resumesCollection, 'uid', 'resumes');
 

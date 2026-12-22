@@ -22,7 +22,7 @@ const GitHubService = require('./githubService');
 const { getActiveGithubToken } = require('./githubAccessService');
 const { getGroqService } = require('./groqService');
 const { buildWeeklyEvidence } = require('./weeklyReportIntelligence');
-const { mergeAnalysisWithDeterministic } = require('./repoAnalyzerService');
+const { mergeAnalysisWithDeterministic, selectProjectsForReportRefresh } = require('./repoAnalyzerService');
 
 class ReportService {
     constructor() {
@@ -139,9 +139,12 @@ class ReportService {
         doc.lineTo(cx + size, up ? cy + size : cy - size);
         doc.closePath().fill(color);
     }
-    /** Strip non-Latin-1 glyphs (arrows/emoji) that Helvetica can't encode. */
+    /** Normalize Unicode dashes/quotes/backticks & strip non-Latin-1 glyphs Helvetica can't encode. */
     _ascii(str) {
         return String(str ?? '')
+            .replace(/[\u2010-\u2015\u2212]/g, '-')
+            .replace(/[\u2018\u2019`]/g, "'")
+            .replace(/[\u201C\u201D]/g, '"')
             .replace(/[^\x20-\xFF]/g, '')
             .replace(/\s+/g, ' ')
             .trim();
@@ -407,7 +410,7 @@ class ReportService {
 
     /** Donut chart from segments [{label, value, color}] + optional center text. Draws legend to the right. */
     drawDonut(doc, cx, cy, r, segments, opts = {}) {
-        const { innerRatio = 0.62, centerLabel, centerSub, legendX, legendY } = opts;
+        const { innerRatio = 0.62, centerLabel, centerSub, legendX, legendY, legendWidth = 120 } = opts;
         const segs = (segments || []).filter((s) => this._num(s.value) > 0);
         const total = segs.reduce((s, x) => s + this._num(x.value), 0) || 1;
 
@@ -456,7 +459,7 @@ class ReportService {
             doc.font('Helvetica')
                 .fontSize(8)
                 .fillColor(this.colors.muted)
-                .text(`${pct}%`, lx + 15, ly, { width: 120, align: 'right' });
+                .text(`${pct}%`, lx + 15, ly, { width: legendWidth, align: 'right' });
             ly += 17;
         });
     }
@@ -489,16 +492,16 @@ class ReportService {
         dpts.slice(1).forEach((p) => doc.lineTo(p.x, p.y));
         doc.closePath().lineWidth(1.5).strokeColor(accent).stroke();
         dpts.forEach((p) => doc.circle(p.x, p.y, 2.5).fill(accent));
-        // labels
+        // labels (wide centered box so "CONSISTENCY" never truncates)
         axes.forEach((a, i) => {
-            const p = this._arcPoint(cx, cy, r + 14, (i / n) * 360);
+            const p = this._arcPoint(cx, cy, r + 16, (i / n) * 360);
             doc.font('Helvetica-Bold')
-                .fontSize(7)
+                .fontSize(6.5)
                 .fillColor(this.colors.textLight)
-                .text(String(a.label).toUpperCase(), p.x - 34, p.y - 4, {
-                    width: 68,
+                .text(String(a.label).toUpperCase(), p.x - 42, p.y - 4, {
+                    width: 84,
                     align: 'center',
-                    characterSpacing: 0.3,
+                    lineBreak: false,
                 });
         });
     }
@@ -674,59 +677,79 @@ class ReportService {
             doc.font('Helvetica')
                 .fontSize(7.5)
                 .fillColor(this.colors.muted)
-                .text(k.label, gx + 16, y + 14, { width: gw - 22 });
+                .text(k.label, gx + 14, y + 14, { width: gw - 28, lineBreak: false });
             doc.font('Helvetica-Bold')
                 .fontSize(24)
                 .fillColor(this.colors.ink)
-                .text(String(k.val), gx + 16, y + 32);
+                .text(String(k.val), gx + 14, y + 32, { width: gw - 28 });
             if (k.note)
                 doc.font('Helvetica')
                     .fontSize(7)
                     .fillColor(this.colors.muted)
-                    .text(k.note, gx + 16, y + 64);
-            if (k.delta) this.drawDelta(doc, gx + 16, y + 73, k.delta);
+                    .text(k.note, gx + 14, y + 64, { width: gw - 28, lineBreak: false });
+            if (k.delta) this.drawDelta(doc, gx + 14, y + 73, k.delta);
         });
         y += 110;
 
         // 7-day activity heat-strip
         const weeklyStats = aiInsights?._weeklyStats;
         if (weeklyStats?.behavioral?.dayDistribution?.length) {
+            const totalContribs7d = weeklyStats.behavioral.dayDistribution
+                .slice(-7)
+                .reduce((sum, d) => sum + (Number(d.count) || 0), 0);
             doc.font('Helvetica-Bold')
                 .fontSize(8)
                 .fillColor(this.colors.textLight)
-                .text('7-DAY ACTIVITY', M, y, { characterSpacing: 0.5 });
+                .text(`7-DAY CONTRIBUTIONS (${totalContribs7d} TOTAL, INCL. PRs/ISSUES)`, M, y, {
+                    characterSpacing: 0.4,
+                });
             const peak = weeklyStats.behavioral.peakDay;
             if (peak)
                 doc.font('Helvetica')
                     .fontSize(8)
                     .fillColor(this.colors.muted)
-                    .text(`Peak: ${peak}`, M, y, { width: CW, align: 'right' });
+                    .text(`Peak: ${peak}  ·  ${weeklyStats.weekly?.activeDays ?? 0}/7 active`, M, y, {
+                        width: CW,
+                        align: 'right',
+                    });
             y += 16;
             y = this.drawHeatStrip(doc, M, y, CW, weeklyStats.behavioral.dayDistribution.slice(-7), accent) + 18;
         }
 
         // Top achievement (full-width tinted)
-        const achH = 64;
+        const achText = String(dash.biggestWin || 'No major win recorded this week.');
+        doc.font('Helvetica').fontSize(9.5);
+        const achH = Math.max(64, 44 + doc.heightOfString(achText, { width: CW - 32 }));
         this.drawCard(doc, M, y, CW, achH, { title: 'Top Achievement', accent: this.colors.success });
         doc.font('Helvetica')
             .fontSize(9.5)
             .fillColor(this.colors.text)
-            .text(String(dash.biggestWin || 'No major win recorded this week.'), M + 16, y + 34, { width: CW - 32 });
+            .text(this._ascii(achText), M + 16, y + 34, { width: CW - 32 });
         y += achH + 12;
 
-        // Risk + Focus (two columns)
+        // Risk + Focus (two columns, auto-height so text never overflows)
         const cardW = (CW - 12) / 2;
-        const colH = 70;
+        const riskText = this._ascii(dash.biggestRisk || 'No critical risks detected.');
+        const focusText = this._ascii(dash.strategicFocus || 'Maintain current trajectory.');
+        doc.font('Helvetica').fontSize(9);
+        const colH = Math.max(
+            70,
+            46 +
+                Math.max(
+                    doc.heightOfString(riskText, { width: cardW - 30 }),
+                    doc.heightOfString(focusText, { width: cardW - 30 })
+                )
+        );
         this.drawCard(doc, M, y, cardW, colH, { title: 'Primary Risk', accent: this.colors.danger });
         doc.font('Helvetica')
             .fontSize(9)
             .fillColor(this.colors.text)
-            .text(String(dash.biggestRisk || 'No critical risks detected.'), M + 16, y + 34, { width: cardW - 30 });
+            .text(riskText, M + 16, y + 34, { width: cardW - 30 });
         this.drawCard(doc, M + cardW + 12, y, cardW, colH, { title: 'Strategic Focus', accent: this.colors.blue });
         doc.font('Helvetica')
             .fontSize(9)
             .fillColor(this.colors.text)
-            .text(String(dash.strategicFocus || 'Maintain current trajectory.'), M + cardW + 28, y + 34, {
+            .text(focusText, M + cardW + 28, y + 34, {
                 width: cardW - 30,
             });
     }
@@ -761,18 +784,24 @@ class ReportService {
             { key: 'codeQuality', label: 'Quality', block: intel.codeQuality || intel.documentation },
         ];
         const radarAxes = dims.map((d) => ({ label: d.label, score: d.block?.score ?? 0 }));
-        this.drawRadar(doc, M + 110, y + 108, 64, radarAxes, accent);
+        this.drawRadar(doc, M + 116, y + 108, 52, radarAxes, accent);
         // score bars on the right
         const rows = dims.map((d) => ({
             label: d.block?.status ? `${d.label}` : d.label,
             score: d.block?.score ?? 0,
             color: statusColor(d.block?.status),
         }));
-        this.drawHBars(doc, M + 230, y + 44, CW - 230 - 10, rows, { labelW: 90, rowH: 30 });
+        this.drawHBars(doc, M + 230, y + 44, CW - 230 - 14, rows, { labelW: 94, rowH: 30 });
         y += blockH + 14;
 
         // Commit-type breakdown (donut) + behavior summary
         const ctb = behavioral.commitTypeBreakdown || {};
+        const ctbTotal =
+            (Number(ctb.features) || 0) +
+            (Number(ctb.fixes) || 0) +
+            (Number(ctb.docs) || 0) +
+            (Number(ctb.refactors) || 0) +
+            (Number(ctb.other) || 0);
         const ctbSegs = [
             { label: 'Features', value: ctb.features, color: this.categorical[0] },
             { label: 'Fixes', value: ctb.fixes, color: this.categorical[3] },
@@ -780,25 +809,53 @@ class ReportService {
             { label: 'Refactors', value: ctb.refactors, color: this.categorical[1] },
             { label: 'Other', value: ctb.other, color: this.colors.muted },
         ];
-        const bH = 150;
+        const sampleCount = Number(ctb.sampleCount) || 0;
+        const bH = sampleCount > 0 ? 158 : 150;
         this.drawCard(doc, M, y, CW, bH, { title: 'Commit Composition', accent: this.colors.purple });
-        this.drawDonut(doc, M + 80, y + 86, 46, ctbSegs, {
-            centerLabel: behavioral.peakDay || '',
-            centerSub: 'peak day',
-            legendX: M + 160,
-            legendY: y + 44,
-        });
-        if (behavioral.behaviorSummary) {
+        if (ctb.unavailable || ctbTotal === 0) {
             doc.font('Helvetica')
-                .fontSize(8.5)
-                .fillColor(this.colors.textLight)
-                .text(String(behavioral.behaviorSummary), M + 300, y + 44, { width: CW - 300 - 16, lineGap: 2 });
+                .fontSize(9.5)
+                .fillColor(this.colors.muted)
+                .text(
+                    'Commit message samples were unavailable for classification this cycle (no "no feature work" conclusion drawn).',
+                    M + 20,
+                    y + 62,
+                    { width: CW - 40 }
+                );
+        } else {
+            this.drawDonut(doc, M + 72, y + 86, 44, ctbSegs, {
+                centerLabel: behavioral.peakDay || '',
+                centerSub: 'peak day',
+                legendX: M + 144,
+                legendY: y + 48,
+                legendWidth: 96,
+            });
+            if (behavioral.behaviorSummary) {
+                doc.font('Helvetica')
+                    .fontSize(8.5)
+                    .fillColor(this.colors.textLight)
+                    .text(String(behavioral.behaviorSummary), M + 286, y + 46, {
+                        width: CW - 286 - 18,
+                        lineGap: 2.5,
+                    });
+            }
+            if (sampleCount > 0) {
+                doc.font('Helvetica')
+                    .fontSize(7)
+                    .fillColor(this.colors.muted)
+                    .text(
+                        `Based on ${sampleCount} sampled commit message${sampleCount === 1 ? '' : 's'} from recent push events.`,
+                        M + 16,
+                        y + bH - 18,
+                        { width: CW - 32 }
+                    );
+            }
         }
         y += bH + 14;
 
-        // Weekly delta table — fixed columns: METRIC | CURRENT | EST. PRIOR | DELTA
+        // Weekly delta table — fixed columns: METRIC | CURRENT | PREV. WEEK | DELTA
         if (weeklyDelta.metrics?.length) {
-            const tH = 40 + weeklyDelta.metrics.length * 22;
+            const tH = 44 + weeklyDelta.metrics.length * 22;
             this.drawCard(doc, M, y, CW, tH, { title: 'Weekly Change Intelligence', accent });
             // column layout (x, width) within the card
             const colLabel = { x: M + 16, w: 150 };
@@ -809,7 +866,7 @@ class ReportService {
             doc.font('Helvetica-Bold').fontSize(7).fillColor(this.colors.muted);
             doc.text('METRIC', colLabel.x, hy, { width: colLabel.w });
             doc.text('CURRENT', colCur.x, hy, { width: colCur.w, align: 'right' });
-            doc.text('EST. PRIOR', colEst.x, hy, { width: colEst.w, align: 'right' });
+            doc.text('PREV. WEEK', colEst.x, hy, { width: colEst.w, align: 'right' });
             doc.text('DELTA', colDelta.x, hy, { width: colDelta.w, align: 'right' });
             weeklyDelta.metrics.forEach((m, i) => {
                 const ry = y + 46 + i * 22;
@@ -907,11 +964,12 @@ class ReportService {
                 .fontSize(13)
                 .fillColor(this.colors.ink)
                 .text(name, M + 16, y + 14, { width: CW - sw - 40 });
+            const cCount = repo.commitsThisWeek || metrics.commitVelocity || 0;
             doc.font('Helvetica')
                 .fontSize(8)
                 .fillColor(this.colors.muted)
                 .text(
-                    `${repo.commitsThisWeek || metrics.commitVelocity || 0} commits  ·  ${repo.stars || 0} stars  ·  momentum: ${metrics.momentum || 'N/A'}`,
+                    `${cCount} ${cCount === 1 ? 'commit' : 'commits'}  ·  ${repo.stars || 0} ${repo.stars === 1 ? 'star' : 'stars'}  ·  momentum: ${metrics.momentum || 'N/A'}`,
                     M + 16,
                     y + 34
                 );
@@ -1015,15 +1073,23 @@ class ReportService {
         this.drawGradientHeader(doc, 'Advanced Analytics', subtitle, accent);
         let y = 128;
 
-        // Momentum trend (area)
+        // Momentum trend (area) — deduplicate multiple reports on the same calendar day
         const trendH = 168;
-        this.drawCard(doc, M, y, CW, trendH, { title: 'Momentum History (last reports)', accent });
-        const points = (history || []).map((h, i) => ({
-            value: h.aiInsights?.globalScore?.total || h.stats?.impactScore || 50,
-            label: h.createdAt
-                ? new Date(h.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                : `W${i + 1}`,
-        }));
+        this.drawCard(doc, M, y, CW, trendH, { title: 'Momentum History (daily latest)', accent });
+        const byDay = new Map();
+        for (const [i, h] of (history || []).entries()) {
+            const dObj = h.createdAt ? new Date(h.createdAt) : null;
+            const dayKey = dObj && !Number.isNaN(dObj.getTime()) ? dObj.toISOString().slice(0, 10) : `idx-${i}`;
+            const label =
+                dObj && !Number.isNaN(dObj.getTime())
+                    ? dObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                    : `W${i + 1}`;
+            byDay.set(dayKey, {
+                value: h.aiInsights?.globalScore?.total || h.stats?.impactScore || 50,
+                label,
+            });
+        }
+        const points = Array.from(byDay.values());
         this.drawAreaLine(doc, M + 24, y + 40, CW - 70, 96, points, accent);
         y += trendH + 14;
 
@@ -1051,12 +1117,18 @@ class ReportService {
         }
         y += langH + 14;
 
-        // Stat tiles
+        // Stat tiles — explicitly scoped so PDF & email totals match unambiguously
         const s = data.insights.stats || {};
+        const trackedTotal = data.canonicalCounts?.trackedRepos ?? s.totalRepos ?? 0;
+        const weeklyPrCount = aiInsights?.dashboard?.kpis?.weeklyPRs ?? 0;
         const tiles = [
             { label: 'TOTAL STARS', val: s.totalStars ?? 0, color: this.colors.warning },
-            { label: 'REPOSITORIES', val: s.totalRepos ?? 0, color: this.colors.teal },
-            { label: 'TOTAL PRs', val: s.totalPRs ?? 0, color: this.colors.purple },
+            { label: 'TRACKED REPOS', val: trackedTotal, color: this.colors.teal },
+            {
+                label: 'ALL-TIME MERGED PRs',
+                val: `${s.totalPRs ?? 0} (${weeklyPrCount} wk)`,
+                color: this.colors.purple,
+            },
             { label: 'CONTRIBUTIONS', val: s.totalContributions ?? 0, color: this.colors.orange },
         ];
         const tw = (CW - 30) / 4;
@@ -1084,10 +1156,11 @@ class ReportService {
         const sec = aiInsights?.security || [];
 
         // Audit status banner
-        const high = sec.filter((s) => ['high', 'critical'].includes(String(s.severity || '').toLowerCase())).length;
+        const crit = sec.filter((s) => String(s.severity || '').toLowerCase() === 'critical').length;
+        const high = sec.filter((s) => String(s.severity || '').toLowerCase() === 'high').length;
         const med = sec.filter((s) => String(s.severity || '').toLowerCase() === 'medium').length;
         const low = sec.filter((s) => String(s.severity || '').toLowerCase() === 'low').length;
-        const statusText = sec.length === 0 ? 'CLEAN' : high > 0 ? 'RISK DETECTED' : 'WARNINGS PRESENT';
+        const statusText = sec.length === 0 ? 'CLEAN' : crit + high > 0 ? 'RISK DETECTED' : 'WARNINGS PRESENT';
         const statusColor =
             statusText === 'CLEAN'
                 ? this.colors.success
@@ -1095,24 +1168,28 @@ class ReportService {
                   ? this.colors.danger
                   : this.colors.warning;
 
-        this.drawCard(doc, M, y, CW, 72, { accent: statusColor });
+        this.drawCard(doc, M, y, CW, 76, { accent: statusColor });
         doc.font('Helvetica')
             .fontSize(8)
             .fillColor(this.colors.muted)
-            .text('AUDIT STATUS', M + 20, y + 16, { characterSpacing: 1 });
+            .text('AUDIT STATUS', M + 20, y + 14, { characterSpacing: 1 });
         doc.font('Helvetica-Bold')
             .fontSize(20)
             .fillColor(statusColor)
-            .text(statusText, M + 20, y + 30);
+            .text(statusText, M + 20, y + 28);
+        doc.font('Helvetica')
+            .fontSize(7.5)
+            .fillColor(this.colors.muted)
+            .text(`${sec.length} shown: ${crit} critical · ${high} high · ${med} med · ${low} low`, M + 20, y + 54);
         // severity distribution bar (right)
         if (sec.length) {
-            this.drawStackedBar(doc, M + CW - 240, y + 24, 224, 12, [
-                { label: 'High', pct: high, color: this.colors.danger },
+            this.drawStackedBar(doc, M + CW - 240, y + 26, 224, 12, [
+                { label: 'Crit/Hi', pct: crit + high, color: this.colors.danger },
                 { label: 'Med', pct: med, color: this.colors.warning },
                 { label: 'Low', pct: low, color: this.colors.muted },
             ]);
         }
-        y += 88;
+        y += 92;
 
         if (sec.length === 0) {
             this.drawCard(doc, M, y, CW, 56, { accent: this.colors.success });
@@ -1139,15 +1216,16 @@ class ReportService {
                 y = 128;
             }
 
+            const sevNorm = String(s.severity || '').toLowerCase();
             const sevColor =
-                s.severity === 'High'
+                sevNorm === 'critical' || sevNorm === 'high'
                     ? this.colors.danger
-                    : s.severity === 'Medium'
+                    : sevNorm === 'medium'
                       ? this.colors.warning
                       : this.colors.muted;
             this.drawCard(doc, M, y, CW, cardH, { accent: sevColor });
 
-            this.drawPill(doc, M + 16, y + 14, 52, 16, s.severity || 'Low', this.tint(sevColor, 0.2), sevColor);
+            this.drawPill(doc, M + 16, y + 14, 58, 16, s.severity || 'Low', this.tint(sevColor, 0.2), sevColor);
             const confColor =
                 s.confidence === 'High'
                     ? this.colors.danger
@@ -1168,13 +1246,13 @@ class ReportService {
             doc.font('Helvetica-Bold')
                 .fontSize(10.5)
                 .fillColor(this.colors.ink)
-                .text(String(s.issue || 'Finding'), M + 16, y + 38, { width: CW - 32 });
+                .text(this._ascii(s.issue || 'Finding'), M + 16, y + 38, { width: CW - 32 });
             let ey = y + 38 + issueH + 4;
             if (s.affectedArea) {
                 doc.font('Helvetica')
                     .fontSize(8)
                     .fillColor(this.colors.muted)
-                    .text(`Area: ${s.affectedArea}`, M + 16, ey, { width: CW - 32 });
+                    .text(`Area: ${this._ascii(s.affectedArea)}`, M + 16, ey, { width: CW - 32 });
                 ey += 14;
             }
             if (s.evidence) {
@@ -1185,7 +1263,7 @@ class ReportService {
                 doc.font('Helvetica')
                     .fontSize(8.5)
                     .fillColor(this.colors.text)
-                    .text(String(s.evidence), M + 80, ey, { width: CW - 100 });
+                    .text(this._ascii(s.evidence), M + 80, ey, { width: CW - 100 });
                 ey += evH + 6;
             }
             doc.font('Helvetica-Bold')
@@ -1195,7 +1273,7 @@ class ReportService {
             doc.font('Helvetica')
                 .fontSize(8.5)
                 .fillColor(this.colors.text)
-                .text(String(s.suggestion || 'Review and remediate.'), M + 80, ey, { width: CW - 100 });
+                .text(this._ascii(s.suggestion || 'Review and remediate.'), M + 80, ey, { width: CW - 100 });
 
             y += cardH + 10;
         });
@@ -1218,12 +1296,19 @@ class ReportService {
             thickness: 15,
         });
 
+        const RADAR_LABELS = {
+            consistency: 'Consistency',
+            velocity: 'Velocity',
+            collaboration: 'Collab',
+            codeQuality: 'Quality',
+            security: 'Security',
+        };
         const bd = globalScore.breakdown || {};
         const bdAxes = Object.keys(bd)
             .slice(0, 6)
-            .map((k) => ({ label: k.slice(0, 8), score: bd[k] ?? 0 }));
+            .map((k) => ({ label: RADAR_LABELS[k] || k, score: bd[k] ?? 0 }));
         if (bdAxes.length >= 3) {
-            this.drawRadar(doc, M + CW - 150, y + 100, 60, bdAxes, this.colors.purple);
+            this.drawRadar(doc, M + CW - 150, y + 100, 54, bdAxes, this.colors.purple);
         } else {
             const rows = Object.keys(bd).map((k, i) => ({
                 label: k,
@@ -1236,7 +1321,7 @@ class ReportService {
             doc.font('Helvetica')
                 .fontSize(8.5)
                 .fillColor(this.colors.muted)
-                .text(String(globalScore.scoringNote), M + 16, y + blockH - 26, { width: CW - 32 });
+                .text(this._ascii(globalScore.scoringNote), M + 16, y + blockH - 26, { width: CW - 32 });
         }
         y += blockH + 14;
 
@@ -1298,7 +1383,7 @@ class ReportService {
             doc.font('Helvetica-Bold')
                 .fontSize(8)
                 .fillColor(this.colors.textLight)
-                .text('EARNED BADGES', M, y, { characterSpacing: 0.5 });
+                .text('EARNED BADGES (ALL-TIME MILESTONES)', M, y, { characterSpacing: 0.5 });
             y += 24;
             const shown = badges.slice(0, 5);
             const colW = CW / shown.length;
@@ -1316,9 +1401,253 @@ class ReportService {
 
     // ─── Rendering pipeline (pure — no network) ──────────────────────────────────
 
+    deriveEffectiveLifecycleStage(p = {}) {
+        if (p.githubArchived === true || p.statusOverride === 'archived') return 'archived';
+        if (p.statusOverride === 'paused') return 'paused';
+        const explicit = p.lifecycleStage || p.aiAnalysis?.lifecycleStage;
+        if (explicit && explicit !== 'unknown') return explicit;
+        const refDate = p.lastCommitDate || p.githubUpdatedAt || p.updatedAt;
+        if (refDate) {
+            const days = Math.floor((Date.now() - new Date(refDate).getTime()) / 86400000);
+            if (Number.isFinite(days) && days >= 0) {
+                return days <= 14 ? 'build' : days <= 44 ? 'cooling' : 'dusty';
+            }
+        }
+        return 'unknown';
+    }
+
+    buildLifecycleSummary(trackedProjects = []) {
+        const list = Array.isArray(trackedProjects) ? trackedProjects : [];
+        const counts = {
+            total: list.length,
+            scannedCount: 0,
+            unscannedCount: 0,
+            build: 0,
+            maintaining: 0,
+            cooling: 0,
+            dusty: 0,
+            reviving: 0,
+            paused: 0,
+            archived: 0,
+            productionReady: 0,
+            securityCritical: 0,
+            securityHigh: 0,
+            securityModerate: 0,
+            securityClean: 0,
+            securityScannedUnknown: 0,
+            securityUnknown: 0,
+        };
+
+        const normalizedList = list.map((p) => {
+            const hasScan = Boolean(p.productionReadiness || p.aiAnalysis?.deterministicSummary);
+            const stage = this.deriveEffectiveLifecycleStage(p);
+            const rawVulns = p.aiAnalysis?.securityVulnerabilities || [];
+            let sec = p.securityStatus || p.aiAnalysis?.securityStatus || 'unknown';
+            if (sec === 'unknown' && hasScan) {
+                if (rawVulns.some((v) => v.isSecret || String(v.severity || '').toLowerCase() === 'critical')) {
+                    sec = 'critical';
+                } else if (rawVulns.some((v) => String(v.severity || '').toLowerCase() === 'high')) {
+                    sec = 'high';
+                } else if (rawVulns.length > 0) {
+                    sec = 'moderate';
+                } else {
+                    sec = 'clean';
+                }
+            }
+            const readiness = p.productionReadiness || p.aiAnalysis?.productionReadiness || null;
+
+            if (hasScan) counts.scannedCount++;
+            else counts.unscannedCount++;
+            if (counts[stage] !== undefined) counts[stage]++;
+
+            if (sec === 'critical') counts.securityCritical++;
+            else if (sec === 'high') counts.securityHigh++;
+            else if (sec === 'moderate') counts.securityModerate++;
+            else if (sec === 'clean') counts.securityClean++;
+            else {
+                counts.securityUnknown++;
+                if (hasScan) counts.securityScannedUnknown++;
+            }
+            if (readiness?.isProductionReady) counts.productionReady++;
+
+            return { raw: p, hasScan, stage, sec, readiness };
+        });
+
+        // Priority for display & email hero: Critical/High scanned repos first, then dusty/cooling, never UNKNOWN ahead of CRITICAL
+        const secRank = { critical: 0, high: 1, moderate: 2, clean: 3, unknown: 4 };
+        const stageRank = {
+            dusty: 0,
+            cooling: 1,
+            build: 2,
+            reviving: 3,
+            maintaining: 4,
+            paused: 5,
+            archived: 6,
+            unknown: 7,
+        };
+        const priorityProjects = [...normalizedList]
+            .sort((a, b) => {
+                const sDiff = (secRank[a.sec] ?? 4) - (secRank[b.sec] ?? 4);
+                if (sDiff !== 0) return sDiff;
+                const lDiff = (stageRank[a.stage] ?? 7) - (stageRank[b.stage] ?? 7);
+                if (lDiff !== 0) return lDiff;
+                return (Number(b.raw.daysSinceLastCommit) || 0) - (Number(a.raw.daysSinceLastCommit) || 0);
+            })
+            .slice(0, 3)
+            .map(({ raw: p, stage, sec, readiness }) => {
+                const upgrades = p.aiAnalysis?.dependencyUpgrades || [];
+                const topTask = (p.aiAnalysis?.nextRecommendedTasks || [])[0];
+                return {
+                    name: p.name || p.repoName || 'Repository',
+                    lifecycleStage: stage,
+                    securityStatus: sec,
+                    daysSinceLastCommit: p.daysSinceLastCommit ?? p.aiAnalysis?.daysSinceLastCommit ?? null,
+                    readinessScore: readiness?.score ?? null,
+                    evidenceCoverage: readiness?.evidenceCoverage ?? null,
+                    isProductionReady: Boolean(readiness?.isProductionReady),
+                    blockingGates: readiness?.blockingGates || [],
+                    majorUpgrades: upgrades.filter((u) => u.changeType === 'major').length,
+                    topAction:
+                        typeof topTask === 'string'
+                            ? topTask
+                            : topTask?.task || 'Run a deterministic scan to generate prioritized revival tasks.',
+                };
+            });
+
+        return { counts, priorityProjects };
+    }
+
+    drawPageLifecycleReadiness(doc, trackedProjects = [], subtitle) {
+        const accent = this.colors.blue || this.colors.teal;
+        const W = doc.page.width,
+            M = 50,
+            CW = W - 2 * M;
+        this.drawGradientHeader(doc, 'Project Lifecycle & Revival Plan', subtitle, accent);
+        let y = 128;
+
+        const { counts, priorityProjects } = this.buildLifecycleSummary(trackedProjects);
+
+        // Summary strip separating Lifecycle vs Security + explicit Scan Coverage
+        this.drawCard(doc, M, y, CW, 68, { accent });
+        doc.font('Helvetica-Bold')
+            .fontSize(8)
+            .fillColor(this.colors.muted)
+            .text('LIFECYCLE (ACTIVITY & INTENT)', M + 14, y + 11);
+        doc.font('Helvetica')
+            .fontSize(7.6)
+            .fillColor(this.colors.ink)
+            .text(
+                `Build ${counts.build} · Maintaining ${counts.maintaining} · Cooling ${counts.cooling} · Dusty ${counts.dusty} · Paused ${counts.paused} · Archived ${counts.archived}`,
+                M + 14,
+                y + 25,
+                { width: CW * 0.51 - 14 }
+            );
+        doc.font('Helvetica-Bold')
+            .fontSize(8)
+            .fillColor(this.colors.muted)
+            .text(`SECURITY (${counts.scannedCount}/${counts.total} REPOS SCANNED)`, M + CW * 0.53, y + 11);
+        doc.font('Helvetica')
+            .fontSize(7.6)
+            .fillColor(this.colors.ink)
+            .text(
+                `Critical ${counts.securityCritical} · High ${counts.securityHigh} · Moderate ${counts.securityModerate} · Clean ${counts.securityClean}${counts.securityScannedUnknown > 0 ? ` · Unknown ${counts.securityScannedUnknown}` : ''} · Unscanned ${counts.unscannedCount}`,
+                M + CW * 0.53,
+                y + 25,
+                { width: CW * 0.47 - 14, lineGap: 2 }
+            );
+        doc.font('Helvetica')
+            .fontSize(7)
+            .fillColor(this.colors.muted)
+            .text(
+                'Note: Security counts above reflect all scanned tracked repositories (Page 5 shows up to 8 top findings).',
+                M + 14,
+                y + 50,
+                { width: CW - 28 }
+            );
+        y += 84;
+
+        if (priorityProjects.length === 0) {
+            this.drawCard(doc, M, y, CW, 58, { accent: this.colors.muted });
+            doc.font('Helvetica')
+                .fontSize(10)
+                .fillColor(this.colors.muted)
+                .text('No tracked repositories found for lifecycle analysis.', M + 16, y + 22);
+            return;
+        }
+
+        const secColorMap = {
+            critical: this.colors.danger,
+            high: this.colors.warning,
+            moderate: this.colors.blue || this.colors.teal,
+            clean: this.colors.success,
+            unknown: this.colors.muted,
+        };
+        const stageColorMap = {
+            maintaining: this.colors.success,
+            reviving: this.colors.teal,
+            build: this.colors.blue || this.colors.teal,
+            cooling: this.colors.warning,
+            dusty: this.colors.danger,
+            paused: this.colors.muted,
+            archived: this.colors.muted,
+            unknown: this.colors.muted,
+        };
+
+        for (const proj of priorityProjects) {
+            const cardH = 112;
+            if (y + cardH > doc.page.height - 68) {
+                doc.addPage();
+                this.drawGradientHeader(doc, 'Project Lifecycle & Revival Plan (Cont.)', subtitle, accent);
+                y = 128;
+            }
+            const sCol = secColorMap[proj.securityStatus] || this.colors.muted;
+            const lCol = stageColorMap[proj.lifecycleStage] || this.colors.muted;
+            this.drawCard(doc, M, y, CW, cardH, { accent: lCol });
+
+            doc.font('Helvetica-Bold')
+                .fontSize(12.5)
+                .fillColor(this.colors.ink)
+                .text(this._ascii(proj.name), M + 16, y + 14, { width: CW - 230 });
+
+            const stageLabel = `STAGE: ${String(proj.lifecycleStage).toUpperCase()}`;
+            const secLabel = `SEC: ${String(proj.securityStatus).toUpperCase()}`;
+            const secW = doc.widthOfString(secLabel) + 18;
+            const stageW = doc.widthOfString(stageLabel) + 18;
+            this.drawPill(doc, M + CW - secW - 14, y + 14, secW, 16, secLabel, this.tint(sCol, 0.2), sCol);
+            this.drawPill(doc, M + CW - secW - stageW - 22, y + 14, stageW, 16, stageLabel, this.tint(lCol, 0.2), lCol);
+
+            const readinessText =
+                proj.readinessScore !== null
+                    ? `Production Readiness: ${proj.readinessScore}/100  (${proj.evidenceCoverage ?? 0}% verified)  ·  ${proj.isProductionReady ? 'READY' : 'NOT READY'}`
+                    : 'Production Readiness: Pending verified scan (unknown checks earn 0 pts)';
+            doc.font('Helvetica-Bold')
+                .fontSize(9)
+                .fillColor(proj.isProductionReady ? this.colors.success : this.colors.ink)
+                .text(readinessText, M + 16, y + 40);
+
+            const gatesText =
+                proj.blockingGates.length > 0
+                    ? `Blocking gates: ${proj.blockingGates.slice(0, 4).join(', ')}`
+                    : proj.isProductionReady
+                      ? 'All production gates verified and passing.'
+                      : 'Waiting for full repository scan evidence.';
+            doc.font('Helvetica')
+                .fontSize(8)
+                .fillColor(this.colors.muted)
+                .text(this._ascii(gatesText), M + 16, y + 56, { width: CW - 32 });
+
+            doc.font('Helvetica')
+                .fontSize(8.5)
+                .fillColor(this.colors.teal)
+                .text(`» Next action: ${this._ascii(proj.topAction)}`, M + 16, y + 76, { width: CW - 32 });
+
+            y += cardH + 14;
+        }
+    }
+
     /**
      * Render the full PDF document from already-fetched data.
-     * @returns {Promise<{pdfBuffer: Buffer, aiInsights: object, stats: object}>}
+     * @returns {Promise<{pdfBuffer: Buffer, aiInsights: object, stats: object, lifecycleSummary: object}>}
      */
     renderReportDocument(input) {
         const {
@@ -1326,12 +1655,15 @@ class ReportService {
             insights = { stats: {} },
             repos = [],
             activeRepos = [],
+            trackedProjects = [],
             aiInsights = {},
             history = [],
             recentActivity = {},
             streak = 0,
             subtitle,
         } = input;
+
+        const lifecycleSummary = this.buildLifecycleSummary(trackedProjects);
 
         const sub =
             subtitle ||
@@ -1402,6 +1734,7 @@ class ReportService {
                         nextActions: aiInsights?.nextWeekPlan || [],
                         analysisMode: aiInsights?._analysisMode || 'hybrid',
                     },
+                    lifecycleSummary,
                 });
             });
             doc.on('error', reject);
@@ -1413,6 +1746,10 @@ class ReportService {
                 activeRepos: Array.isArray(activeRepos)
                     ? activeRepos
                     : Array.from((activeRepos || new Map()).values?.() || []),
+                canonicalCounts: {
+                    trackedRepos: trackedProjects.length,
+                    githubRepos: insights.stats?.totalRepos ?? trackedProjects.length,
+                },
                 stats: insights.stats || {},
             };
 
@@ -1432,6 +1769,8 @@ class ReportService {
                 doc.addPage();
                 this.drawPage5SecurityIntelligence(doc, aiInsights, sub);
                 doc.addPage();
+                this.drawPageLifecycleReadiness(doc, trackedProjects, sub);
+                doc.addPage();
                 this.drawPage6WeeklyNarrative(doc, aiInsights, renderData, sub);
             } catch (err) {
                 console.error('PDF Rendering Error:', err);
@@ -1449,7 +1788,7 @@ class ReportService {
     // ─── SHA-gated pre-report scan ─────────────────────────────────────────────
 
     async refreshStaleProjectsForReport(githubService, trackedProjects = []) {
-        const candidates = trackedProjects.filter((p) => p.repositoryUrl).slice(0, 3);
+        const candidates = selectProjectsForReportRefresh(trackedProjects, 4);
         const refreshedMap = new Map();
 
         await Promise.all(
@@ -1462,13 +1801,26 @@ class ReportService {
                         repo: parsed.repo,
                         per_page: 1,
                     });
-                    const latestSha = latestCommits?.[0]?.sha || null;
+                    const latestCommit = latestCommits?.[0] || null;
+                    const latestSha = latestCommit?.sha || null;
+                    const latestDateStr =
+                        latestCommit?.commit?.committer?.date || latestCommit?.commit?.author?.date || null;
+                    const daysSinceLastCommit = latestDateStr
+                        ? Math.max(0, Math.floor((Date.now() - new Date(latestDateStr).getTime()) / 86400000))
+                        : (proj.daysSinceLastCommit ?? null);
                     const needsScan =
-                        (latestSha && latestSha !== proj.lastAnalyzedSha) || !proj.aiAnalysis?.deterministicSummary;
+                        (latestSha && latestSha !== proj.lastAnalyzedSha) ||
+                        !proj.aiAnalysis?.deterministicSummary ||
+                        !proj.productionReadiness;
                     if (!needsScan) return;
 
                     const det = await githubService.runDeterministicRepoScan(parsed.owner, parsed.repo, {
                         latestCommitSha: latestSha,
+                        daysSinceLastCommit,
+                        previousStage: proj.lifecycleStage || null,
+                        statusOverride: proj.statusOverride || 'auto',
+                        githubArchived: Boolean(proj.githubArchived),
+                        hasLiveUrl: proj.liveUrl ? true : proj.homepage ? true : null,
                     });
                     if (!det) return;
 
@@ -1482,6 +1834,9 @@ class ReportService {
                             hasTests: mergedAi.codeQuality?.hasTests ?? false,
                             hasCICD: mergedAi.codeQuality?.hasCI ?? false,
                             securityAlerts: mergedAi.securityVulnerabilities?.length || 0,
+                            securityStatus: mergedAi.securityStatus || 'unknown',
+                            lifecycleStage: mergedAi.lifecycleStage || proj.lifecycleStage || 'unknown',
+                            productionReadiness: mergedAi.productionReadiness || null,
                             lastAnalyzedSha: latestSha || proj.lastAnalyzedSha || null,
                             updatedAt: new Date().toISOString(),
                         })
@@ -1492,6 +1847,9 @@ class ReportService {
                         aiAnalysis: mergedAi,
                         healthScore: mergedAi.healthScore ?? proj.healthScore ?? null,
                         securityAlerts: mergedAi.securityVulnerabilities?.length || 0,
+                        securityStatus: mergedAi.securityStatus || 'unknown',
+                        lifecycleStage: mergedAi.lifecycleStage || proj.lifecycleStage || 'unknown',
+                        productionReadiness: mergedAi.productionReadiness || null,
                         lastAnalyzedSha: latestSha || proj.lastAnalyzedSha || null,
                     });
                 } catch {
@@ -1515,7 +1873,14 @@ class ReportService {
         const hasGithub = Boolean(user.githubUsername);
         const githubService = hasGithub ? new GitHubService(getActiveGithubToken(user)) : null;
 
-        let insights, repos, contributions, streak, recentActivity, aiInsights, history;
+        let insights,
+            repos,
+            contributions,
+            streak,
+            recentActivity,
+            aiInsights,
+            history,
+            trackedProjectsForRender = [];
 
         if (preExistingData) {
             insights = { stats: preExistingData.stats || {} };
@@ -1606,6 +1971,7 @@ class ReportService {
                 const trackedProjects = hasGithub
                     ? await this.refreshStaleProjectsForReport(githubService, rawProjects)
                     : rawProjects;
+                trackedProjectsForRender = trackedProjects;
                 recentActivity = fetchedActivity;
 
                 const evidence = buildWeeklyEvidence({
@@ -1666,6 +2032,7 @@ class ReportService {
             activeRepos: Array.isArray(recentActivity?.reposWorkedOn)
                 ? recentActivity.reposWorkedOn
                 : Array.from((recentActivity?.reposWorkedOn || new Map()).values()),
+            trackedProjects: trackedProjectsForRender,
             aiInsights,
             history,
             recentActivity,
@@ -1720,7 +2087,7 @@ class ReportService {
             const userLabel = user.githubUsername || user.name || user.email || userId;
             console.log(`Generating PDF report and AI Insights for ${userLabel}...`);
             const reportData = await this.generatePDFReport(userId);
-            const { pdfBuffer, aiInsights, stats, summary } = reportData;
+            const { pdfBuffer, aiInsights, stats, summary, lifecycleSummary } = reportData;
 
             try {
                 const reportRef = collections.reports().doc();
@@ -1747,7 +2114,8 @@ class ReportService {
                 user.email,
                 user.name || user.githubUsername || 'Developer',
                 pdfBuffer,
-                aiSummary
+                aiSummary,
+                lifecycleSummary
             );
 
             if (!result.success) {
