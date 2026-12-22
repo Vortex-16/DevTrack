@@ -21,13 +21,14 @@
 
 ## 🎬 Product Demo
 
-> **45-second walkthrough** covering unified GitHub + coding platform consistency, AI repository audits, smart project suggestions, and weekly growth briefs.
+> **68-second walkthrough** covering unified GitHub + coding platform consistency, AI repository audits, smart project suggestions, and weekly growth briefs.
 >
 
-https://github.com/user-attachments/assets/32e97619-f07a-4192-bf54-c1a23df426ff
 
 
-> ▶ **[Watch `demo.mp4`](https://github.com/Vortex-16/DevTrack/blob/main/client/public/demo.mp4)** • **[Direct Stream / Raw](https://raw.githubusercontent.com/Vortex-16/DevTrack/main/client/public/demo.mp4)**
+https://github.com/user-attachments/assets/3ecfd2ce-de94-43cb-b2ed-b6c83f856b9e
+
+
 
 ---
 
