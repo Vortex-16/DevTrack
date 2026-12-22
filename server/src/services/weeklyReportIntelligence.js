@@ -720,6 +720,74 @@ function enrichWeeklyInsights(insights = {}, context = {}) {
     return out;
 }
 
+const CONVENTIONAL_PREFIX_RE = /^([a-z]+)(?:\([^)]*\))?!?\s*:/i;
+
+function classifyCommitMessage(message) {
+    const m = String(message || '')
+        .trim()
+        .toLowerCase();
+    if (!m) return null;
+
+    // 1. Conventional commit prefix always takes priority over body keywords
+    const prefixMatch = m.match(CONVENTIONAL_PREFIX_RE);
+    if (prefixMatch) {
+        const type = prefixMatch[1];
+        if (type === 'feat') return 'features';
+        if (type === 'fix' || type === 'hotfix' || type === 'bugfix' || type === 'revert') return 'fixes';
+        if (type === 'docs' || type === 'doc') return 'docs';
+        if (['refactor', 'chore', 'style', 'test', 'tests', 'ci', 'build', 'perf', 'deps'].includes(type)) {
+            return 'refactors';
+        }
+    }
+
+    // 2. Keyword fallback for non-conventional commit messages
+    if (/\b(feat|add|implement|new|creat|build|ship|introduc)/.test(m)) return 'features';
+    if (/\b(fix|bug|patch|hotfix|resolve|error|revert|prevent)/.test(m)) return 'fixes';
+    if (/\b(doc|docs|readme|comment|license|guide)/.test(m)) return 'docs';
+    if (/\b(refactor|clean|rewrite|improve|optimiz|chore|bump|deps|update|upgrade|ci|test|style|merge)/.test(m)) {
+        return 'refactors';
+    }
+    return 'other';
+}
+
+function computeCommitTypeBreakdown(rawMessages = []) {
+    const messages = (Array.isArray(rawMessages) ? rawMessages : [])
+        .map((m) => (typeof m === 'string' ? m : m?.message || m?.headline || ''))
+        .map((m) => m.trim())
+        .filter(Boolean);
+
+    if (messages.length === 0) {
+        return { features: 0, fixes: 0, docs: 0, refactors: 0, other: 0, sampleCount: 0, unavailable: true };
+    }
+
+    const counts = { features: 0, fixes: 0, docs: 0, refactors: 0, other: 0 };
+    for (const msg of messages) {
+        const bucket = classifyCommitMessage(msg);
+        if (bucket && counts[bucket] !== undefined) counts[bucket]++;
+    }
+
+    const total = messages.length;
+    const pct = (n) => Math.round((n / total) * 100);
+    const breakdown = {
+        features: pct(counts.features),
+        fixes: pct(counts.fixes),
+        docs: pct(counts.docs),
+        refactors: pct(counts.refactors),
+        other: pct(counts.other),
+        sampleCount: total,
+        unavailable: false,
+    };
+
+    const keys = ['features', 'fixes', 'docs', 'refactors', 'other'];
+    const sum = keys.reduce((acc, k) => acc + breakdown[k], 0);
+    if (sum !== 100) {
+        const largestKey = keys.reduce((best, k) => (counts[k] > counts[best] ? k : best), 'features');
+        breakdown[largestKey] = Math.max(0, breakdown[largestKey] + (100 - sum));
+    }
+
+    return breakdown;
+}
+
 module.exports = {
     summarizeTasksAndLearning,
     summarizeExternalSignals,
@@ -727,6 +795,8 @@ module.exports = {
     dedupeSecurityFindings,
     sortAndCapSecurityFindings,
     computeSecurityCounts,
+    classifyCommitMessage,
+    computeCommitTypeBreakdown,
     extractProseNumbers,
     validateAiTextNumbers,
     containsUnsupportedCommitJudgment,

@@ -5,6 +5,8 @@ const {
     containsUnsupportedCommitJudgment,
     sortAndCapSecurityFindings,
     collectProjectEvidence,
+    classifyCommitMessage,
+    computeCommitTypeBreakdown,
     enrichWeeklyInsights,
     buildWeeklyEvidence,
 } = require('../src/services/weeklyReportIntelligence');
@@ -260,6 +262,36 @@ test('report consistency guarantees', async (t) => {
             c.scannedCount
         );
         assert.equal(c.scannedCount + c.unscannedCount, c.total);
+    });
+
+    await t.test('prioritizes conventional commit prefixes over body keywords and reports sampleCount', () => {
+        assert.equal(classifyCommitMessage('docs: update Lead Architect role and add Contributors section'), 'docs');
+        assert.equal(classifyCommitMessage('docs: add Remotion product demo video and README link'), 'docs');
+        assert.equal(classifyCommitMessage('chore: switch license to PolyForm Noncommercial License 1.0.0'), 'refactors');
+        assert.equal(classifyCommitMessage('feat(auth): refactor authentication and credential manager flows'), 'features');
+        assert.equal(classifyCommitMessage('fix(api)!: prevent race condition when adding tokens'), 'fixes');
+        assert.equal(classifyCommitMessage('Add product demo link to README (#185)'), 'features');
+        assert.equal(classifyCommitMessage('Fix monthly quota resets to use UTC (#183)'), 'fixes');
+
+        const breakdown = computeCommitTypeBreakdown([
+            'Add product demo link to README (#185)',
+            'chore: switch license to PolyForm Noncommercial License 1.0.0',
+            'docs: update Lead Architect role and add Contributors section',
+            'docs: add Remotion product demo video and README link',
+            'Fix monthly quota resets to use UTC (#183)',
+            'feat(auth): refactor authentication and credential manager flows',
+        ]);
+        assert.equal(breakdown.sampleCount, 6);
+        assert.equal(breakdown.unavailable, false);
+        assert.equal(breakdown.features, 33);
+        assert.equal(breakdown.docs, 33);
+        assert.equal(breakdown.fixes, 17);
+        assert.equal(breakdown.refactors, 17);
+        assert.equal(breakdown.other, 0);
+        assert.equal(
+            breakdown.features + breakdown.docs + breakdown.fixes + breakdown.refactors + breakdown.other,
+            100
+        );
     });
 
     await t.test('_ascii normalizes Unicode dashes/backticks so PDFKit renders no replacement glyphs', () => {

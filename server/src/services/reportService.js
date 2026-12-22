@@ -809,7 +809,8 @@ class ReportService {
             { label: 'Refactors', value: ctb.refactors, color: this.categorical[1] },
             { label: 'Other', value: ctb.other, color: this.colors.muted },
         ];
-        const bH = 150;
+        const sampleCount = Number(ctb.sampleCount) || 0;
+        const bH = sampleCount > 0 ? 158 : 150;
         this.drawCard(doc, M, y, CW, bH, { title: 'Commit Composition', accent: this.colors.purple });
         if (ctb.unavailable || ctbTotal === 0) {
             doc.font('Helvetica')
@@ -837,6 +838,17 @@ class ReportService {
                         width: CW - 286 - 18,
                         lineGap: 2.5,
                     });
+            }
+            if (sampleCount > 0) {
+                doc.font('Helvetica')
+                    .fontSize(7)
+                    .fillColor(this.colors.muted)
+                    .text(
+                        `Based on ${sampleCount} sampled commit message${sampleCount === 1 ? '' : 's'} from recent push events.`,
+                        M + 16,
+                        y + bH - 18,
+                        { width: CW - 32 }
+                    );
             }
         }
         y += bH + 14;
@@ -1112,7 +1124,11 @@ class ReportService {
         const tiles = [
             { label: 'TOTAL STARS', val: s.totalStars ?? 0, color: this.colors.warning },
             { label: 'TRACKED REPOS', val: trackedTotal, color: this.colors.teal },
-            { label: 'ALL-TIME PRs', val: `${s.totalPRs ?? 0} (${weeklyPrCount} wk)`, color: this.colors.purple },
+            {
+                label: 'ALL-TIME MERGED PRs',
+                val: `${s.totalPRs ?? 0} (${weeklyPrCount} wk)`,
+                color: this.colors.purple,
+            },
             { label: 'CONTRIBUTIONS', val: s.totalContributions ?? 0, color: this.colors.orange },
         ];
         const tw = (CW - 30) / 4;
