@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
     extractDependenciesFromManifests,
+    extractFixedVersion,
     queryOsvVulnerabilities,
     scanSourceFiles,
     classifyDependencyUpgrade,
@@ -253,6 +254,68 @@ test('Invariant 4: paused and archived repos are never classified as dusty and r
         ordered.map((p) => p.id),
         ['unscanned', 'paused-vuln', 'dusty', 'active-clean']
     );
+});
+
+test('extractFixedVersion matches installed major version and never suggests a downgrade (Clerk & form-data)', () => {
+    const clerkAdvisory = {
+        id: 'GHSA-vqx2-fgx2-5wq9',
+        affected: [
+            {
+                package: { name: '@clerk/nextjs' },
+                ranges: [{ events: [{ introduced: '5.0.0' }, { fixed: '5.7.6' }] }],
+            },
+            {
+                package: { name: '@clerk/shared' },
+                ranges: [{ events: [{ introduced: '2.20.17' }, { fixed: '2.22.1' }] }],
+            },
+            {
+                package: { name: '@clerk/nextjs' },
+                ranges: [{ events: [{ introduced: '6.0.0-snapshot.vb87a27f' }, { fixed: '6.39.2' }] }],
+            },
+            {
+                package: { name: '@clerk/nextjs' },
+                ranges: [{ events: [{ introduced: '7.0.0' }, { fixed: '7.2.1' }] }],
+            },
+            {
+                package: { name: '@clerk/shared' },
+                ranges: [{ events: [{ introduced: '3.0.0-canary.v20250225091530' }, { fixed: '3.47.4' }] }],
+            },
+            {
+                package: { name: '@clerk/shared' },
+                ranges: [{ events: [{ introduced: '4.0.0' }, { fixed: '4.8.1' }] }],
+            },
+        ],
+    };
+    assert.equal(extractFixedVersion(clerkAdvisory, '@clerk/shared', '3.9.1'), '3.47.4');
+    assert.equal(extractFixedVersion(clerkAdvisory, '@clerk/shared', '3.43.0'), '3.47.4');
+    assert.equal(extractFixedVersion(clerkAdvisory, '@clerk/shared', '3.2.3'), '3.47.4');
+    assert.equal(extractFixedVersion(clerkAdvisory, '@clerk/shared', '2.21.0'), '2.22.1');
+    assert.equal(extractFixedVersion(clerkAdvisory, '@clerk/nextjs', '6.30.0'), '6.39.2');
+    assert.equal(extractFixedVersion(clerkAdvisory, '@clerk/nextjs', '7.0.1'), '7.2.1');
+    // Already patched / newer than all fixed versions -> never suggest downgrade
+    assert.equal(extractFixedVersion(clerkAdvisory, '@clerk/shared', '4.9.0'), null);
+
+    const formDataAdvisory = {
+        id: 'GHSA-fjxv-7rqg-78g4',
+        affected: [
+            {
+                package: { name: 'form-data' },
+                ranges: [{ events: [{ introduced: '0' }, { fixed: '2.5.4' }] }],
+            },
+            {
+                package: { name: 'form-data' },
+                ranges: [{ events: [{ introduced: '3.0.0' }, { fixed: '3.0.4' }] }],
+            },
+            {
+                package: { name: 'form-data' },
+                ranges: [{ events: [{ introduced: '4.0.0' }, { fixed: '4.0.4' }] }],
+            },
+        ],
+    };
+    assert.equal(extractFixedVersion(formDataAdvisory, 'form-data', '4.0.2'), '4.0.4');
+    assert.equal(extractFixedVersion(formDataAdvisory, 'form-data', '3.0.1'), '3.0.4');
+    assert.equal(extractFixedVersion(formDataAdvisory, 'form-data', '2.5.3'), '2.5.4');
+    assert.equal(extractFixedVersion(formDataAdvisory, 'form-data', '4.0.5'), null);
 });
 
 test('expanded static rules flag wildcard CORS and hardcoded localhost without false positives on tests', () => {

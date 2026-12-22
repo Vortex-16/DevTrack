@@ -278,16 +278,88 @@ function resolveOsvSeverity(vuln = {}) {
     return 'high';
 }
 
-function extractFixedVersion(vuln = {}, pkgName) {
+function parseSemver(ver) {
+    if (!ver || typeof ver !== 'string') return null;
+    const m = ver
+        .trim()
+        .replace(/^v/i, '')
+        .match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/);
+    if (!m) return null;
+    return {
+        major: Number(m[1]),
+        minor: Number(m[2]),
+        patch: Number(m[3]),
+        prerelease: m[4] || '',
+        raw: ver.trim(),
+    };
+}
+
+function compareSemver(a, b) {
+    const pa = typeof a === 'string' ? parseSemver(a) : a;
+    const pb = typeof b === 'string' ? parseSemver(b) : b;
+    if (!pa || !pb) return 0;
+    if (pa.major !== pb.major) return pa.major - pb.major;
+    if (pa.minor !== pb.minor) return pa.minor - pb.minor;
+    if (pa.patch !== pb.patch) return pa.patch - pb.patch;
+    if (pa.prerelease === pb.prerelease) return 0;
+    // Release > prerelease on same major.minor.patch
+    if (!pa.prerelease) return 1;
+    if (!pb.prerelease) return -1;
+    return pa.prerelease.localeCompare(pb.prerelease);
+}
+
+function extractFixedVersion(vuln = {}, pkgName, installedVersion = null) {
+    const installed = parseSemver(installedVersion);
+    const candidates = [];
+
     for (const affected of vuln.affected || []) {
         if (pkgName && affected.package?.name && affected.package.name !== pkgName) continue;
         for (const range of affected.ranges || []) {
+            let introduced = null;
             for (const event of range.events || []) {
-                if (event.fixed) return event.fixed;
+                if (event.introduced !== undefined) {
+                    introduced = event.introduced;
+                }
+                if (event.fixed) {
+                    const parsedFixed = parseSemver(event.fixed);
+                    candidates.push({
+                        fixed: event.fixed,
+                        parsedFixed,
+                        introduced,
+                    });
+                }
             }
         }
     }
-    return null;
+
+    if (candidates.length === 0) return null;
+    if (!installed) return candidates[0].fixed;
+
+    // Never suggest a downgrade or identical version
+    const upgrades = candidates.filter((c) => c.parsedFixed && compareSemver(c.parsedFixed, installed) > 0);
+    if (upgrades.length === 0) return null;
+
+    // Helper: check if installed falls inside [introduced, fixed)
+    const inRange = (c) => {
+        if (!c.introduced || c.introduced === '0') return true;
+        const intro = parseSemver(c.introduced);
+        return intro ? compareSemver(installed, intro) >= 0 : true;
+    };
+
+    const byLowest = (a, b) => compareSemver(a.parsedFixed, b.parsedFixed);
+
+    // 1. Same major line where installed falls inside the affected range
+    const sameMajorInRange = upgrades
+        .filter((c) => c.parsedFixed.major === installed.major && inRange(c))
+        .sort(byLowest);
+    if (sameMajorInRange.length > 0) return sameMajorInRange[0].fixed;
+
+    // 2. Any upgrade on the same major line
+    const sameMajor = upgrades.filter((c) => c.parsedFixed.major === installed.major).sort(byLowest);
+    if (sameMajor.length > 0) return sameMajor[0].fixed;
+
+    // 3. Lowest strictly-newer fixed version on a higher major line
+    return upgrades.sort(byLowest)[0].fixed;
 }
 
 /**
@@ -337,7 +409,7 @@ async function queryOsvVulnerabilities(dependencies = [], fetchImpl = global.fet
                     });
                     const detail = detailRes.ok ? await detailRes.json() : {};
                     const severity = resolveOsvSeverity(detail);
-                    const fixed = extractFixedVersion(detail, dep.name);
+                    const fixed = extractFixedVersion(detail, dep.name, dep.version);
                     const summary = detail.summary || detail.details?.slice(0, 120) || 'Known vulnerability';
                     return {
                         severity,
@@ -1271,6 +1343,7 @@ function mergeAnalysisWithDeterministic(aiResult = {}, deterministic = null) {
 
 module.exports = {
     extractDependenciesFromManifests,
+    extractFixedVersion,
     queryOsvVulnerabilities,
     scanSourceFiles,
     evaluateRepoSignals,

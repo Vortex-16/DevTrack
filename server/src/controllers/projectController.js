@@ -6,6 +6,7 @@
 const { collections } = require('../config/firebase');
 const { APIError } = require('../middleware/errorHandler');
 const { parsePagination, getOwnedDocOrThrow } = require('../utils/controllerHelpers');
+const { normalizeRepoUrl, createProjectIdempotent } = require('../utils/projectSyncHelper');
 const {
     getActiveGithubToken,
     hasGithubAccessExpired,
@@ -263,8 +264,11 @@ const createProject = async (req, res, next) => {
             updatedAt: new Date().toISOString(),
         };
 
-        const projectRef = await collections.projects().add(projectData);
-        const projectId = projectRef.id;
+        const createResult = await createProjectIdempotent(collections.projects(), userId, projectData);
+        if (createResult.duplicate) {
+            throw new APIError('A project with this repository URL is already in your DevTrack', 400);
+        }
+        const projectId = createResult.id;
 
         // Return immediately - don't block on GitHub/AI analysis
         res.status(201).json({
