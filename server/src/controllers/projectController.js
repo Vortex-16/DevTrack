@@ -192,21 +192,6 @@ const createProject = async (req, res, next) => {
             // Get all user projects since we need to compare normalized URLs reliably
             const allProjectsSnapshot = await collections.projects().where('uid', '==', userId).get();
 
-            const normalizeRepoUrl = (url) => {
-                if (!url) return '';
-                try {
-                    return url
-                        .toLowerCase()
-                        .trim()
-                        .replace(/^https?:\/\/(www\.)?/, '')
-                        .replace(/\.git$/, '')
-                        .replace(/\/$/, '')
-                        .replace(/^github\.com\//, '');
-                } catch (e) {
-                    return url.toLowerCase().trim();
-                }
-            };
-
             const providedNormalized = normalizeRepoUrl(repositoryUrl);
             const isDuplicate = allProjectsSnapshot.docs.some((doc) => {
                 const dbUrl = normalizeRepoUrl(doc.data().repositoryUrl);

@@ -1,17 +1,22 @@
 const crypto = require('crypto');
 
+function stripTrailingSlashes(str) {
+    let end = str.length;
+    while (end > 0 && str.charCodeAt(end - 1) === 47) end--;
+    return end === str.length ? str : str.slice(0, end);
+}
+
 function normalizeRepoUrl(url) {
     if (!url) return '';
     try {
-        return String(url)
-            .toLowerCase()
-            .trim()
-            .replace(/^git\+/, '')
-            .replace(/^https?:\/\/(www\.)?/, '')
-            .replace(/\/+$/, '')
-            .replace(/\.git$/, '')
-            .replace(/\/+$/, '')
-            .replace(/^github\.com\//, '');
+        let s = String(url).toLowerCase().trim();
+        if (s.startsWith('git+')) s = s.slice(4);
+        s = s.replace(/^https?:\/\/(?:www\.)?/, '');
+        s = stripTrailingSlashes(s);
+        if (s.endsWith('.git')) s = s.slice(0, -4);
+        s = stripTrailingSlashes(s);
+        if (s.startsWith('github.com/')) s = s.slice('github.com/'.length);
+        return s;
     } catch {
         return String(url).toLowerCase().trim();
     }

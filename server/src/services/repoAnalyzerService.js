@@ -171,7 +171,8 @@ const CODE_RULES = [
     {
         id: 'hardcoded-localhost',
         extensions: ['.js', '.jsx', '.ts', '.tsx', '.py'],
-        skipPathRegex: /(?:^|\/)(?:tests?|__tests__|spec|scripts)\/|\.(?:test|spec|config)\.[jt]sx?$/i,
+        skipPathRegex: /(?:^|\/)(?:tests?|__tests__|spec|scripts)\//i,
+        skipFileRegex: /\.(?:test|spec|config)\.[jt]sx?$/i,
         regex: /https?:\/\/(?:localhost|127\.0\.0\.1):\d{2,5}/,
         issue: 'Hardcoded localhost URL in source code',
         severity: 'low',
@@ -499,6 +500,7 @@ function scanSourceFiles(sourceFiles = {}, treePaths = []) {
                 for (const codeRule of CODE_RULES) {
                     if (!codeRule.extensions.includes(ext)) continue;
                     if (codeRule.skipPathRegex && codeRule.skipPathRegex.test(filePath)) continue;
+                    if (codeRule.skipFileRegex && codeRule.skipFileRegex.test(filePath)) continue;
                     if (codeRule.regex.test(line)) {
                         const location = `${filePath}:${lineNum}`;
                         if (codeRule.category === 'security') {
