@@ -410,7 +410,7 @@ class ReportService {
 
     /** Donut chart from segments [{label, value, color}] + optional center text. Draws legend to the right. */
     drawDonut(doc, cx, cy, r, segments, opts = {}) {
-        const { innerRatio = 0.62, centerLabel, centerSub, legendX, legendY } = opts;
+        const { innerRatio = 0.62, centerLabel, centerSub, legendX, legendY, legendWidth = 120 } = opts;
         const segs = (segments || []).filter((s) => this._num(s.value) > 0);
         const total = segs.reduce((s, x) => s + this._num(x.value), 0) || 1;
 
@@ -459,7 +459,7 @@ class ReportService {
             doc.font('Helvetica')
                 .fontSize(8)
                 .fillColor(this.colors.muted)
-                .text(`${pct}%`, lx + 15, ly, { width: 120, align: 'right' });
+                .text(`${pct}%`, lx + 15, ly, { width: legendWidth, align: 'right' });
             ly += 17;
         });
     }
@@ -822,19 +822,20 @@ class ReportService {
                     { width: CW - 40 }
                 );
         } else {
-            this.drawDonut(doc, M + 80, y + 86, 46, ctbSegs, {
+            this.drawDonut(doc, M + 72, y + 86, 44, ctbSegs, {
                 centerLabel: behavioral.peakDay || '',
                 centerSub: 'peak day',
-                legendX: M + 160,
-                legendY: y + 44,
+                legendX: M + 144,
+                legendY: y + 48,
+                legendWidth: 96,
             });
             if (behavioral.behaviorSummary) {
                 doc.font('Helvetica')
                     .fontSize(8.5)
                     .fillColor(this.colors.textLight)
-                    .text(String(behavioral.behaviorSummary), M + 300, y + 44, {
-                        width: CW - 300 - 16,
-                        lineGap: 2,
+                    .text(String(behavioral.behaviorSummary), M + 286, y + 46, {
+                        width: CW - 286 - 18,
+                        lineGap: 2.5,
                     });
             }
         }
@@ -1415,7 +1416,9 @@ class ReportService {
             productionReady: 0,
             securityCritical: 0,
             securityHigh: 0,
+            securityModerate: 0,
             securityClean: 0,
+            securityScannedUnknown: 0,
             securityUnknown: 0,
         };
 
@@ -1443,8 +1446,12 @@ class ReportService {
 
             if (sec === 'critical') counts.securityCritical++;
             else if (sec === 'high') counts.securityHigh++;
+            else if (sec === 'moderate') counts.securityModerate++;
             else if (sec === 'clean') counts.securityClean++;
-            else counts.securityUnknown++;
+            else {
+                counts.securityUnknown++;
+                if (hasScan) counts.securityScannedUnknown++;
+            }
             if (readiness?.isProductionReady) counts.productionReady++;
 
             return { raw: p, hasScan, stage, sec, readiness };
@@ -1511,26 +1518,26 @@ class ReportService {
             .fillColor(this.colors.muted)
             .text('LIFECYCLE (ACTIVITY & INTENT)', M + 14, y + 11);
         doc.font('Helvetica')
-            .fontSize(8)
+            .fontSize(7.6)
             .fillColor(this.colors.ink)
             .text(
                 `Build ${counts.build} · Maintaining ${counts.maintaining} · Cooling ${counts.cooling} · Dusty ${counts.dusty} · Paused ${counts.paused} · Archived ${counts.archived}`,
                 M + 14,
                 y + 25,
-                { width: CW * 0.56 - 14 }
+                { width: CW * 0.51 - 14 }
             );
         doc.font('Helvetica-Bold')
             .fontSize(8)
             .fillColor(this.colors.muted)
-            .text(`SECURITY (${counts.scannedCount}/${counts.total} REPOS SCANNED)`, M + CW * 0.58, y + 11);
+            .text(`SECURITY (${counts.scannedCount}/${counts.total} REPOS SCANNED)`, M + CW * 0.53, y + 11);
         doc.font('Helvetica')
-            .fontSize(8)
+            .fontSize(7.6)
             .fillColor(this.colors.ink)
             .text(
-                `Critical ${counts.securityCritical} · High ${counts.securityHigh} · Clean ${counts.securityClean} · Unscanned ${counts.unscannedCount}`,
-                M + CW * 0.58,
+                `Critical ${counts.securityCritical} · High ${counts.securityHigh} · Moderate ${counts.securityModerate} · Clean ${counts.securityClean}${counts.securityScannedUnknown > 0 ? ` · Unknown ${counts.securityScannedUnknown}` : ''} · Unscanned ${counts.unscannedCount}`,
+                M + CW * 0.53,
                 y + 25,
-                { width: CW * 0.42 - 14 }
+                { width: CW * 0.47 - 14, lineGap: 2 }
             );
         doc.font('Helvetica')
             .fontSize(7)

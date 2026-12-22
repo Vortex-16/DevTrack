@@ -132,6 +132,136 @@ test('report consistency guarantees', async (t) => {
         );
     });
 
+    await t.test('deduplicates AI paraphrased proxy-addr and @auth/core findings and preserves distinct repos', () => {
+        const evidence = buildWeeklyEvidence({
+            projects: [
+                {
+                    name: 'boilerplate-npm',
+                    aiAnalysis: {
+                        securityVulnerabilities: [
+                            {
+                                severity: 'critical',
+                                file: 'package-lock.json',
+                                source: 'osv',
+                                issue: 'proxy-addr@2.0.7: proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet (GHSA-jqcg-44mw-7w3h)',
+                                recommendation: 'Upgrade proxy-addr to >= 2.0.8',
+                            },
+                        ],
+                    },
+                },
+                {
+                    name: 'Codigo-v3.0',
+                    aiAnalysis: {
+                        securityVulnerabilities: [
+                            {
+                                severity: 'critical',
+                                file: 'package-lock.json',
+                                source: 'osv',
+                                issue: '@auth/core@0.41.1: Auth.js: Email normalizer validates the address before Unicode normalization, allowing a homoglyph @ bypass (GHSA-7rqj-j65f-68wh, +2 more)',
+                                recommendation: 'Upgrade @auth/core to >= 0.41.3',
+                            },
+                            {
+                                severity: 'critical',
+                                file: 'package-lock.json',
+                                issue: '@auth/core@0.41.1 allows homoglyph email bypass (GHSA-7rqj-j65f-68wh).',
+                                recommendation: 'Upgrade @auth/core',
+                            },
+                        ],
+                    },
+                },
+                {
+                    name: 'PragatiPath',
+                    aiAnalysis: {
+                        securityVulnerabilities: [
+                            {
+                                severity: 'critical',
+                                file: 'package-lock.json',
+                                source: 'osv',
+                                issue: '@clerk/shared@3.9.1: Official Clerk JavaScript SDKs: Middleware-based route protection bypass (GHSA-vqx2-fgx2-5wq9, +1 more)',
+                                recommendation: 'Upgrade @clerk/shared to >= 2.22.1',
+                            },
+                        ],
+                    },
+                },
+                {
+                    name: 'CodeBattle-Arena',
+                    aiAnalysis: {
+                        securityVulnerabilities: [
+                            {
+                                severity: 'critical',
+                                file: 'package-lock.json',
+                                source: 'osv',
+                                issue: '@clerk/shared@3.2.3: Official Clerk JavaScript SDKs: Middleware-based route protection bypass (GHSA-vqx2-fgx2-5wq9, +1 more)',
+                                recommendation: 'Upgrade @clerk/shared to >= 2.22.1',
+                            },
+                        ],
+                    },
+                },
+            ],
+            tasks: [],
+            logs: [],
+            weeklyStats: { weekly: { commits: 7, prs: 1, activeDays: 5, totalContributions: 11 }, behavioral: { consistencyScore: 71 } },
+        });
+
+        const enriched = enrichWeeklyInsights(
+            {
+                security: [
+                    {
+                        severity: 'High',
+                        issue: 'proxy-addr IP spoofing vulnerability',
+                        affectedArea: 'package-lock.json (proxy-addr)',
+                        evidence: 'boilerplate-npm package-lock.json lists proxy-addr@2.0.7 vulnerable to IPv4-mapped IPv6 trust subnet spoofing.',
+                        suggestion: 'Upgrade proxy-addr to >= 2.0.8',
+                    },
+                    {
+                        severity: 'High',
+                        issue: '@auth/core homoglyph email bypass',
+                        affectedArea: 'package-lock.json (@auth/core)',
+                        evidence: 'Codigo-v3.0 package-lock.json includes @auth/core@0.41.1 with known email normalization flaw (GHSA-7rqj-j65f-68wh).',
+                        suggestion: 'Upgrade @auth/core to >= 0.42.0',
+                    },
+                ],
+            },
+            {
+                evidence,
+                weeklyStats: { weekly: { commits: 7, prs: 1, activeDays: 5, totalContributions: 11 }, behavioral: { consistencyScore: 71 } },
+                usedFallback: false,
+            }
+        );
+
+        assert.equal(enriched.security.filter((f) => /proxy-addr/i.test(f.issue)).length, 1);
+        assert.equal(enriched.security.filter((f) => /@auth\/core/i.test(f.issue)).length, 1);
+        assert.equal(enriched.security.filter((f) => /@clerk\/shared/i.test(f.issue)).length, 2);
+        assert.equal(enriched.securityCounts.critical, 4);
+        assert.equal(enriched.securityCounts.high, 0);
+        assert.equal(enriched.securityCounts.total, 4);
+    });
+
+    await t.test('buildLifecycleSummary accounts for moderate and scanned-unknown repos so buckets sum to scannedCount', () => {
+        const summary = reportService.buildLifecycleSummary([
+            { name: 'crit-repo', aiAnalysis: { deterministicSummary: { staticVulnerabilities: 1 }, securityVulnerabilities: [{ severity: 'critical' }] } },
+            { name: 'high-repo', aiAnalysis: { deterministicSummary: { staticVulnerabilities: 1 }, securityVulnerabilities: [{ severity: 'high' }] } },
+            { name: 'mod-repo-1', aiAnalysis: { deterministicSummary: { staticVulnerabilities: 1 }, securityVulnerabilities: [{ severity: 'medium' }] } },
+            { name: 'mod-repo-2', aiAnalysis: { deterministicSummary: { staticVulnerabilities: 2 }, securityVulnerabilities: [{ severity: 'medium' }, { severity: 'low' }] } },
+            { name: 'clean-repo', aiAnalysis: { deterministicSummary: { staticVulnerabilities: 0 }, securityVulnerabilities: [] } },
+            { name: 'unscanned-repo', updatedAt: '2026-12-10T00:00:00Z' },
+        ]);
+
+        const c = summary.counts;
+        assert.equal(c.scannedCount, 5);
+        assert.equal(c.unscannedCount, 1);
+        assert.equal(c.securityCritical, 1);
+        assert.equal(c.securityHigh, 1);
+        assert.equal(c.securityModerate, 2);
+        assert.equal(c.securityClean, 1);
+        assert.equal(c.securityScannedUnknown, 0);
+        assert.equal(
+            c.securityCritical + c.securityHigh + c.securityModerate + c.securityClean + c.securityScannedUnknown,
+            c.scannedCount
+        );
+        assert.equal(c.scannedCount + c.unscannedCount, c.total);
+    });
+
     await t.test('_ascii normalizes Unicode dashes/backticks so PDFKit renders no replacement glyphs', () => {
         const cleaned = reportService._ascii('GHSA-737v\u2010mqg7-c878 `AsyncLocalStorage` high\u2013severity');
         assert.equal(cleaned, "GHSA-737v-mqg7-c878 'AsyncLocalStorage' high-severity");

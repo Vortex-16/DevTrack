@@ -174,7 +174,8 @@ function collectProjectEvidence(projects = []) {
         }
     }
 
-    const keptSecurity = sortAndCapSecurityFindings(verifiedSecurity, 8);
+    const dedupedSecurity = dedupeSecurityFindings(verifiedSecurity, []);
+    const keptSecurity = sortAndCapSecurityFindings(dedupedSecurity, 8);
     return {
         verifiedSecurity: keptSecurity,
         securityCounts: computeSecurityCounts(keptSecurity),
@@ -316,6 +317,172 @@ function buildWeeklyEvidence({
     };
 }
 
+const ADVISORY_ID_RE = /GHSA-[a-z0-9-]+|CVE-\d{4}-\d+/gi;
+const SECURITY_TOPIC_TOKENS = [
+    'spoofing',
+    'homoglyph',
+    'bypass',
+    'injection',
+    'exhaustion',
+    'denial',
+    'dos',
+    'redos',
+    'prototype',
+    'pollution',
+    'traversal',
+    'xss',
+    'csrf',
+    'ssrf',
+    'rce',
+    'corruption',
+    'random',
+    'boundary',
+    'header',
+    'secret',
+    'token',
+    'async',
+    'normalizer',
+    'normalization',
+];
+
+function normalizeAdvisoryId(id) {
+    return String(id || '')
+        .replace(/[\u2010-\u2015\u2212\u2011\uFFFD]/g, '-')
+        .toUpperCase()
+        .trim();
+}
+
+function extractAdvisoryIds(item = {}) {
+    const combined = `${item.issue || ''} ${item.evidence || ''} ${item.affectedArea || ''}`;
+    const matches = combined.match(ADVISORY_ID_RE) || [];
+    return [...new Set(matches.map(normalizeAdvisoryId))];
+}
+
+function extractPackageInfo(item = {}) {
+    const issue = String(item.issue || '');
+    const area = String(item.affectedArea || '');
+    const evidence = String(item.evidence || '');
+
+    // Pattern 1: "pkg@1.2.3" in issue or evidence
+    const versioned = `${issue} ${evidence}`.match(
+        /((?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*)@(\d+\.\d+\.\d+[a-z0-9.-]*)/i
+    );
+    if (versioned) {
+        return { name: versioned[1].toLowerCase(), version: versioned[2].toLowerCase() };
+    }
+    // Pattern 2: "package-lock.json (pkg)" in affectedArea
+    const paren = area.match(/\(((?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*)\)/i);
+    if (paren) {
+        return { name: paren[1].toLowerCase(), version: null };
+    }
+    // Pattern 3: leading scoped/unscoped package name in issue before colon/space
+    const lead = issue.match(/^((?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*)(?::|\s)/i);
+    if (
+        lead &&
+        !/^(express|upgrade|dependency|missing|exposed|weak|hardcoded|potential|high|critical|low|medium)$/i.test(
+            lead[1]
+        )
+    ) {
+        return { name: lead[1].toLowerCase(), version: null };
+    }
+    return { name: null, version: null };
+}
+
+function extractRepoName(item = {}, knownRepos = new Set()) {
+    const area = String(item.affectedArea || '').trim();
+    const colonIdx = area.indexOf(':');
+    if (colonIdx > 0) {
+        const prefix = area.slice(0, colonIdx).trim().toLowerCase();
+        if (prefix && !/lock\.json|package\.json/i.test(prefix)) {
+            return prefix;
+        }
+    }
+    const evidence = String(item.evidence || '').toLowerCase();
+    for (const repo of knownRepos) {
+        if (repo && evidence.includes(repo)) return repo;
+    }
+    return null;
+}
+
+function extractTopicTokens(item = {}) {
+    const text = `${item.issue || ''} ${item.evidence || ''}`.toLowerCase();
+    return SECURITY_TOPIC_TOKENS.filter((tok) => text.includes(tok));
+}
+
+function dedupeSecurityFindings(verified = [], aiFindings = []) {
+    const kept = [];
+    const knownRepos = new Set();
+
+    for (const v of verified) {
+        const r = extractRepoName(v);
+        if (r) knownRepos.add(r);
+    }
+
+    const candidates = [
+        ...verified.map((item) => ({ item, isAi: false })),
+        ...aiFindings.map((item) => ({ item, isAi: true })),
+    ];
+
+    for (const { item, isAi } of candidates) {
+        const severity = normalizeSeverityLabel(item.severity);
+        const ids = extractAdvisoryIds(item);
+        const pkg = extractPackageInfo(item);
+        const repo = extractRepoName(item, knownRepos);
+        const topics = extractTopicTokens(item);
+        const areaKey = String(item.affectedArea || '')
+            .toLowerCase()
+            .trim();
+        const issuePrefix = String(item.issue || '')
+            .slice(0, 40)
+            .toLowerCase()
+            .trim();
+
+        const isDuplicate = kept.some((k) => {
+            // Exact normalized area + issue prefix match
+            if (k.areaKey === areaKey && k.issuePrefix === issuePrefix) return true;
+
+            // Rule A: Shared GHSA/CVE ID
+            if (ids.length > 0 && k.ids.some((id) => ids.includes(id))) {
+                const sameRepo = repo && k.repo && repo === k.repo;
+                const missingRepoOnCandidate = !repo;
+                const sameOrMissingVersion = !pkg.version || !k.pkg.version || pkg.version === k.pkg.version;
+                // Dedupe if AI omits repo prefix, or if same repo + same/unspecified version
+                if ((isAi && missingRepoOnCandidate) || (sameRepo && sameOrMissingVersion)) {
+                    return true;
+                }
+            }
+
+            // Rule B: Same package + repo (or AI paraphrased without GHSA ID) + matching topic
+            if (pkg.name && k.pkg.name && pkg.name === k.pkg.name) {
+                const sameRepo = repo && k.repo && repo === k.repo;
+                const topicOverlap = topics.length > 0 && k.topics.some((t) => topics.includes(t));
+                if (sameRepo && (topicOverlap || (isAi && ids.length === 0))) {
+                    return true;
+                }
+                if (isAi && !repo && ids.length === 0 && topicOverlap) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+
+        if (isDuplicate) continue;
+
+        kept.push({
+            value: { ...item, severity },
+            ids,
+            pkg,
+            repo,
+            topics,
+            areaKey,
+            issuePrefix,
+        });
+    }
+
+    return kept.map((k) => k.value);
+}
+
 function enrichWeeklyInsights(insights = {}, context = {}) {
     const {
         evidence,
@@ -331,32 +498,12 @@ function enrichWeeklyInsights(insights = {}, context = {}) {
     const out = { ...insights };
 
     // 1. Merge real verified security findings with AI security findings.
-    // Preserve Critical severity, sort Critical -> High -> Medium -> Low, NEVER drop any Critical.
+    // Dedupe by GHSA/CVE ID (repo-agnostic when AI omits repo prefix) AND package+topic,
+    // preserve Critical severity, sort Critical -> High -> Medium -> Low, NEVER drop any Critical.
     const aiSec = Array.isArray(out.security)
         ? out.security.filter((s) => !/Dependency Audit Required/i.test(String(s.issue || '')))
         : [];
-    const seenSec = new Set();
-    const seenGhsa = new Set();
-    const mergedRaw = [];
-    for (const item of [...verifiedSecurity, ...aiSec]) {
-        const areaKey = String(item.affectedArea || '')
-            .toLowerCase()
-            .trim();
-        const ghsaMatches = String(item.issue || '').match(/GHSA-[a-z0-9-]+|CVE-\d{4}-\d+/gi) || [];
-        const ghsaKeys = ghsaMatches.map((id) => `${areaKey}::${id.toUpperCase()}`);
-        if (ghsaKeys.some((k) => seenGhsa.has(k))) continue;
-
-        const key = `${areaKey}::${String(item.issue || '')
-            .slice(0, 40)
-            .toLowerCase()}`;
-        if (seenSec.has(key)) continue;
-        seenSec.add(key);
-        ghsaKeys.forEach((k) => seenGhsa.add(k));
-        mergedRaw.push({
-            ...item,
-            severity: normalizeSeverityLabel(item.severity),
-        });
-    }
+    const mergedRaw = dedupeSecurityFindings(verifiedSecurity, aiSec);
     out.security = sortAndCapSecurityFindings(mergedRaw, 8);
     const securityCounts = computeSecurityCounts(out.security);
     out.securityCounts = securityCounts;
@@ -577,6 +724,7 @@ module.exports = {
     summarizeTasksAndLearning,
     summarizeExternalSignals,
     collectProjectEvidence,
+    dedupeSecurityFindings,
     sortAndCapSecurityFindings,
     computeSecurityCounts,
     extractProseNumbers,
