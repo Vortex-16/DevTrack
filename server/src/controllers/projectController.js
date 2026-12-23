@@ -550,7 +550,7 @@ const deleteProject = async (req, res, next) => {
         const { id } = req.params;
 
         const { docSnap: projectDoc } = await getOwnedDocOrThrow(collections.projects(), id, userId, 'Project');
-        await projectRef.delete();
+        await projectDoc.ref.delete();
         statsCache.del(`stats_${userId}`);
 
         res.status(200).json({
