@@ -2,6 +2,7 @@
   "name": "DevTrack — Developer Workshop & Habit Engine",
   "short_name": "DevTrack",
   "description": "Track GitHub velocity, coding streaks, learning logs, and engineering DNA on the go.",
+  "id": "/",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
@@ -10,16 +11,22 @@
   "theme_color": "#09090b",
   "icons": [
     {
-      "src": "/favicon.png",
+      "src": "/pwa-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/favicon.png",
+      "src": "/pwa-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
