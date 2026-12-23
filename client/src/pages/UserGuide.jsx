@@ -14,10 +14,12 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
+import DalaPublicShell from '../components/landing/DalaPublicShell';
 
 const GUIDE_SECTIONS = [
     {
-        title: '1. Dashboard & Daily Overview',
+        num: '01',
+        title: 'Dashboard & Daily Overview',
         icon: LayoutDashboard,
         route: '/dashboard',
         routeLabel: 'Open Dashboard',
@@ -29,7 +31,8 @@ const GUIDE_SECTIONS = [
         ],
     },
     {
-        title: '2. Projects, Traffic & Repo Grader',
+        num: '02',
+        title: 'Projects, Traffic & Repo Grader',
         icon: FolderGit2,
         route: '/projects',
         routeLabel: 'Open Projects',
@@ -41,7 +44,8 @@ const GUIDE_SECTIONS = [
         ],
     },
     {
-        title: '3. Learning, LeetCode & Tech Profiles',
+        num: '03',
+        title: 'Learning, LeetCode & Tech Profiles',
         icon: BookOpen,
         route: '/learning',
         routeLabel: 'Open Learning',
@@ -53,7 +57,8 @@ const GUIDE_SECTIONS = [
         ],
     },
     {
-        title: '4. Roadmaps & Domain Discovery',
+        num: '04',
+        title: 'Roadmaps & Domain Discovery',
         icon: Compass,
         route: '/roadmap',
         routeLabel: 'Open Roadmaps',
@@ -64,7 +69,8 @@ const GUIDE_SECTIONS = [
         ],
     },
     {
-        title: '5. AI Assistant & Weekly Briefs',
+        num: '05',
+        title: 'AI Assistant & Weekly Briefs',
         icon: Bot,
         route: '/chat',
         routeLabel: 'Open AI Chat',
@@ -76,7 +82,8 @@ const GUIDE_SECTIONS = [
         ],
     },
     {
-        title: '6. Public Profile, Mobile PWA & Security',
+        num: '06',
+        title: 'Public Profile, Mobile PWA & Security',
         icon: ShieldCheck,
         route: '/showcase',
         routeLabel: 'Open Showcase',
@@ -103,60 +110,59 @@ const UserGuide = () => {
         }
     };
 
-    return (
-        <div className="text-zinc-300 py-4 px-2 sm:px-4">
-            <div className="max-w-5xl mx-auto">
+    const content = (
+        <div className={isSignedIn ? 'text-zinc-300 py-4 px-2 sm:px-4' : 'pt-28 sm:pt-32 pb-20 px-5 sm:px-8'}>
+            <div className="max-w-[1160px] mx-auto">
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-10">
                     <Link
                         to={isSignedIn ? '/dashboard' : '/'}
-                        className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors"
+                        className="dala-display inline-flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#ffb829] hover:text-white transition-colors"
                     >
                         <ArrowLeft size={16} />
                         <span>{isSignedIn ? 'Back to Dashboard' : 'Back to Home'}</span>
                     </Link>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-3">
                         {isSignedIn && (
                             <button
                                 type="button"
                                 onClick={handleRestartTour}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition-colors"
+                                className="dala-display inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-white hover:border-[#8052ff] transition-colors"
                             >
-                                <RotateCcw size={13} className="text-blue-400" />
-                                Restart Guided Tour
+                                <RotateCcw size={13} className="text-[#8052ff]" />
+                                Restart Tour
                             </button>
                         )}
                         <Link
                             to="/?install=pwa"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition-colors"
+                            className="dala-display inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#bdbdbd] hover:text-white hover:border-white/30 transition-colors"
                         >
-                            <Smartphone size={13} className="text-emerald-400" />
-                            Install Mobile PWA
+                            <Smartphone size={13} className="text-[#15846e]" />
+                            Install PWA
                         </Link>
                     </div>
                 </div>
 
                 <motion.div
-                    initial={{ opacity: 0, y: 12 }}
+                    initial={{ opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35 }}
-                    className="mb-12"
+                    transition={{ duration: 0.4 }}
+                    className="mb-14"
                 >
-                    <span className="font-mono text-xs font-semibold uppercase tracking-wider text-blue-400">
-                        Documentation
-                    </span>
-                    <h1 className="text-3xl md:text-4xl font-bold text-white tracking-tight mt-2 mb-3">
+                    <p className="dala-display text-[13px] font-semibold uppercase tracking-[0.08em] text-[#ffb829] mb-4">
+                        System Documentation
+                    </p>
+                    <h1 className="text-[42px] sm:text-[62px] font-medium text-white leading-[1.02] tracking-[-0.03em]">
                         DevTrack Developer Guide
                     </h1>
-                    <p className="text-sm md:text-base text-zinc-400 max-w-2xl leading-relaxed">
+                    <p className="mt-5 text-[17px] font-light text-[#bdbdbd] max-w-2xl leading-[1.6]">
                         A clear, step-by-step reference for every module in DevTrack — from syncing GitHub projects and
-                        LeetCode streaks to generating AI audits and sharing your public developer profile. Don&apos;t
-                        let your projects die after the deadline: track each repository from build and abandonment risk
-                        through analysis, revival tasks, maintenance, and production readiness.
+                        LeetCode streaks to generating deterministic audits and sharing your public developer profile.
+                        Don&apos;t let your projects die after the deadline.
                     </p>
                 </motion.div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="border-t border-white/15 grid grid-cols-1 md:grid-cols-2 gap-x-14 divide-y md:divide-y-0 divide-white/10">
                     {GUIDE_SECTIONS.map((section, index) => {
                         const Icon = section.icon;
                         return (
@@ -164,38 +170,42 @@ const UserGuide = () => {
                                 key={section.title}
                                 initial={{ opacity: 0, y: 14 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.3, delay: index * 0.05 }}
-                                className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-950 p-6 hover:border-zinc-700 transition-colors"
+                                transition={{ duration: 0.35, delay: index * 0.05 }}
+                                className="py-10 flex flex-col justify-between border-b border-white/10"
                             >
                                 <div>
-                                    <div className="flex items-start justify-between gap-3 mb-3">
-                                        <div className="flex items-center gap-3">
-                                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-blue-400">
-                                                <Icon size={18} />
-                                            </div>
-                                            <h2 className="text-base font-semibold text-white">{section.title}</h2>
-                                        </div>
+                                    <div className="flex items-center justify-between gap-3 mb-4">
+                                        <span className="font-mono text-[12px] tracking-[0.08em] text-[#8052ff]">
+                                            {section.num}
+                                        </span>
+                                        <Icon size={18} className="text-[#9a9a9a]" />
                                     </div>
 
-                                    <p className="text-xs text-zinc-400 leading-relaxed mb-4">{section.summary}</p>
+                                    <h2 className="text-[24px] font-medium text-white mb-2.5 tracking-[-0.02em]">
+                                        {section.title}
+                                    </h2>
 
-                                    <ul className="space-y-2 mb-5">
+                                    <p className="text-[15px] font-light text-[#bdbdbd] leading-[1.55] mb-5">
+                                        {section.summary}
+                                    </p>
+
+                                    <ul className="space-y-2.5 mb-6">
                                         {section.steps.map((step, i) => (
                                             <li
                                                 key={i}
-                                                className="flex items-start gap-2.5 text-xs text-zinc-300 leading-relaxed"
+                                                className="flex items-start gap-3 text-[14px] font-light text-[#bdbdbd] leading-[1.55]"
                                             >
-                                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
+                                                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#ffb829]" />
                                                 <span>{step}</span>
                                             </li>
                                         ))}
                                     </ul>
                                 </div>
 
-                                <div className="pt-3 border-t border-zinc-900 flex items-center justify-between">
+                                <div className="pt-2">
                                     <Link
                                         to={section.route}
-                                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors"
+                                        className="dala-display inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#ffb829] hover:text-white transition-colors"
                                     >
                                         {section.routeLabel}
                                         <ArrowUpRight size={14} />
@@ -206,31 +216,34 @@ const UserGuide = () => {
                     })}
                 </div>
 
-                <div className="mt-10 rounded-xl border border-zinc-800 bg-zinc-950 px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-zinc-400">
+                <div className="mt-12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] font-light text-[#9a9a9a]">
                     <div className="hidden sm:flex items-center gap-2.5">
-                        <Globe size={15} className="text-zinc-400 shrink-0" />
+                        <Globe size={15} className="text-[#8052ff] shrink-0" />
                         <span>
                             Need keyboard navigation? Press{' '}
-                            <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200">
+                            <kbd className="rounded border border-white/20 px-1.5 py-0.5 font-mono text-[11px] text-white">
                                 Ctrl + K
                             </kbd>{' '}
                             anywhere to open the Command Palette.
                         </span>
                     </div>
-                    <div className="flex sm:hidden items-center gap-2 text-zinc-400">
-                        <Globe size={14} className="shrink-0" />
+                    <div className="flex sm:hidden items-center gap-2 text-[#9a9a9a]">
+                        <Globe size={14} className="shrink-0 text-[#8052ff]" />
                         <span>Tip: Use the top menu to jump quickly between modules.</span>
                     </div>
                     <Link
                         to="/privacy"
-                        className="font-medium text-zinc-300 hover:text-white transition-colors whitespace-nowrap"
+                        className="dala-display text-[12px] font-semibold uppercase tracking-[0.06em] text-[#ffb829] hover:text-white transition-colors whitespace-nowrap"
                     >
-                        Privacy Policy
+                        Privacy Policy -&gt;
                     </Link>
                 </div>
             </div>
         </div>
     );
+
+    if (isSignedIn) return content;
+    return <DalaPublicShell ambient>{content}</DalaPublicShell>;
 };
 
 export default UserGuide;

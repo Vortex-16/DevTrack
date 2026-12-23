@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { SignedIn, SignedOut, useUser } from '@clerk/clerk-react';
+import { SignedIn, SignedOut, AuthenticateWithRedirectCallback, useUser } from '@clerk/clerk-react';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { ReactLenis } from 'lenis/react';
 import AppLayout from './components/layout/AppLayout';
@@ -34,6 +34,7 @@ import { preferencesApi, authApi } from './services/api';
 import paymentApi from './services/paymentApi';
 import useHeartbeat from './hooks/useHeartbeat';
 import { CacheProvider } from './context/CacheContext';
+import { trackEvent, PENDING_SIGNIN_KEY, SIGNIN_TRACKED_KEY } from './utils/analytics';
 
 // Component that handles automatic onboarding redirect after signup
 function OnboardingRedirect({ children }) {
@@ -107,6 +108,21 @@ function BackgroundSync() {
     const [synced, setSynced] = useState(false);
     const [renewed, setRenewed] = useState(false);
     const { refreshUsage } = useSubscription();
+
+    useEffect(() => {
+        if (!isLoaded || !isSignedIn || !user?.id) return;
+        try {
+            const isPendingOAuth = sessionStorage.getItem(PENDING_SIGNIN_KEY) === '1';
+            const alreadyTracked = sessionStorage.getItem(SIGNIN_TRACKED_KEY) === user.id;
+            if (isPendingOAuth && !alreadyTracked) {
+                trackEvent('sign_in_completed', { method: 'github_oauth' });
+                sessionStorage.removeItem(PENDING_SIGNIN_KEY);
+                sessionStorage.setItem(SIGNIN_TRACKED_KEY, user.id);
+            }
+        } catch {
+            // Ignore storage errors
+        }
+    }, [isLoaded, isSignedIn, user?.id]);
 
     useEffect(() => {
         const renewGithubAccessIfNeeded = async () => {
@@ -259,6 +275,19 @@ function App() {
                                 }
                             />
 
+                            {/* Clerk OAuth callback route for direct GitHub sign-in */}
+                            <Route
+                                path="/sso-callback"
+                                element={
+                                    <div className="min-h-screen bg-white flex items-center justify-center">
+                                        <AuthenticateWithRedirectCallback
+                                            signInFallbackRedirectUrl="/dashboard"
+                                            signUpFallbackRedirectUrl="/onboarding"
+                                        />
+                                    </div>
+                                }
+                            />
+
                             {/* Public Profile Route */}
                             <Route path="/u/:username" element={<PublicProfile />} />
 
@@ -321,9 +350,7 @@ function App() {
                                             </OnboardingRedirect>
                                         </SignedIn>
                                         <SignedOut>
-                                            <div className="min-h-screen bg-[#020617] py-10 px-4">
-                                                <Outlet />
-                                            </div>
+                                            <Outlet />
                                         </SignedOut>
                                     </>
                                 }

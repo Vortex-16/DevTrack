@@ -1,184 +1,186 @@
-import { motion } from 'framer-motion';
 import { Shield, Lock, Database, RefreshCw, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
+import DalaPublicShell from '../components/landing/DalaPublicShell';
+
+const LAST_UPDATED = 'December 23, 2026';
 
 const PrivacyPolicy = () => {
     const { isSignedIn } = useUser();
 
-    return (
-        <div className="text-slate-300 py-4 px-4">
-            <div className="max-w-3xl mx-auto">
+    const content = (
+        <div className={isSignedIn ? 'text-zinc-300 py-4 px-4' : 'pt-28 sm:pt-32 pb-20 px-5 sm:px-8'}>
+            <div className="max-w-[920px] mx-auto">
                 <Link
                     to={isSignedIn ? '/dashboard' : '/'}
-                    className="inline-flex items-center gap-2 text-cyan-400 hover:text-cyan-300 transition-colors mb-8"
+                    className="dala-display inline-flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.06em] text-[#ffb829] hover:text-white transition-colors mb-10"
                 >
-                    <ArrowLeft size={20} />
+                    <ArrowLeft size={16} />
                     <span>{isSignedIn ? 'Back to Dashboard' : 'Back to Home'}</span>
                 </Link>
 
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                    className="mb-12"
-                >
-                    <div className="flex items-center gap-4 mb-6">
-                        <div className="p-3 bg-cyan-500/10 border border-cyan-500/20 rounded-xl">
-                            <Shield className="w-8 h-8 text-cyan-400" />
-                        </div>
-                        <h1 className="text-4xl md:text-5xl font-black text-white">
-                            Privacy{' '}
-                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
-                                Policy
-                            </span>
-                        </h1>
-                    </div>
-                    <p className="text-slate-400 text-lg">
-                        Last updated:{' '}
-                        {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                <div className="mb-14">
+                    <p className="dala-display text-[13px] font-semibold uppercase tracking-[0.08em] text-[#ffb829] mb-4 flex items-center gap-2">
+                        <Shield className="w-4 h-4" />
+                        Security &amp; Governance
                     </p>
-                </motion.div>
+                    <h1 className="text-[44px] sm:text-[64px] font-medium text-white leading-[1.02] tracking-[-0.03em]">
+                        Privacy Policy
+                    </h1>
+                    <p className="mt-4 text-[15px] font-light text-[#9a9a9a] font-mono">Last updated: {LAST_UPDATED}</p>
+                </div>
 
-                <div className="space-y-8">
-                    <motion.section
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: 0.1 }}
-                        className="p-8 rounded-2xl bg-slate-900/50 border border-slate-800 backdrop-blur-xl"
-                    >
+                <div className="border-t border-white/15 divide-y divide-white/15">
+                    <section className="py-10">
                         <div className="flex items-center gap-3 mb-4">
-                            <Database className="w-6 h-6 text-purple-400" />
-                            <h2 className="text-2xl font-bold text-white">Data Collection</h2>
+                            <Database className="w-5 h-5 text-[#8052ff]" />
+                            <h2 className="text-[26px] font-medium text-white">Data Collection</h2>
                         </div>
-                        <p className="text-slate-400 leading-relaxed mb-4">
-                            DevTrack collects minimal data required to provide you with insights into your development
-                            workflow. We store:
+                        <p className="text-[16px] font-light text-[#bdbdbd] leading-[1.65] mb-4 max-w-2xl">
+                            DevTrack collects the data needed to generate repository health scans, consistency metrics,
+                            and weekly reports. We store:
                         </p>
-                        <ul className="list-disc list-inside text-slate-400 space-y-2 ml-4">
-                            <li>Public GitHub repository metadata (commits, stars, forks).</li>
-                            <li>Your preferred notification settings and goals.</li>
-                            <li>AI-generated reports based on your codebase structure.</li>
-                        </ul>
-                    </motion.section>
-
-                    <motion.section
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: 0.2 }}
-                        className="p-8 rounded-2xl bg-slate-900/50 border border-slate-800 backdrop-blur-xl"
-                    >
-                        <div className="flex items-center gap-3 mb-4">
-                            <Lock className="w-6 h-6 text-emerald-400" />
-                            <h2 className="text-2xl font-bold text-white">GitHub OAuth & Token Security</h2>
-                        </div>
-                        <p className="text-slate-400 leading-relaxed">
-                            When you connect your GitHub account, we utilize Clerk for secure OAuth authentication.
-                            DevTrack never sees or stores your password.
-                            <br />
-                            <br />
-                            If you explicitly grant DevTrack the `repo` scope to view private repository traffic
-                            (clones/views), your GitHub token is **encrypted at rest** using military-grade AES-256-GCM
-                            encryption before being saved to our Firestore database.
-                        </p>
-                    </motion.section>
-
-                    <motion.section
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: 0.3 }}
-                        className="p-8 rounded-2xl bg-slate-900/50 border border-slate-800 backdrop-blur-xl"
-                    >
-                        <div className="flex items-center gap-3 mb-4">
-                            <RefreshCw className="w-6 h-6 text-orange-400" />
-                            <h2 className="text-2xl font-bold text-white">Data Retention & Deletion</h2>
-                        </div>
-                        <p className="text-slate-400 leading-relaxed">
-                            Elevated GitHub access tokens are automatically purged from our systems after your
-                            configured retention window (default 7 days). You can completely delete your DevTrack
-                            account at any time, which will immediately scrub all associated data, logs, and preferences
-                            from our database.
-                        </p>
-                    </motion.section>
-
-                    <motion.section
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: 0.4 }}
-                        className="p-8 rounded-2xl bg-slate-900/50 border border-slate-800 backdrop-blur-xl"
-                    >
-                        <h2 className="text-2xl font-bold text-white mb-4">Third-Party Services</h2>
-                        <p className="text-slate-400 leading-relaxed">
-                            We utilize the following trusted third-party services:
-                        </p>
-                        <ul className="list-disc list-inside text-slate-400 mt-4 space-y-2 ml-4">
-                            <li>
-                                <strong className="text-slate-300">Clerk:</strong> For identity management and
-                                authentication.
+                        <ul className="space-y-2.5 text-[15px] font-light text-[#bdbdbd] ml-1">
+                            <li className="flex items-start gap-3">
+                                <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#8052ff] shrink-0" />
+                                <span>
+                                    Account profile details (name, email, avatar, GitHub username) and preferences.
+                                </span>
                             </li>
-                            <li>
-                                <strong className="text-slate-300">Google Firebase:</strong> For secure database
-                                hosting.
+                            <li className="flex items-start gap-3">
+                                <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#8052ff] shrink-0" />
+                                <span>
+                                    Tracked repository metadata (names, URLs, commit counts, timestamps, scan
+                                    summaries).
+                                </span>
                             </li>
-                            <li>
-                                <strong className="text-slate-300">Groq / Gemini:</strong> For AI-powered repository
-                                insights. We do not use your private code to train these models.
+                            <li className="flex items-start gap-3">
+                                <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#8052ff] shrink-0" />
+                                <span>Learning logs, tasks, goals, and optional connected coding-profile URLs.</span>
                             </li>
-                            <li>
-                                <strong className="text-slate-300">Microsoft Clarity:</strong> We partner with Microsoft
-                                Clarity and Microsoft Advertising to capture how you use and interact with our website
-                                through behavioral metrics, heatmaps, and session replay to improve and market our
-                                products/services. Website usage data is captured using first and third-party cookies
-                                and other tracking technologies to determine the popularity of products/services and
-                                online activity. Additionally, we use this information for site optimization,
-                                fraud/security purposes, and advertising. For more information about how Microsoft
-                                collects and uses your data, visit the{' '}
-                                <a
-                                    href="https://privacy.microsoft.com/en-us/privacystatement"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-cyan-400 hover:underline"
-                                >
-                                    Microsoft Privacy Statement
-                                </a>
-                                .
-                            </li>
-                            <li>
-                                <strong className="text-slate-300">Google Analytics:</strong> We use Google Analytics
-                                (GA4) to collect aggregated data about site traffic, page views, and user navigation to
-                                continuously improve DevTrack's user experience. Google Analytics processes data in
-                                accordance with the{' '}
-                                <a
-                                    href="https://policies.google.com/privacy"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-cyan-400 hover:underline"
-                                >
-                                    Google Privacy Policy
-                                </a>
-                                .
-                            </li>
-                            <li>
-                                <strong className="text-slate-300">Google Analytics:</strong> We use Google Analytics
-                                (GA4) to collect aggregated data about site traffic, page views, and user navigation to
-                                continuously improve DevTrack's user experience. Google Analytics processes data in
-                                accordance with the{' '}
-                                <a
-                                    href="https://policies.google.com/privacy"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-cyan-400 hover:underline"
-                                >
-                                    Google Privacy Policy
-                                </a>
-                                .
+                            <li className="flex items-start gap-3">
+                                <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#8052ff] shrink-0" />
+                                <span>Generated weekly report summaries and scan history.</span>
                             </li>
                         </ul>
-                    </motion.section>
+                    </section>
+
+                    <section className="py-10">
+                        <div className="flex items-center gap-3 mb-4">
+                            <Lock className="w-5 h-5 text-[#15846e]" />
+                            <h2 className="text-[26px] font-medium text-white">GitHub OAuth &amp; Token Security</h2>
+                        </div>
+                        <p className="text-[16px] font-light text-[#bdbdbd] leading-[1.65] max-w-2xl">
+                            When you sign in with GitHub, DevTrack uses Clerk for OAuth authentication and never sees or
+                            stores your password. Sign-in starts with read-only access to your public profile and public
+                            repositories.
+                        </p>
+                        <p className="text-[16px] font-light text-[#bdbdbd] leading-[1.65] mt-4 max-w-2xl">
+                            If you explicitly grant DevTrack the{' '}
+                            <code className="px-1.5 py-0.5 rounded bg-white/10 text-[#ffb829] font-mono text-sm">
+                                repo
+                            </code>{' '}
+                            scope to analyze private repositories, your GitHub access token is{' '}
+                            <strong className="text-white font-medium">encrypted at rest</strong> using AES-256-GCM
+                            before being stored in Firestore. Source code files inspected during deterministic scans are
+                            analyzed in memory and are not retained in our database.
+                        </p>
+                    </section>
+
+                    <section className="py-10">
+                        <div className="flex items-center gap-3 mb-4">
+                            <RefreshCw className="w-5 h-5 text-[#ffb829]" />
+                            <h2 className="text-[26px] font-medium text-white">Data Retention &amp; Deletion</h2>
+                        </div>
+                        <p className="text-[16px] font-light text-[#bdbdbd] leading-[1.65] max-w-2xl">
+                            Elevated GitHub access tokens expire automatically after your configured retention window
+                            (default 7 days; selectable between 1, 3, 7, 14, or 30 days) and are cleared on expiration.
+                            You can delete individual projects, tasks, logs, and chat history inside the app. Calling
+                            account deletion (
+                            <code className="px-1.5 py-0.5 rounded bg-white/10 text-white font-mono text-sm">
+                                DELETE /api/auth/me
+                            </code>
+                            ) currently deletes your user profile document and learning logs; other records must be
+                            deleted individually from the app prior to deleting your account.
+                        </p>
+                    </section>
+
+                    <section className="py-10">
+                        <h2 className="text-[26px] font-medium text-white mb-4">Third-Party Services</h2>
+                        <p className="text-[16px] font-light text-[#bdbdbd] leading-[1.65] mb-5">
+                            DevTrack uses the following services:
+                        </p>
+                        <ul className="space-y-3 text-[15px] font-light text-[#bdbdbd] ml-1 max-w-2xl">
+                            <li className="flex items-start gap-3">
+                                <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#ffb829] shrink-0" />
+                                <span>
+                                    <strong className="text-white font-medium">Clerk:</strong> Identity management and
+                                    GitHub OAuth.
+                                </span>
+                            </li>
+                            <li className="flex items-start gap-3">
+                                <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#ffb829] shrink-0" />
+                                <span>
+                                    <strong className="text-white font-medium">Google Firebase (Firestore):</strong>{' '}
+                                    Database hosting.
+                                </span>
+                            </li>
+                            <li className="flex items-start gap-3">
+                                <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#ffb829] shrink-0" />
+                                <span>
+                                    <strong className="text-white font-medium">OSV.dev:</strong> Public open-source
+                                    vulnerability advisory lookups for dependency manifests.
+                                </span>
+                            </li>
+                            <li className="flex items-start gap-3">
+                                <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#ffb829] shrink-0" />
+                                <span>
+                                    <strong className="text-white font-medium">Groq:</strong> AI-generated narrative
+                                    summaries and coding assistance from report/repository metadata.
+                                </span>
+                            </li>
+                            <li className="flex items-start gap-3">
+                                <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#ffb829] shrink-0" />
+                                <span>
+                                    <strong className="text-white font-medium">Microsoft Clarity:</strong> Behavioral
+                                    analytics, heatmaps, and session replay to improve product usability. See the{' '}
+                                    <a
+                                        href="https://privacy.microsoft.com/en-us/privacystatement"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-[#ffb829] hover:text-white underline underline-offset-4 transition-colors"
+                                    >
+                                        Microsoft Privacy Statement
+                                    </a>
+                                    .
+                                </span>
+                            </li>
+                            <li className="flex items-start gap-3">
+                                <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#ffb829] shrink-0" />
+                                <span>
+                                    <strong className="text-white font-medium">Google Analytics (GA4):</strong>{' '}
+                                    Aggregated traffic, page views, and button/sign-in events to measure product usage.
+                                    See the{' '}
+                                    <a
+                                        href="https://policies.google.com/privacy"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-[#ffb829] hover:text-white underline underline-offset-4 transition-colors"
+                                    >
+                                        Google Privacy Policy
+                                    </a>
+                                    .
+                                </span>
+                            </li>
+                        </ul>
+                    </section>
                 </div>
             </div>
         </div>
     );
+
+    if (isSignedIn) return content;
+    return <DalaPublicShell ambient>{content}</DalaPublicShell>;
 };
 
 export default PrivacyPolicy;

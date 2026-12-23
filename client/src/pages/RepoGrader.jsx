@@ -27,41 +27,42 @@ import {
 } from 'lucide-react';
 import { publicApi } from '../services/api';
 import { Github } from '../components/ui/BrandIcons';
+import DalaPublicShell from '../components/landing/DalaPublicShell';
 
 const SAMPLE_REPOS = ['Vortex-16/DevTrack', 'expressjs/express'];
 
 const GRADE_STYLE = {
     emerald: {
-        badgeBg: 'bg-emerald-50 border-emerald-200 text-emerald-700',
-        ring: 'border-emerald-500 text-emerald-600 bg-emerald-50',
-        bar: 'bg-emerald-500',
+        badgeBg: 'bg-[#15846e]/20 border-[#15846e]/40 text-[#5eead4]',
+        ring: 'border-[#15846e] text-[#5eead4] bg-[#15846e]/10',
+        bar: 'bg-[#15846e]',
         hex: '#10b981',
     },
     blue: {
-        badgeBg: 'bg-blue-50 border-blue-200 text-blue-700',
-        ring: 'border-blue-500 text-blue-600 bg-blue-50',
-        bar: 'bg-blue-500',
-        hex: '#3b82f6',
+        badgeBg: 'bg-[#8052ff]/20 border-[#8052ff]/40 text-[#c4b5fd]',
+        ring: 'border-[#8052ff] text-[#c4b5fd] bg-[#8052ff]/10',
+        bar: 'bg-[#8052ff]',
+        hex: '#8052ff',
     },
     amber: {
-        badgeBg: 'bg-amber-50 border-amber-200 text-amber-700',
-        ring: 'border-amber-500 text-amber-600 bg-amber-50',
-        bar: 'bg-amber-500',
-        hex: '#f59e0b',
+        badgeBg: 'bg-[#ffb829]/15 border-[#ffb829]/35 text-[#ffb829]',
+        ring: 'border-[#ffb829] text-[#ffb829] bg-[#ffb829]/10',
+        bar: 'bg-[#ffb829]',
+        hex: '#ffb829',
     },
     red: {
-        badgeBg: 'bg-red-50 border-red-200 text-red-700',
-        ring: 'border-red-500 text-red-600 bg-red-50',
-        bar: 'bg-red-500',
-        hex: '#ef4444',
+        badgeBg: 'bg-[#e06666]/18 border-[#e06666]/35 text-[#ffb3b3]',
+        ring: 'border-[#f08080] text-[#ffb3b3] bg-[#e06666]/10',
+        bar: 'bg-[#f08080]',
+        hex: '#f08080',
     },
 };
 
 const SEVERITY_BADGE = {
-    critical: 'bg-red-100 text-red-800 border-red-200',
-    high: 'bg-orange-100 text-orange-800 border-orange-200',
-    medium: 'bg-amber-100 text-amber-800 border-amber-200',
-    low: 'bg-zinc-100 text-zinc-700 border-zinc-200',
+    critical: 'bg-[#e06666]/18 text-[#ffb3b3] border-[#e06666]/35',
+    high: 'bg-[#ffb829]/15 text-[#ffb829] border-[#ffb829]/35',
+    medium: 'bg-white/10 text-[#bdbdbd] border-white/20',
+    low: 'bg-white/5 text-[#9a9a9a] border-white/15',
 };
 
 function drawRoundRect(ctx, x, y, w, h, r) {
@@ -402,92 +403,50 @@ export default function RepoGrader() {
     const gradeToneStyle = GRADE_STYLE[report?.gradeTone] || GRADE_STYLE.blue;
 
     return (
-        <div className="min-h-screen bg-[#fafafa] text-zinc-900 font-sans selection:bg-[#6a5ed9]/15">
-            {/* Sticky Clean Navigation */}
-            <header className="sticky top-0 z-40 w-full bg-white/90 backdrop-blur-md border-b border-zinc-200">
-                <div className="max-w-[1140px] mx-auto h-16 px-4 sm:px-6 flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                        <Link to="/" className="flex items-center gap-2.5 group">
-                            <img
-                                src="/LatestLogo.png"
-                                alt="DevTrack"
-                                className="w-8 h-8 rounded-lg object-contain shadow-sm"
-                            />
-                            <span className="font-bold text-lg tracking-tight text-zinc-900">DevTrack</span>
-                        </Link>
-                        <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono uppercase tracking-wider bg-violet-50 text-[#6a5ed9] border border-violet-200">
-                            Repo Health Grader
-                        </span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                        <SignedOut>
-                            <SignInButton mode="modal">
-                                <button
-                                    type="button"
-                                    className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#6a5ed9] hover:bg-[#5b4ec8] rounded-[10px] shadow-sm transition-all"
-                                >
-                                    <Github className="w-4 h-4" />
-                                    <span>Sign in with GitHub</span>
-                                </button>
-                            </SignInButton>
-                        </SignedOut>
-                        <SignedIn>
-                            <Link
-                                to="/dashboard"
-                                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-zinc-900 hover:bg-zinc-800 rounded-[10px] shadow-sm transition-all"
-                            >
-                                <span>Open Dashboard</span>
-                                <ArrowRight className="w-4 h-4" />
-                            </Link>
-                        </SignedIn>
-                    </div>
-                </div>
-            </header>
-
-            <main className="max-w-[1140px] mx-auto px-4 sm:px-6 py-10 md:py-14">
+        <DalaPublicShell ambient>
+            <main className="max-w-[1160px] mx-auto px-5 sm:px-8 pt-28 sm:pt-32 pb-20">
                 {/* Hero / Search Section */}
-                <div className="max-w-3xl mx-auto text-center mb-10">
-                    <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-zinc-200 shadow-xs mb-5">
-                        <Shield className="w-3.5 h-3.5 text-[#6a5ed9]" />
-                        <span className="font-mono text-xs font-medium text-zinc-700">
+                <div className="max-w-3xl mx-auto text-center mb-12">
+                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black border border-white/15 mb-6">
+                        <Shield className="w-3.5 h-3.5 text-[#ffb829]" />
+                        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#bdbdbd]">
                             {quotaStatus?.authenticated
                                 ? 'Signed In · Unlimited public repository audits'
                                 : quotaStatus
-                                  ? `${quotaStatus.remaining} of ${quotaStatus.limit} free guest audits remaining (by IP & GitHub)`
-                                  : '2 free audits without sign-up · Deterministic OSV + CI + AST scan'}
+                                  ? `${quotaStatus.remaining} of ${quotaStatus.limit} free guest audits remaining`
+                                  : '2 free audits without sign-up · Deterministic OSV + CI scan'}
                         </span>
                     </div>
 
-                    <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-zinc-900 leading-tight mb-4">
-                        Instant GitHub Repo Health &amp; <span className="text-[#6a5ed9]">CVE Grader</span>
+                    <h1 className="text-[40px] sm:text-[60px] font-medium tracking-[-0.03em] text-white leading-[1.03] mb-5">
+                        Instant GitHub Repo Health &amp; <span className="text-[#8052ff]">CVE Grader</span>
                     </h1>
-                    <p className="text-sm sm:text-base text-zinc-500 max-w-2xl mx-auto mb-8">
-                        Real deterministic security &amp; engineering hygiene check in seconds—OSV.dev dependency CVEs,
-                        committed secret patterns, CI workflow failures, test coverage signals, and unsafe code checks.
+                    <p className="text-[16px] sm:text-[18px] font-light text-[#bdbdbd] max-w-2xl mx-auto mb-9 leading-[1.55]">
+                        Deterministic security &amp; engineering hygiene check in seconds — OSV.dev dependency CVEs,
+                        committed secret patterns, CI workflow failures, test signals, and unsafe code checks.
                     </p>
 
                     <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
                         <div className="relative flex-1">
-                            <Search className="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                            <Search className="w-4 h-4 text-[#9a9a9a] absolute left-4 top-1/2 -translate-y-1/2" />
                             <input
                                 type="text"
                                 value={repoInput}
                                 onChange={(e) => setRepoInput(e.target.value)}
                                 placeholder="https://github.com/owner/repo or owner/repo"
                                 aria-label="Public GitHub repository URL or owner/repo"
-                                className="w-full pl-11 pr-4 py-3.5 rounded-[12px] bg-white border border-zinc-300 focus:border-[#6a5ed9] focus:ring-2 focus:ring-[#6a5ed9]/20 outline-none text-sm font-mono text-zinc-900 placeholder:text-zinc-400 shadow-xs"
+                                className="w-full pl-11 pr-5 py-3.5 rounded-full bg-[#0a0a0a] border border-white/20 focus:border-[#8052ff] focus:ring-2 focus:ring-[#8052ff]/25 outline-none text-sm font-mono text-white placeholder:text-[#707070]"
                             />
                         </div>
                         <button
                             type="submit"
                             disabled={loading}
-                            className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-[12px] bg-[#6a5ed9] hover:bg-[#594cc8] disabled:opacity-60 text-white font-semibold text-sm shadow-sm transition-all cursor-pointer"
+                            className="dala-display inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#8052ff] hover:opacity-90 disabled:opacity-60 text-white font-semibold uppercase tracking-[0.06em] text-[13px] transition-opacity cursor-pointer"
                         >
                             {loading ? (
                                 <>
                                     <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                                    <span>Auditing Repo...</span>
+                                    <span>Auditing…</span>
                                 </>
                             ) : (
                                 <>
@@ -499,8 +458,8 @@ export default function RepoGrader() {
                     </form>
 
                     {/* Sample Repo Pills */}
-                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-500">
-                        <span className="font-mono">Try sample:</span>
+                    <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 text-xs text-[#9a9a9a]">
+                        <span className="font-mono uppercase tracking-[0.06em]">Try sample:</span>
                         {SAMPLE_REPOS.map((sample) => (
                             <button
                                 key={sample}
@@ -510,7 +469,7 @@ export default function RepoGrader() {
                                     runCheck(sample);
                                 }}
                                 disabled={loading}
-                                className="px-2.5 py-1 rounded-md bg-white border border-zinc-200 hover:border-zinc-300 font-mono text-zinc-700 hover:text-zinc-900 transition-colors cursor-pointer"
+                                className="px-3 py-1 rounded-full bg-black border border-white/15 hover:border-[#ffb829] font-mono text-[#bdbdbd] hover:text-[#ffb829] transition-colors cursor-pointer"
                             >
                                 {sample}
                             </button>
@@ -520,28 +479,30 @@ export default function RepoGrader() {
 
                 {/* Error Alert */}
                 {error && (
-                    <div className="max-w-3xl mx-auto mb-8 p-4 rounded-[12px] bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-3">
-                        <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                    <div className="max-w-3xl mx-auto mb-8 p-4 rounded-2xl bg-[#e06666]/12 border border-[#e06666]/35 text-[#ffb3b3] text-sm flex items-start gap-3">
+                        <AlertTriangle className="w-5 h-5 text-[#f08080] shrink-0 mt-0.5" />
                         <span>{error}</span>
                     </div>
                 )}
 
                 {/* Sign-In Limit Gate (After 2 uses per IP / GitHub account) */}
                 {signInGate && (
-                    <div className="max-w-3xl mx-auto mb-10 p-6 sm:p-8 rounded-[16px] bg-zinc-900 text-white shadow-xl border border-zinc-800">
+                    <div className="max-w-3xl mx-auto mb-10 p-6 sm:p-8 rounded-3xl bg-[#0a0a0a] text-white border border-white/15">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                             <div className="space-y-2">
-                                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-mono">
+                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#ffb829]/12 border border-[#ffb829]/30 text-[#ffb829] text-[11px] font-mono uppercase tracking-[0.06em]">
                                     <Lock className="w-3.5 h-3.5" />
-                                    <span>FREE GUEST LIMIT REACHED (2 / 2)</span>
+                                    <span>Free guest limit reached (2 / 2)</span>
                                 </div>
-                                <h2 className="text-xl sm:text-2xl font-bold">Sign in with GitHub to keep auditing</h2>
-                                <p className="text-sm text-zinc-300 max-w-xl">{signInGate.message}</p>
+                                <h2 className="text-2xl font-medium text-white">
+                                    Sign in with GitHub to keep auditing
+                                </h2>
+                                <p className="text-sm font-light text-[#bdbdbd] max-w-xl">{signInGate.message}</p>
                             </div>
                             <SignInButton mode="modal">
                                 <button
                                     type="button"
-                                    className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-[12px] bg-[#6a5ed9] hover:bg-[#5b4ec8] text-white font-semibold text-sm shadow-md transition-all cursor-pointer"
+                                    className="dala-display shrink-0 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#8052ff] hover:opacity-90 text-white font-semibold uppercase tracking-[0.06em] text-xs transition-opacity cursor-pointer"
                                 >
                                     <Github className="w-4 h-4" />
                                     <span>Sign in Free</span>
@@ -554,47 +515,47 @@ export default function RepoGrader() {
 
                 {/* Audit Report Card + Watermark */}
                 {report && (
-                    <div className="space-y-6">
-                        <div className="relative overflow-hidden rounded-[16px] bg-white border border-zinc-200 shadow-sm">
+                    <div className="space-y-8">
+                        <div className="relative overflow-hidden rounded-3xl bg-[#070707] border border-white/12">
                             {/* Subtle Background Diagonal Brand Watermark */}
                             <div
                                 aria-hidden="true"
-                                className="pointer-events-none select-none absolute -right-10 top-10 rotate-[-14deg] font-mono font-black text-5xl sm:text-6xl tracking-widest text-zinc-900/[0.03]"
+                                className="pointer-events-none select-none absolute -right-10 top-10 rotate-[-14deg] font-mono font-bold text-5xl sm:text-6xl tracking-widest text-white/[0.025]"
                             >
                                 DEVTRACK AUDIT
                             </div>
 
                             <div className="p-6 sm:p-8">
                                 {/* Top Summary Row */}
-                                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-zinc-100">
+                                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-white/10">
                                     <div className="space-y-2">
                                         <div className="flex flex-wrap items-center gap-2.5">
                                             <a
                                                 href={report.repository.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1.5 text-xl sm:text-2xl font-bold text-zinc-900 hover:text-[#6a5ed9] transition-colors"
+                                                className="inline-flex items-center gap-2 text-2xl sm:text-3xl font-medium text-white hover:text-[#ffb829] transition-colors"
                                             >
-                                                <Github className="w-5 h-5 text-zinc-700" />
+                                                <Github className="w-5 h-5 text-[#bdbdbd]" />
                                                 <span>{report.repository.fullName}</span>
-                                                <ExternalLink className="w-4 h-4 text-zinc-400" />
+                                                <ExternalLink className="w-4 h-4 text-[#9a9a9a]" />
                                             </a>
                                             {report.fromCache && (
-                                                <span className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-zinc-100 text-zinc-600 border border-zinc-200">
+                                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-[0.06em] bg-white/10 text-[#bdbdbd]">
                                                     SHA-verified cache
                                                 </span>
                                             )}
                                         </div>
 
                                         {report.repository.description && (
-                                            <p className="text-sm text-zinc-600 max-w-2xl">
+                                            <p className="text-sm font-light text-[#bdbdbd] max-w-2xl">
                                                 {report.repository.description}
                                             </p>
                                         )}
 
-                                        <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-zinc-500 pt-1">
+                                        <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-[#9a9a9a] pt-1">
                                             <span className="inline-flex items-center gap-1">
-                                                <Star className="w-3.5 h-3.5 text-amber-500" />
+                                                <Star className="w-3.5 h-3.5 text-[#ffb829]" />
                                                 {report.repository.stars.toLocaleString()}
                                             </span>
                                             <span className="inline-flex items-center gap-1">
@@ -603,7 +564,7 @@ export default function RepoGrader() {
                                             </span>
                                             {report.repository.language && (
                                                 <span className="inline-flex items-center gap-1">
-                                                    <Code2 className="w-3.5 h-3.5 text-[#6a5ed9]" />
+                                                    <Code2 className="w-3.5 h-3.5 text-[#8052ff]" />
                                                     {report.repository.language}
                                                 </span>
                                             )}
@@ -620,13 +581,15 @@ export default function RepoGrader() {
                                     {/* Grade + Health Score Box */}
                                     <div className="flex items-center gap-4 shrink-0">
                                         <div
-                                            className={`px-6 py-4 rounded-[14px] border-2 text-center min-w-[148px] ${gradeToneStyle.ring}`}
+                                            className={`px-6 py-4 rounded-2xl border text-center min-w-[148px] ${gradeToneStyle.ring}`}
                                         >
-                                            <div className="text-4xl font-black leading-none">{report.grade}</div>
-                                            <div className="font-mono text-sm font-bold mt-1.5">
+                                            <div className="dala-display text-4xl font-semibold leading-none">
+                                                {report.grade}
+                                            </div>
+                                            <div className="font-mono text-sm font-medium mt-1.5 text-white">
                                                 {report.healthScore}/100
                                             </div>
-                                            <div className="text-[11px] font-medium mt-0.5 opacity-90">
+                                            <div className="text-[11px] font-light mt-0.5 opacity-90">
                                                 {report.gradeLabel}
                                             </div>
                                         </div>
@@ -634,40 +597,44 @@ export default function RepoGrader() {
                                 </div>
 
                                 {/* 5 Metric Counters */}
-                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 py-6 border-b border-zinc-100">
-                                    <div className="p-3.5 rounded-[12px] bg-[#fafafa] border border-zinc-200">
-                                        <div className="font-mono text-[11px] uppercase text-zinc-500">OSV CVEs</div>
-                                        <div className="text-2xl font-bold text-zinc-900 mt-1">
+                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-6 py-6 border-b border-white/10">
+                                    <div>
+                                        <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9a9a9a]">
+                                            OSV CVEs
+                                        </div>
+                                        <div className="dala-display text-3xl font-medium text-white mt-1 tabular-nums">
                                             {report.summary?.osvVulnerabilities ?? 0}
                                         </div>
                                     </div>
-                                    <div className="p-3.5 rounded-[12px] bg-[#fafafa] border border-zinc-200">
-                                        <div className="font-mono text-[11px] uppercase text-zinc-500">
+                                    <div>
+                                        <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9a9a9a]">
                                             Secrets / Static
                                         </div>
-                                        <div className="text-2xl font-bold text-zinc-900 mt-1">
+                                        <div className="dala-display text-3xl font-medium text-white mt-1 tabular-nums">
                                             {report.summary?.staticVulnerabilities ?? 0}
                                         </div>
                                     </div>
-                                    <div className="p-3.5 rounded-[12px] bg-[#fafafa] border border-zinc-200">
-                                        <div className="font-mono text-[11px] uppercase text-zinc-500">
+                                    <div>
+                                        <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9a9a9a]">
                                             Code Warnings
                                         </div>
-                                        <div className="text-2xl font-bold text-zinc-900 mt-1">
+                                        <div className="dala-display text-3xl font-medium text-white mt-1 tabular-nums">
                                             {report.summary?.codeWarnings ?? 0}
                                         </div>
                                     </div>
-                                    <div className="p-3.5 rounded-[12px] bg-[#fafafa] border border-zinc-200">
-                                        <div className="font-mono text-[11px] uppercase text-zinc-500">Failing CI</div>
-                                        <div className="text-2xl font-bold text-zinc-900 mt-1">
+                                    <div>
+                                        <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9a9a9a]">
+                                            Failing CI
+                                        </div>
+                                        <div className="dala-display text-3xl font-medium text-[#f08080] mt-1 tabular-nums">
                                             {report.summary?.failingWorkflows ?? 0}
                                         </div>
                                     </div>
-                                    <div className="p-3.5 rounded-[12px] bg-[#fafafa] border border-zinc-200 col-span-2 sm:col-span-1">
-                                        <div className="font-mono text-[11px] uppercase text-zinc-500">
+                                    <div className="col-span-2 sm:col-span-1">
+                                        <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9a9a9a]">
                                             Scope Scanned
                                         </div>
-                                        <div className="text-sm font-bold font-mono text-zinc-900 mt-2">
+                                        <div className="text-sm font-mono text-[#ffb829] mt-2">
                                             {report.summary?.scannedDepsCount ?? 0} deps ·{' '}
                                             {report.summary?.scannedFilesCount ?? 0} files
                                         </div>
@@ -675,7 +642,7 @@ export default function RepoGrader() {
                                 </div>
 
                                 {/* Hygiene Signals */}
-                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 py-5 border-b border-zinc-100">
+                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 py-5 border-b border-white/10">
                                     {[
                                         {
                                             label: 'Automated Tests',
@@ -702,62 +669,62 @@ export default function RepoGrader() {
                                         return (
                                             <div
                                                 key={sig.label}
-                                                className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium ${
+                                                className={`flex items-center gap-2 px-3 py-2 rounded-full border text-[11px] font-mono ${
                                                     sig.ok
-                                                        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
-                                                        : 'bg-zinc-50 border-zinc-200 text-zinc-500'
+                                                        ? 'bg-[#15846e]/15 border-[#15846e]/40 text-[#5eead4]'
+                                                        : 'bg-white/[0.03] border-white/10 text-[#9a9a9a]'
                                                 }`}
                                             >
                                                 {sig.ok ? (
-                                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                                    <CheckCircle2 className="w-3.5 h-3.5 text-[#5eead4] shrink-0" />
                                                 ) : (
-                                                    <XCircle className="w-4 h-4 text-zinc-400 shrink-0" />
+                                                    <XCircle className="w-3.5 h-3.5 text-[#707070] shrink-0" />
                                                 )}
                                                 <Icon className="w-3.5 h-3.5 shrink-0 opacity-70" />
                                                 <span className="truncate">{sig.label}</span>
                                             </div>
                                         );
                                     })}
-                                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg border bg-violet-50/70 border-violet-200 text-violet-900 text-xs font-medium col-span-2 sm:col-span-1">
-                                        <Code2 className="w-4 h-4 text-[#6a5ed9] shrink-0" />
+                                    <div className="flex items-center gap-2 px-3 py-2 rounded-full border bg-[#8052ff]/15 border-[#8052ff]/40 text-[#c4b5fd] text-[11px] font-mono col-span-2 sm:col-span-1">
+                                        <Code2 className="w-3.5 h-3.5 shrink-0" />
                                         <span className="truncate">{report.codeQuality?.typeSafety || 'Standard'}</span>
                                     </div>
                                 </div>
 
-                                {/* Purple Cow Share & Watermarked Scorecard Actions */}
+                                {/* Share & Watermarked Scorecard Actions */}
                                 <div className="pt-5 flex flex-wrap items-center justify-between gap-3">
                                     <div className="flex flex-wrap items-center gap-2.5">
                                         <button
                                             type="button"
                                             onClick={() => downloadWatermarkedScorecardPng(report)}
-                                            className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
+                                            className="dala-display inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#8052ff] hover:opacity-90 text-white text-[11px] uppercase tracking-[0.06em] font-semibold transition-opacity cursor-pointer"
                                         >
                                             <Download className="w-3.5 h-3.5" />
-                                            <span>Download Branded Scorecard PNG</span>
+                                            <span>Download Scorecard PNG</span>
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => copyText(badgeMarkdown, 'badge')}
-                                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] bg-white hover:bg-zinc-50 border border-zinc-300 text-zinc-800 text-xs font-semibold transition-all cursor-pointer"
+                                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-black hover:border-[#ffb829] border border-white/15 text-white text-xs font-mono transition-colors cursor-pointer"
                                         >
                                             {copiedType === 'badge' ? (
-                                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                                <Check className="w-3.5 h-3.5 text-[#5eead4]" />
                                             ) : (
-                                                <Copy className="w-3.5 h-3.5 text-zinc-500" />
+                                                <Copy className="w-3.5 h-3.5 text-[#9a9a9a]" />
                                             )}
                                             <span>
-                                                {copiedType === 'badge' ? 'Copied README Badge!' : 'Copy README Badge'}
+                                                {copiedType === 'badge' ? 'Copied Badge!' : 'Copy README Badge'}
                                             </span>
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => copyText(checkShareUrl, 'link')}
-                                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] bg-white hover:bg-zinc-50 border border-zinc-300 text-zinc-800 text-xs font-semibold transition-all cursor-pointer"
+                                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-black hover:border-[#ffb829] border border-white/15 text-white text-xs font-mono transition-colors cursor-pointer"
                                         >
                                             {copiedType === 'link' ? (
-                                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                                <Check className="w-3.5 h-3.5 text-[#5eead4]" />
                                             ) : (
-                                                <Copy className="w-3.5 h-3.5 text-zinc-500" />
+                                                <Copy className="w-3.5 h-3.5 text-[#9a9a9a]" />
                                             )}
                                             <span>{copiedType === 'link' ? 'Link Copied!' : 'Share Audit Link'}</span>
                                         </button>
@@ -767,29 +734,27 @@ export default function RepoGrader() {
                                         <img
                                             src={badgeUrl}
                                             alt={`DevTrack Health Badge for ${report.repository.fullName}`}
-                                            className="h-[22px] rounded-xs"
+                                            className="h-[22px] rounded-sm"
                                         />
                                     )}
                                 </div>
                             </div>
 
                             {/* Persistent Branded Watermark Footer Bar */}
-                            <div className="px-6 sm:px-8 py-3 bg-zinc-950 text-zinc-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono">
+                            <div className="px-6 sm:px-8 py-3.5 bg-black border-t border-white/10 text-[#9a9a9a] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] font-mono">
                                 <div className="flex items-center gap-2">
-                                    <span className="px-2 py-0.5 rounded bg-[#6a5ed9] text-white font-bold text-[10px]">
+                                    <span className="px-2 py-0.5 rounded-full bg-[#8052ff] text-white font-semibold text-[10px]">
                                         DEVTRACK
                                     </span>
                                     <span>{report.watermark?.tagline}</span>
                                 </div>
-                                <span className="text-zinc-400">
-                                    Audited via devtrackweb.xyz/check · Deterministic Engine
-                                </span>
+                                <span>Audited via devtrackweb.xyz/check · Deterministic Engine</span>
                             </div>
                         </div>
 
                         {/* Detailed Breakdown Tabs */}
-                        <div className="rounded-[16px] bg-white border border-zinc-200 shadow-xs overflow-hidden">
-                            <div className="flex border-b border-zinc-200 px-4 sm:px-6 bg-zinc-50/70 gap-2 overflow-x-auto">
+                        <div className="border-t border-white/15">
+                            <div className="flex border-b border-white/15 gap-6 overflow-x-auto">
                                 {[
                                     {
                                         id: 'security',
@@ -808,10 +773,10 @@ export default function RepoGrader() {
                                         key={tab.id}
                                         type="button"
                                         onClick={() => setActiveTab(tab.id)}
-                                        className={`px-4 py-3.5 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
+                                        className={`dala-display py-4 text-[13px] uppercase tracking-[0.06em] font-semibold border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                                             activeTab === tab.id
-                                                ? 'border-[#6a5ed9] text-[#6a5ed9]'
-                                                : 'border-transparent text-zinc-500 hover:text-zinc-900'
+                                                ? 'border-[#ffb829] text-white'
+                                                : 'border-transparent text-[#9a9a9a] hover:text-white'
                                         }`}
                                     >
                                         {tab.label}
@@ -819,30 +784,27 @@ export default function RepoGrader() {
                                 ))}
                             </div>
 
-                            <div className="p-6">
+                            <div className="py-6">
                                 {activeTab === 'security' && (
-                                    <div className="space-y-3">
+                                    <div className="divide-y divide-white/10">
                                         {report.securityVulnerabilities?.length > 0 ? (
                                             report.securityVulnerabilities.map((v, i) => (
-                                                <div
-                                                    key={i}
-                                                    className="p-4 rounded-[12px] border border-zinc-200 bg-[#fafafa] space-y-1.5"
-                                                >
+                                                <div key={i} className="py-5 space-y-1.5">
                                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <div className="flex items-center gap-2">
-                                                            <ShieldAlert className="w-4 h-4 text-red-500 shrink-0" />
-                                                            <span className="font-semibold text-sm text-zinc-900">
+                                                        <div className="flex items-center gap-2.5">
+                                                            <ShieldAlert className="w-4 h-4 text-[#f08080] shrink-0" />
+                                                            <span className="font-medium text-sm text-white">
                                                                 {v.issue}
                                                             </span>
                                                         </div>
                                                         <div className="flex items-center gap-2">
                                                             {v.source && (
-                                                                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-zinc-200/70 text-zinc-700">
+                                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/10 text-[#bdbdbd]">
                                                                     {v.source}
                                                                 </span>
                                                             )}
                                                             <span
-                                                                className={`px-2 py-0.5 rounded border text-[11px] font-mono uppercase ${
+                                                                className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mono uppercase tracking-[0.06em] ${
                                                                     SEVERITY_BADGE[String(v.severity).toLowerCase()] ||
                                                                     SEVERITY_BADGE.medium
                                                                 }`}
@@ -852,20 +814,20 @@ export default function RepoGrader() {
                                                         </div>
                                                     </div>
                                                     {v.file && (
-                                                        <div className="font-mono text-xs text-zinc-500">
+                                                        <div className="font-mono text-xs text-[#9a9a9a]">
                                                             Target: {v.file}
                                                         </div>
                                                     )}
                                                     {v.recommendation && (
-                                                        <p className="text-xs text-zinc-700 pt-1">
+                                                        <p className="text-xs font-light text-[#bdbdbd] pt-1">
                                                             Fix: {v.recommendation}
                                                         </p>
                                                     )}
                                                 </div>
                                             ))
                                         ) : (
-                                            <div className="py-8 text-center text-sm text-zinc-500">
-                                                <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                                            <div className="py-10 text-center text-sm font-light text-[#bdbdbd]">
+                                                <CheckCircle2 className="w-8 h-8 text-[#5eead4] mx-auto mb-2" />
                                                 No dependency CVEs, exposed secrets, or high-risk security sinks found
                                                 in the scanned manifests &amp; files.
                                             </div>
@@ -874,21 +836,23 @@ export default function RepoGrader() {
                                 )}
 
                                 {activeTab === 'warnings' && (
-                                    <div className="space-y-3">
+                                    <div className="divide-y divide-white/10">
                                         {report.complexityHotspots?.length > 0 ? (
                                             report.complexityHotspots.map((h, i) => (
                                                 <div
                                                     key={i}
-                                                    className="p-4 rounded-[12px] border border-zinc-200 bg-[#fafafa] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                                                    className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                                                 >
                                                     <div>
-                                                        <div className="font-mono text-xs font-semibold text-zinc-900">
+                                                        <div className="font-mono text-xs font-medium text-white">
                                                             {h.file}
                                                         </div>
-                                                        <p className="text-xs text-zinc-600 mt-1">{h.reason}</p>
+                                                        <p className="text-xs font-light text-[#bdbdbd] mt-1">
+                                                            {h.reason}
+                                                        </p>
                                                     </div>
                                                     <span
-                                                        className={`self-start px-2 py-0.5 rounded border text-[11px] font-mono uppercase ${
+                                                        className={`self-start px-2.5 py-0.5 rounded-full border text-[10px] font-mono uppercase tracking-[0.06em] ${
                                                             SEVERITY_BADGE[String(h.severity).toLowerCase()] ||
                                                             SEVERITY_BADGE.low
                                                         }`}
@@ -898,8 +862,8 @@ export default function RepoGrader() {
                                                 </div>
                                             ))
                                         ) : (
-                                            <div className="py-8 text-center text-sm text-zinc-500">
-                                                <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                                            <div className="py-10 text-center text-sm font-light text-[#bdbdbd]">
+                                                <CheckCircle2 className="w-8 h-8 text-[#5eead4] mx-auto mb-2" />
                                                 No CI workflow failures or code pattern warnings detected.
                                             </div>
                                         )}
@@ -907,20 +871,17 @@ export default function RepoGrader() {
                                 )}
 
                                 {activeTab === 'actions' && (
-                                    <div className="space-y-3">
+                                    <div className="divide-y divide-white/10">
                                         {report.nextRecommendedTasks?.length > 0 ? (
                                             report.nextRecommendedTasks.map((t, i) => (
-                                                <div
-                                                    key={i}
-                                                    className="p-4 rounded-[12px] border border-zinc-200 bg-[#fafafa] space-y-1"
-                                                >
+                                                <div key={i} className="py-4 space-y-1">
                                                     <div className="flex items-center justify-between gap-2">
-                                                        <span className="font-semibold text-sm text-zinc-900">
+                                                        <span className="font-medium text-sm text-white">
                                                             {typeof t === 'string' ? t : t.task}
                                                         </span>
                                                         {t?.priority && (
                                                             <span
-                                                                className={`px-2 py-0.5 rounded border text-[11px] font-mono uppercase ${
+                                                                className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mono uppercase tracking-[0.06em] ${
                                                                     SEVERITY_BADGE[String(t.priority).toLowerCase()] ||
                                                                     SEVERITY_BADGE.medium
                                                                 }`}
@@ -929,11 +890,13 @@ export default function RepoGrader() {
                                                             </span>
                                                         )}
                                                     </div>
-                                                    {t?.impact && <p className="text-xs text-zinc-600">{t.impact}</p>}
+                                                    {t?.impact && (
+                                                        <p className="text-xs font-light text-[#bdbdbd]">{t.impact}</p>
+                                                    )}
                                                 </div>
                                             ))
                                         ) : (
-                                            <div className="py-8 text-center text-sm text-zinc-500">
+                                            <div className="py-10 text-center text-sm font-light text-[#bdbdbd]">
                                                 Repository engineering hygiene looks strong!
                                             </div>
                                         )}
@@ -943,16 +906,16 @@ export default function RepoGrader() {
                         </div>
 
                         {/* Bottom Conversion CTA */}
-                        <div className="rounded-[16px] bg-gradient-to-r from-[#6a5ed9] to-indigo-700 text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 shadow-md">
-                            <div className="space-y-1.5">
-                                <div className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-violet-100">
+                        <div className="rounded-3xl bg-[#070707] border border-[#8052ff]/35 p-7 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                            <div className="space-y-2">
+                                <div className="dala-display inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#ffb829]">
                                     <Sparkles className="w-3.5 h-3.5" />
                                     <span>Automated Weekly Audits &amp; PDF Briefings</span>
                                 </div>
-                                <h3 className="text-xl font-bold">
-                                    Want weekly CVE scans, private repo monitoring &amp; PDF engineering reports?
+                                <h3 className="text-2xl font-medium text-white">
+                                    Want weekly CVE scans, private repo monitoring &amp; PDF reports?
                                 </h3>
-                                <p className="text-sm text-violet-100">
+                                <p className="text-sm font-light text-[#bdbdbd]">
                                     Connect GitHub in 10 seconds to monitor all your repos automatically every week.
                                 </p>
                             </div>
@@ -960,7 +923,7 @@ export default function RepoGrader() {
                                 <SignInButton mode="modal">
                                     <button
                                         type="button"
-                                        className="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-[12px] bg-white text-zinc-900 hover:bg-zinc-100 font-semibold text-sm shadow-sm transition-all cursor-pointer"
+                                        className="dala-display shrink-0 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#8052ff] hover:opacity-90 text-white font-semibold uppercase tracking-[0.06em] text-xs transition-opacity cursor-pointer"
                                     >
                                         <span>Track This Repo Free</span>
                                         <ArrowRight className="w-4 h-4" />
@@ -970,7 +933,7 @@ export default function RepoGrader() {
                             <SignedIn>
                                 <Link
                                     to="/projects"
-                                    className="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-[12px] bg-white text-zinc-900 hover:bg-zinc-100 font-semibold text-sm shadow-sm transition-all"
+                                    className="dala-display shrink-0 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#8052ff] hover:opacity-90 text-white font-semibold uppercase tracking-[0.06em] text-xs transition-opacity"
                                 >
                                     <span>Open My Projects</span>
                                     <ArrowRight className="w-4 h-4" />
@@ -980,6 +943,6 @@ export default function RepoGrader() {
                     </div>
                 )}
             </main>
-        </div>
+        </DalaPublicShell>
     );
 }
