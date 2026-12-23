@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400;1,500&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap');
@@ -74,6 +76,20 @@
     .mask-fade-right {
         mask-image: linear-gradient(to right, black 90%, transparent 100%);
         -webkit-mask-image: linear-gradient(to right, black 90%, transparent 100%);
+    }
+
+    /* Dala public surface typography: Chakra Petch (robotic tech display) + Space Grotesk (body) */
+    .dala-theme {
+        font-family: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    }
+
+    .dala-theme h1,
+    .dala-theme h2,
+    .dala-theme h3,
+    .dala-theme h4,
+    .dala-display {
+        font-family: 'Chakra Petch', 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+        letter-spacing: -0.025em;
     }
 }
 
