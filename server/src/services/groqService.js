@@ -4,7 +4,11 @@
  * Handles AI interactions using Groq API (Llama 3.3 70B Versatile)
  */
 
-const { mergeAnalysisWithDeterministic } = require('./repoAnalyzerService');
+const {
+    mergeAnalysisWithDeterministic,
+    shouldInvokeAiAnalysis,
+    buildAiFindingsDigest,
+} = require('./repoAnalyzerService');
 const { enrichWeeklyInsights, computeCommitTypeBreakdown } = require('./weeklyReportIntelligence');
 
 class GroqService {
@@ -918,17 +922,45 @@ Provide a thorough multi-pass review following the FAANG-level code review forma
     // ═══════════════════════════════════════════════════════════════════════
 
     /**
-     * Analyze project progress with comprehensive output
+     * Analyze project progress using OSV-first deterministic scan + selective compact AI call.
      * @param {object} repoInfo - Complete repository information from GitHub
+     * @param {object} options - { force, previousSha, hasExistingAiSummary, existingAiAnalysis }
      */
-    async analyzeProjectProgress(repoInfo) {
-        // Format key files for the prompt
-        const keyFilesSection =
-            repoInfo.keyFiles && Object.keys(repoInfo.keyFiles).length > 0
-                ? Object.entries(repoInfo.keyFiles)
-                      .map(([filename, content]) => `### ${filename}\n\`\`\`\n${content.substring(0, 1200)}\n\`\`\``)
-                      .join('\n\n')
-                : 'No key configuration files found';
+    async analyzeProjectProgress(repoInfo, options = {}) {
+        const det = repoInfo.deterministicAnalysis;
+        const aiGate = shouldInvokeAiAnalysis(det, {
+            force: Boolean(options.force),
+            latestCommitSha: options.latestCommitSha || repoInfo.latestCommitSha || null,
+            previousSha: options.previousSha || null,
+            hasExistingAiSummary: Boolean(options.hasExistingAiSummary),
+            totalCommits: repoInfo.totalCommits ?? null,
+        });
+
+        // OSV-first gate: skip Groq completely when repo is unchanged, empty, or already clean & analyzed
+        if (!aiGate.invoke) {
+            const cachedBase =
+                options.existingAiAnalysis && options.existingAiAnalysis.progressSummary
+                    ? { ...options.existingAiAnalysis, success: true }
+                    : { success: false };
+            const merged = mergeAnalysisWithDeterministic(cachedBase, det);
+            return {
+                ...merged,
+                skippedAi: true,
+                skippedAiReason: aiGate.reason,
+                analysisMode: cachedBase.success ? 'deterministic-cached' : 'deterministic',
+            };
+        }
+
+        // Send compact OSV/static findings digest instead of dumping 20+ raw key files (~24 KB)
+        const deterministicSection = buildAiFindingsDigest(det, repoInfo);
+        const keyFilesSection = det
+            ? 'Omitted raw file dumps — rely on the verified OSV/static findings digest below.'
+            : repoInfo.keyFiles && Object.keys(repoInfo.keyFiles).length > 0
+              ? Object.entries(repoInfo.keyFiles)
+                    .slice(0, 6)
+                    .map(([filename, content]) => `### ${filename}\n\`\`\`\n${content.substring(0, 800)}\n\`\`\``)
+                    .join('\n\n')
+              : 'No key configuration files found';
 
         // Format commit patterns
         const commitPatternSection = repoInfo.commitStats?.commitPatterns
@@ -940,26 +972,6 @@ Provide a thorough multi-pass review following the FAANG-level code review forma
 - 🧪 Test commits: ${repoInfo.commitStats.commitPatterns.tests}
 - 📦 Other commits: ${repoInfo.commitStats.commitPatterns.other}`
             : 'Commit pattern analysis not available';
-
-        const det = repoInfo.deterministicAnalysis;
-        const deterministicSection = det
-            ? `
-VERIFIED DETERMINISTIC SCAN RESULTS (treat as ground truth):
-- Scanned Dependencies: ${det.scannedDepsCount || 0} | Scanned Source Files: ${det.scannedFilesCount || 0}
-- Verified CVEs / Secrets / Security Hits (${det.securityVulnerabilities?.length || 0}): ${
-                  (det.securityVulnerabilities || [])
-                      .slice(0, 5)
-                      .map((v) => `[${v.severity}] ${v.file}: ${v.issue}`)
-                      .join('; ') || 'None'
-              }
-- Static Code / CI Warnings (${det.complexityHotspots?.length || 0}): ${
-                  (det.complexityHotspots || [])
-                      .slice(0, 5)
-                      .map((h) => `${h.file}: ${h.reason}`)
-                      .join('; ') || 'None'
-              }
-- Hygiene: tests=${det.codeQuality?.hasTests}, ci=${det.codeQuality?.hasCI}, lint=${det.codeQuality?.hasLinting}`
-            : 'No deterministic scan data attached';
 
         // Enhanced analysis prompt
         const prompt = `You are a **Senior Technical Architect** conducting a comprehensive project analysis.
@@ -1033,10 +1045,10 @@ REPOSITORY INTEL
 📈 **COMMIT PATTERNS:**
 ${commitPatternSection}
 
-📝 **RECENT COMMITS (last 30):**
+📝 **RECENT COMMITS (last 15):**
 ${
     repoInfo.commits
-        ?.slice(0, 30)
+        ?.slice(0, 15)
         .map((c) => `- [${c.date?.split('T')[0] || '?'}] ${c.message.substring(0, 80)}`)
         .join('\n') || 'No commits'
 }
@@ -1044,7 +1056,7 @@ ${
 🎫 **OPEN ISSUES:**
 ${
     repoInfo.openIssues
-        ?.slice(0, 15)
+        ?.slice(0, 10)
         .map((i) => `- #${i.number}: ${i.title} [${i.labels?.join(', ') || 'no labels'}]`)
         .join('\n') || 'No open issues'
 }
@@ -1052,7 +1064,7 @@ ${
 🔀 **OPEN PRs:**
 ${
     repoInfo.openPullRequests
-        ?.slice(0, 8)
+        ?.slice(0, 6)
         .map((p) => `- #${p.number}: ${p.title}`)
         .join('\n') || 'No open PRs'
 }
@@ -1060,7 +1072,8 @@ ${
 📁 **DIRECTORY STRUCTURE:**
 ${
     repoInfo.directoryStructure
-        ?.map((d) => {
+        ?.slice(0, 25)
+        .map((d) => {
             const icon = d.type === 'dir' ? '📁' : '📄';
             return `- ${icon} ${d.name}${d.type === 'dir' ? '/' : ''}`;
         })
@@ -1074,7 +1087,7 @@ ${keyFilesSection}
 ${deterministicSection}
 
 📖 **README:**
-${repoInfo.readme?.substring(0, 1000) || 'No README found'}
+${repoInfo.readme?.substring(0, 600) || 'No README found'}
 
 ═══════════════════════════════════════════════════════════════════════════════
 REQUIRED OUTPUT (JSON)
@@ -1162,7 +1175,7 @@ Respond with this EXACT JSON structure:
 
             const jsonResponse = await this.makeRequest(messages, {
                 jsonMode: true,
-                max_tokens: 3500,
+                max_tokens: 2000,
                 temperature: 0.3,
             });
 

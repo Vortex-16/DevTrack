@@ -1469,6 +1469,7 @@ export default function Projects() {
     const [showEditModal, setShowEditModal] = useState(false);
     const [editingProject, setEditingProject] = useState(null);
     const [analyzingId, setAnalyzingId] = useState(null);
+    const [cleaningDuplicates, setCleaningDuplicates] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState(null);
     const [completeConfirm, setCompleteConfirm] = useState(null);
     const [showSuccess, setShowSuccess] = useState(false);
@@ -1832,13 +1833,86 @@ export default function Projects() {
     };
 
     const handleDelete = async (projectId) => {
+        const prevProjects = projects;
+        const prevStats = stats;
+        const target = prevProjects.find((p) => p.id === projectId);
+
+        // Close modal and update UI immediately for snappy deletion
+        setDeleteConfirm(null);
+        if (expandedProjectId === projectId) {
+            setExpandedProjectId(null);
+        }
+
+        const nextProjects = prevProjects.filter((p) => p.id !== projectId);
+        const nextStats = {
+            ...prevStats,
+            totalProjects: Math.max(0, (prevStats.totalProjects || 0) - 1),
+            activeProjects:
+                target?.status === 'Active'
+                    ? Math.max(0, (prevStats.activeProjects || 0) - 1)
+                    : prevStats.activeProjects || 0,
+            completedProjects:
+                target?.status === 'Completed'
+                    ? Math.max(0, (prevStats.completedProjects || 0) - 1)
+                    : prevStats.completedProjects || 0,
+            totalCommits: Math.max(0, (prevStats.totalCommits || 0) - (target?.commits || 0)),
+        };
+
+        setProjects(nextProjects);
+        projectsRef.current = nextProjects;
+        setStats(nextStats);
+        setCachedData('projects_data', { projects: nextProjects, stats: nextStats });
+
         try {
             await projectsApi.delete(projectId);
-            setDeleteConfirm(null);
-            fetchData();
         } catch (err) {
             console.error('Error deleting project:', err);
+            // Rollback cleanly if the server delete fails
+            setProjects(prevProjects);
+            projectsRef.current = prevProjects;
+            setStats(prevStats);
+            setCachedData('projects_data', { projects: prevProjects, stats: prevStats });
             alert('Failed to delete project');
+        }
+    };
+
+    const normalizeRepoKey = (url) => {
+        if (!url) return '';
+        return String(url)
+            .toLowerCase()
+            .trim()
+            .replace(/^git\+/, '')
+            .replace(/^https?:\/\/(?:www\.)?/, '')
+            .replace(/\/+$/, '')
+            .replace(/\.git$/, '')
+            .replace(/\/+$/, '')
+            .replace(/^github\.com\//, '');
+    };
+
+    const duplicateProjectCount = (() => {
+        const seen = new Set();
+        let count = 0;
+        for (const p of projects) {
+            const key = normalizeRepoKey(p.repositoryUrl);
+            if (!key) continue;
+            if (seen.has(key)) count++;
+            else seen.add(key);
+        }
+        return count;
+    })();
+
+    const handleCleanupDuplicates = async () => {
+        if (cleaningDuplicates) return;
+        try {
+            setCleaningDuplicates(true);
+            await projectsApi.cleanup({ dedupeOnly: true });
+            isFetchingRef.current = false;
+            await fetchData();
+        } catch (err) {
+            console.error('Error cleaning duplicate projects:', err);
+            alert('Failed to remove duplicate projects');
+        } finally {
+            setCleaningDuplicates(false);
         }
     };
 
@@ -1919,18 +1993,23 @@ export default function Projects() {
 
         lenisRef.current = lenis;
 
+        let rafId = null;
+        let active = true;
+
         function raf(time) {
+            if (!active) return;
             lenis.raf(time);
-            requestAnimationFrame(raf);
+            rafId = requestAnimationFrame(raf);
         }
 
-        const rafId = requestAnimationFrame(raf);
+        rafId = requestAnimationFrame(raf);
 
         return () => {
-            cancelAnimationFrame(rafId);
+            active = false;
+            if (rafId !== null) cancelAnimationFrame(rafId);
             lenis.destroy();
         };
-    }, [projects]); // Re-init if projects change/load
+    }, []); // Mount once; avoids leaking rAF loops on every projects update
 
     // Generate AI project ideas
     const handleGenerateIdeas = async () => {
@@ -2294,6 +2373,40 @@ export default function Projects() {
                         className="flex-1 overflow-y-auto min-h-0 relative"
                     >
                         <div ref={projectsContentRef} className="pb-4">
+                            {/* Duplicate Projects Banner */}
+                            {duplicateProjectCount > 0 && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: -10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    className="rounded-xl p-4 bg-amber-500/10 border border-amber-500/30 mb-6 flex flex-col sm:flex-row sm:items-center gap-3"
+                                >
+                                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                                        <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0" />
+                                        <p className="text-amber-200 text-sm">
+                                            Found {duplicateProjectCount} duplicate project
+                                            {duplicateProjectCount === 1 ? '' : 's'} with matching repository URLs
+                                            (likely from account merge). We&apos;ll keep the copy with the most scan
+                                            data.
+                                        </p>
+                                    </div>
+                                    <Button
+                                        variant="ghost"
+                                        onClick={handleCleanupDuplicates}
+                                        disabled={cleaningDuplicates}
+                                        className="text-xs border border-amber-500/40 text-amber-300 hover:bg-amber-500/20 whitespace-nowrap"
+                                    >
+                                        {cleaningDuplicates ? (
+                                            <>
+                                                <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                                                Removing...
+                                            </>
+                                        ) : (
+                                            'Remove Duplicates'
+                                        )}
+                                    </Button>
+                                </motion.div>
+                            )}
+
                             {/* Error State */}
                             {error && (
                                 <motion.div

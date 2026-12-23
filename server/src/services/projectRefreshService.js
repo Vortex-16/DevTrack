@@ -68,12 +68,25 @@ const refreshProjectsBatch = async (options = {}) => {
     const now = new Date();
     const maxProjects = Number(options.maxProjects || process.env.AUTO_PROJECT_REFRESH_BATCH || 8);
 
-    const projectsSnapshot = await collections.projects().get();
+    // Light projection scan — avoids pulling full githubData/aiAnalysis blobs for every project in DB
+    const projectsSnapshot = await collections
+        .projects()
+        .select(
+            'uid',
+            'repositoryUrl',
+            'isAnalyzing',
+            'nextAutoRefreshAt',
+            'lastAutoRefreshAt',
+            'updatedAt',
+            'createdAt',
+            'lastAnalyzedSha'
+        )
+        .get();
     const allProjects = projectsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
     const dueProjects = allProjects.filter((project) => isDueForRefresh(project, now));
 
     if (dueProjects.length === 0) {
-        return { scanned: allProjects.length, due: 0, refreshed: 0, failed: 0 };
+        return { scanned: allProjects.length, due: 0, refreshed: 0, skippedUnchanged: 0, failed: 0 };
     }
 
     const selected = shuffle(dueProjects).slice(0, Math.max(1, maxProjects));
@@ -81,13 +94,14 @@ const refreshProjectsBatch = async (options = {}) => {
     const groqService = getGroqService();
 
     let refreshed = 0;
+    let skippedUnchanged = 0;
     let failed = 0;
 
-    for (const project of selected) {
+    for (const meta of selected) {
         try {
-            const parsed = GitHubService.parseGitHubUrl(project.repositoryUrl);
+            const parsed = GitHubService.parseGitHubUrl(meta.repositoryUrl);
             if (!parsed) {
-                await collections.projects().doc(project.id).update({
+                await collections.projects().doc(meta.id).update({
                     nextAutoRefreshAt: getRandomNextRefreshAt(),
                     autoRefreshError: 'Invalid GitHub repository URL',
                     updatedAt: new Date().toISOString(),
@@ -96,11 +110,32 @@ const refreshProjectsBatch = async (options = {}) => {
                 continue;
             }
 
-            let token = userTokenCache.get(project.uid);
+            let token = userTokenCache.get(meta.uid);
             if (token === undefined) {
-                const userDoc = await collections.users().doc(project.uid).get();
+                const userDoc = await collections.users().doc(meta.uid).get();
                 token = userDoc.exists ? getActiveGithubToken(userDoc.data()) : null;
-                userTokenCache.set(project.uid, token);
+                userTokenCache.set(meta.uid, token);
+            }
+
+            const github = new GitHubService(token);
+            const fullDoc = await collections.projects().doc(meta.id).get();
+            if (!fullDoc.exists) continue;
+            const project = { id: fullDoc.id, ...fullDoc.data() };
+
+            // SHA-gate: if HEAD commit hasn't changed and deterministic scan exists, skip OSV + AI completely
+            if (project.lastAnalyzedSha && project.aiAnalysis?.deterministicSummary) {
+                const latestSha = await github.getLatestCommitSha(parsed.owner, parsed.repo);
+                if (latestSha && latestSha.startsWith(project.lastAnalyzedSha)) {
+                    const nowIso = new Date().toISOString();
+                    await collections.projects().doc(project.id).update({
+                        lastAutoRefreshAt: nowIso,
+                        nextAutoRefreshAt: getRandomNextRefreshAt(),
+                        autoRefreshError: null,
+                        updatedAt: nowIso,
+                    });
+                    skippedUnchanged += 1;
+                    continue;
+                }
             }
 
             await collections.projects().doc(project.id).update({
@@ -110,9 +145,14 @@ const refreshProjectsBatch = async (options = {}) => {
                 updatedAt: new Date().toISOString(),
             });
 
-            const github = new GitHubService(token);
             const freshGithubData = await github.getCompleteRepoInfo(parsed.owner, parsed.repo);
-            const freshAiAnalysis = await groqService.analyzeProjectProgress(freshGithubData);
+            const freshAiAnalysis = await groqService.analyzeProjectProgress(freshGithubData, {
+                latestCommitSha: freshGithubData?.latestCommitSha || null,
+                previousSha: project.lastAnalyzedSha || null,
+                hasExistingAiSummary: Boolean(project.aiAnalysis?.progressSummary),
+                existingAiAnalysis: project.aiAnalysis || null,
+                totalCommits: freshGithubData?.totalCommits ?? null,
+            });
 
             const oldGithubData = project.githubData || {};
             const mergedViews = mergeTrafficHistory(oldGithubData.viewHistory, freshGithubData.viewHistory);
@@ -137,6 +177,9 @@ const refreshProjectsBatch = async (options = {}) => {
                     hasTests: freshAiAnalysis?.codeQuality?.hasTests ?? false,
                     hasCICD: freshAiAnalysis?.codeQuality?.hasCI ?? false,
                     securityAlerts: freshAiAnalysis?.securityVulnerabilities?.length || 0,
+                    securityStatus: freshAiAnalysis?.securityStatus || 'unknown',
+                    lifecycleStage: freshAiAnalysis?.lifecycleStage || 'unknown',
+                    productionReadiness: freshAiAnalysis?.productionReadiness || null,
                     lastAnalyzedSha: freshGithubData?.latestCommitSha || null,
                     commits: freshGithubData?.totalCommits || project.commits || 0,
                     technologies: freshGithubData?.languages?.map((l) => l.name) || project.technologies || [],
@@ -153,7 +196,7 @@ const refreshProjectsBatch = async (options = {}) => {
             failed += 1;
             await collections
                 .projects()
-                .doc(project.id)
+                .doc(meta.id)
                 .update({
                     isAnalyzing: false,
                     autoRefreshError: error.message,
@@ -169,6 +212,7 @@ const refreshProjectsBatch = async (options = {}) => {
         due: dueProjects.length,
         selected: selected.length,
         refreshed,
+        skippedUnchanged,
         failed,
     };
 };

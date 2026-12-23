@@ -124,7 +124,7 @@ export const projectsApi = {
     reanalyze: (id) => api.post(`/projects/${id}/reanalyze`),
     delete: (id) => api.delete(`/projects/${id}`),
     getStats: () => api.get('/projects/stats'),
-    cleanup: () => api.post('/projects/cleanup'),
+    cleanup: (options = {}) => api.post('/projects/cleanup', options),
 };
 
 export const healthApi = {

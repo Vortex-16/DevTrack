@@ -3,15 +3,19 @@
  * Handles CRUD operations for projects
  */
 
-const { collections } = require('../config/firebase');
+const NodeCache = require('node-cache');
+const { collections, getFirestore } = require('../config/firebase');
 const { APIError } = require('../middleware/errorHandler');
 const { parsePagination, getOwnedDocOrThrow } = require('../utils/controllerHelpers');
-const { normalizeRepoUrl, createProjectIdempotent } = require('../utils/projectSyncHelper');
+const { normalizeRepoUrl, findDuplicateProjects, createProjectIdempotent } = require('../utils/projectSyncHelper');
+const { projectAnalysisQueue } = require('../services/projectAnalysisQueue');
 const {
     getActiveGithubToken,
     hasGithubAccessExpired,
     buildGithubAccessClearUpdate,
 } = require('../services/githubAccessService');
+
+const statsCache = new NodeCache({ stdTTL: 300 }); // Cache for 5 minutes
 
 /**
  * Get all projects for authenticated user
@@ -32,10 +36,12 @@ const getProjects = async (req, res, next) => {
             ...doc.data(),
         }));
 
-        // Get total count for pagination
-        const countSnapshot = await collections.projects().where('uid', '==', userId).count().get();
-
-        const total = countSnapshot.data().count;
+        // Only run a separate count() query when results may span multiple pages
+        let total = snapshot.docs.length;
+        if (pageNum > 1 || snapshot.docs.length >= limitNum) {
+            const countSnapshot = await collections.projects().where('uid', '==', userId).count().get();
+            total = countSnapshot.data().count;
+        }
 
         res.status(200).json({
             success: true,
@@ -157,17 +163,23 @@ const createProject = async (req, res, next) => {
             const isOwner = parsed.owner.toLowerCase() === userGithubUsername.toLowerCase();
             const hasPushAccess = repoInfo.permissions?.push || repoInfo.permissions?.admin;
 
-            // If not owner and no push access, check if user is a contributor
+            // Fetch contributors ONCE — reused for both contributor verification and user commit count
+            let contributors = null;
+            const fetchContributorsOnce = async () => {
+                if (contributors !== null) return contributors;
+                const contributorsResponse = await github.octokit.rest.repos.listContributors({
+                    owner: parsed.owner,
+                    repo: parsed.repo,
+                    per_page: 100,
+                });
+                contributors = contributorsResponse.data || [];
+                return contributors;
+            };
+
             if (!isOwner && !hasPushAccess) {
                 try {
-                    const contributorsResponse = await github.octokit.rest.repos.listContributors({
-                        owner: parsed.owner,
-                        repo: parsed.repo,
-                        per_page: 100, // Check first 100 contributors
-                    });
-
-                    const contributors = contributorsResponse.data || [];
-                    const isContributor = contributors.some(
+                    const list = await fetchContributorsOnce();
+                    const isContributor = list.some(
                         (contributor) => contributor.login.toLowerCase() === userGithubUsername.toLowerCase()
                     );
 
@@ -178,7 +190,6 @@ const createProject = async (req, res, next) => {
                         );
                     }
                 } catch (contributorErr) {
-                    // If we can't fetch contributors (e.g., private repo without access), fall back to ownership check
                     if (contributorErr instanceof APIError) {
                         throw contributorErr;
                     }
@@ -189,8 +200,8 @@ const createProject = async (req, res, next) => {
                 }
             }
 
-            // Get all user projects since we need to compare normalized URLs reliably
-            const allProjectsSnapshot = await collections.projects().where('uid', '==', userId).get();
+            // Get all user projects once to compare normalized URLs reliably (reused in createProjectIdempotent)
+            var allProjectsSnapshot = await collections.projects().where('uid', '==', userId).get();
 
             const providedNormalized = normalizeRepoUrl(repositoryUrl);
             const isDuplicate = allProjectsSnapshot.docs.some((doc) => {
@@ -202,17 +213,10 @@ const createProject = async (req, res, next) => {
                 throw new APIError('A project with this repository URL is already in your DevTrack', 400);
             }
 
-            // [NEW] Always try to fetch user commits from contributors list
-            // This ensures we show "User Commits" not "Total Commits"
+            // Reuse already-fetched contributors if available, otherwise fetch once for user commit count
             try {
-                const contributorsResponse = await github.octokit.rest.repos.listContributors({
-                    owner: parsed.owner,
-                    repo: parsed.repo,
-                    per_page: 100,
-                });
-
-                const contributors = contributorsResponse.data || [];
-                const userContributor = contributors.find(
+                const list = await fetchContributorsOnce();
+                const userContributor = list.find(
                     (contributor) => contributor.login.toLowerCase() === userGithubUsername.toLowerCase()
                 );
 
@@ -249,13 +253,16 @@ const createProject = async (req, res, next) => {
             updatedAt: new Date().toISOString(),
         };
 
-        const createResult = await createProjectIdempotent(collections.projects(), userId, projectData);
+        const createResult = await createProjectIdempotent(collections.projects(), userId, projectData, {
+            existingDocs: typeof allProjectsSnapshot !== 'undefined' ? allProjectsSnapshot?.docs : undefined,
+        });
         if (createResult.duplicate) {
             throw new APIError('A project with this repository URL is already in your DevTrack', 400);
         }
         const projectId = createResult.id;
+        statsCache.del(`stats_${userId}`);
 
-        // Return immediately - don't block on GitHub/AI analysis
+        // Return immediately - don't block on GitHub/OSV/AI analysis
         res.status(201).json({
             success: true,
             message: 'Project created successfully',
@@ -266,75 +273,63 @@ const createProject = async (req, res, next) => {
         });
 
         // ═══════════════════════════════════════════════════════════════════
-        // BACKGROUND PROCESSING: Run GitHub fetch + AI analysis asynchronously
+        // QUEUED BACKGROUND PROCESSING: bounded concurrency + OSV-first AI
         // ═══════════════════════════════════════════════════════════════════
         if (repositoryUrl && !hasPreAnalyzedData) {
-            // Use setImmediate to ensure response is sent first
-            setImmediate(async () => {
+            projectAnalysisQueue.enqueue(projectId, async () => {
                 try {
                     const { getGroqService } = require('../services/groqService');
+                    const { recalculateSkills } = require('../services/skillService');
 
                     const parsed = GitHubService.parseGitHubUrl(repositoryUrl);
+                    if (!parsed) return;
 
-                    if (parsed) {
-                        // console.log(`[Background] Fetching GitHub data for ${parsed.owner}/${parsed.repo}...`);
+                    const userSnapshot = await collections.users().doc(userId).get();
+                    const token = userSnapshot.exists ? getActiveGithubToken(userSnapshot.data()) : null;
 
-                        // Re-fetch user to get token safely inside async context if needed,
-                        // but strictly we can rely on existing checks.
-                        // Note: We need a fresh service instance or reuse one.
-                        // Ideally we pass the token. fetching user again is safest for long running text
-                        const userSnapshot = await collections.users().doc(userId).get();
-                        const token = userSnapshot.exists ? getActiveGithubToken(userSnapshot.data()) : null;
+                    const github = new GitHubService(token);
+                    const fetchedGithubData = await github.getCompleteRepoInfo(parsed.owner, parsed.repo);
 
-                        const github = new GitHubService(token);
-                        const fetchedGithubData = await github.getCompleteRepoInfo(parsed.owner, parsed.repo);
+                    // OSV-first selective AI analysis (uses compact digest, skips empty repos)
+                    const groqService = getGroqService();
+                    const fetchedAiAnalysis = await groqService.analyzeProjectProgress(fetchedGithubData, {
+                        latestCommitSha: fetchedGithubData?.latestCommitSha || null,
+                        hasExistingAiSummary: false,
+                        totalCommits: fetchedGithubData?.totalCommits ?? null,
+                    });
 
-                        // console.log('[Background] Running AI analysis...');
-                        const groqService = getGroqService();
-                        const fetchedAiAnalysis = await groqService.analyzeProjectProgress(fetchedGithubData);
+                    const mergedViews = mergeTrafficHistory([], fetchedGithubData.viewHistory);
+                    const mergedClones = mergeTrafficHistory([], fetchedGithubData.cloneHistory);
 
-                        // Handle cumulative traffic stats
-                        const oldGithubData = {}; // For a new project, there is no old data to merge
-                        const mergedViews = mergeTrafficHistory(
-                            oldGithubData.viewHistory,
-                            fetchedGithubData.viewHistory
-                        );
-                        const mergedClones = mergeTrafficHistory(
-                            oldGithubData.cloneHistory,
-                            fetchedGithubData.cloneHistory
-                        );
+                    fetchedGithubData.allTimeViews = mergedViews.reduce((sum, d) => sum + (d.count || 0), 0);
+                    fetchedGithubData.allTimeClones = mergedClones.reduce((sum, d) => sum + (d.count || 0), 0);
 
-                        fetchedGithubData.allTimeViews = mergedViews.reduce((sum, d) => sum + (d.count || 0), 0);
-                        fetchedGithubData.allTimeClones = mergedClones.reduce((sum, d) => sum + (d.count || 0), 0);
+                    await collections
+                        .projects()
+                        .doc(projectId)
+                        .update({
+                            githubData: fetchedGithubData,
+                            aiAnalysis: fetchedAiAnalysis,
+                            progress: fetchedAiAnalysis?.progressPercentage || 0,
+                            healthScore: fetchedAiAnalysis?.healthScore ?? null,
+                            hasTests: fetchedAiAnalysis?.codeQuality?.hasTests ?? false,
+                            hasCICD: fetchedAiAnalysis?.codeQuality?.hasCI ?? false,
+                            securityAlerts: fetchedAiAnalysis?.securityVulnerabilities?.length || 0,
+                            securityStatus: fetchedAiAnalysis?.securityStatus || 'unknown',
+                            lifecycleStage: fetchedAiAnalysis?.lifecycleStage || 'unknown',
+                            productionReadiness: fetchedAiAnalysis?.productionReadiness || null,
+                            lastAnalyzedSha: fetchedGithubData?.latestCommitSha || null,
+                            commits: fetchedGithubData?.totalCommits || 0,
+                            technologies: fetchedGithubData?.languages?.map((l) => l.name) || technologies || [],
+                            isAnalyzing: false,
+                            updatedAt: new Date().toISOString(),
+                        });
 
-                        // Update project with analyzed data & risk metadata
-                        await collections
-                            .projects()
-                            .doc(projectId)
-                            .update({
-                                githubData: fetchedGithubData,
-                                aiAnalysis: fetchedAiAnalysis,
-                                progress: fetchedAiAnalysis?.progressPercentage || 0,
-                                healthScore: fetchedAiAnalysis?.healthScore ?? null,
-                                hasTests: fetchedAiAnalysis?.codeQuality?.hasTests ?? false,
-                                hasCICD: fetchedAiAnalysis?.codeQuality?.hasCI ?? false,
-                                securityAlerts: fetchedAiAnalysis?.securityVulnerabilities?.length || 0,
-                                lastAnalyzedSha: fetchedGithubData?.latestCommitSha || null,
-                                commits: fetchedGithubData?.totalCommits || 0,
-                                technologies: fetchedGithubData?.languages?.map((l) => l.name) || technologies || [],
-                                isAnalyzing: false,
-                                updatedAt: new Date().toISOString(),
-                            });
-
-                        // console.log(`[Background] Project ${projectId} analysis complete`);
-
-                        // Recalculate Skills
-                        const { recalculateSkills } = require('../services/skillService');
-                        await recalculateSkills(userId);
-                    }
+                    statsCache.del(`stats_${userId}`);
+                    // Debounced per-user skill recalculation so batch imports run this once instead of N times
+                    projectAnalysisQueue.scheduleSkillRecalc(userId, recalculateSkills);
                 } catch (bgError) {
                     console.error(`[Background] Analysis failed for project ${projectId}:`, bgError.message);
-                    // Mark analysis as failed but don't delete the project
                     try {
                         await collections.projects().doc(projectId).update({
                             isAnalyzing: false,
@@ -393,6 +388,7 @@ const updateProject = async (req, res, next) => {
         }
 
         await projectRef.update(updateData);
+        statsCache.del(`stats_${userId}`);
 
         const updatedDoc = await projectRef.get();
 
@@ -448,7 +444,29 @@ const reanalyzeProject = async (req, res, next) => {
             }
         }
 
+        const force = req.query?.force === 'true' || Boolean(req.body?.force);
         const github = new GitHubService(githubAccessToken);
+
+        // SHA-gate: avoid redundant full repo scans + OSV + Groq calls when HEAD commit hasn't changed
+        if (!force && project.lastAnalyzedSha && project.aiAnalysis?.deterministicSummary) {
+            const latestSha = await github.getLatestCommitSha(parsed.owner, parsed.repo);
+            if (latestSha && latestSha.startsWith(project.lastAnalyzedSha)) {
+                const nowIso = new Date().toISOString();
+                await projectRef.update({ lastManualRefreshAt: nowIso, updatedAt: nowIso }).catch(() => null);
+                return res.status(200).json({
+                    success: true,
+                    skipped: true,
+                    message: 'Repository unchanged since last analysis — reused existing scan.',
+                    data: {
+                        id: projectDoc.id,
+                        ...project,
+                        lastManualRefreshAt: nowIso,
+                        updatedAt: nowIso,
+                    },
+                });
+            }
+        }
+
         const [fetchedGithubData, projectTasksSnap] = await Promise.all([
             github.getCompleteRepoInfo(parsed.owner, parsed.repo),
             collections
@@ -468,7 +486,14 @@ const reanalyzeProject = async (req, res, next) => {
         }
 
         const groqService = getGroqService();
-        const fetchedAiAnalysis = await groqService.analyzeProjectProgress(fetchedGithubData);
+        const fetchedAiAnalysis = await groqService.analyzeProjectProgress(fetchedGithubData, {
+            force,
+            latestCommitSha: fetchedGithubData?.latestCommitSha || null,
+            previousSha: project.lastAnalyzedSha || null,
+            hasExistingAiSummary: Boolean(project.aiAnalysis?.progressSummary),
+            existingAiAnalysis: project.aiAnalysis || null,
+            totalCommits: fetchedGithubData?.totalCommits ?? null,
+        });
 
         const oldGithubData = project.githubData || {};
         const mergedViews = mergeTrafficHistory(oldGithubData.viewHistory, fetchedGithubData.viewHistory);
@@ -525,7 +550,8 @@ const deleteProject = async (req, res, next) => {
         const { id } = req.params;
 
         const { docSnap: projectDoc } = await getOwnedDocOrThrow(collections.projects(), id, userId, 'Project');
-        await projectDoc.ref.delete();
+        await projectRef.delete();
+        statsCache.del(`stats_${userId}`);
 
         res.status(200).json({
             success: true,
@@ -535,13 +561,6 @@ const deleteProject = async (req, res, next) => {
         next(error);
     }
 };
-
-/**
- * Get projects statistics
- * GET /api/projects/stats
- */
-const NodeCache = require('node-cache');
-const statsCache = new NodeCache({ stdTTL: 300 }); // Cache for 5 minutes
 
 /**
  * Get projects statistics
@@ -666,14 +685,13 @@ const mergeTrafficHistory = (oldHistory = [], newHistory = []) => {
 const cleanupProjects = async (req, res, next) => {
     try {
         const { userId } = req.auth;
+        const dedupeOnly = req.body?.dedupeOnly === true || req.query?.dedupeOnly === 'true';
 
         // Fetch all user projects
         const snapshot = await collections.projects().where('uid', '==', userId).get();
+        const docsWithRepo = snapshot.docs.filter((doc) => doc.data()?.repositoryUrl);
 
-        const allProjects = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-        const projectsWithRepo = allProjects.filter((p) => p.repositoryUrl);
-
-        if (projectsWithRepo.length === 0) {
+        if (docsWithRepo.length === 0) {
             return res.status(200).json({
                 success: true,
                 data: {
@@ -685,110 +703,78 @@ const cleanupProjects = async (req, res, next) => {
             });
         }
 
-        // Get fresh GitHub token
-        const GitHubService = require('../services/githubService');
-        let githubAccessToken = null;
-        try {
-            const userDoc = await collections.users().doc(userId).get();
-            const userData = userDoc.data() || {};
-            githubAccessToken = getActiveGithubToken(userData);
-            if (!githubAccessToken && hasGithubAccessExpired(userData)) {
-                await collections.users().doc(userId).update(buildGithubAccessClearUpdate());
-            }
-        } catch (tokenErr) {
-            console.warn('Could not resolve token for cleanup:', tokenErr.message);
+        const toDeleteRefs = new Map();
+
+        // --- Pass 1: Deduplicate locally (NO GitHub token required!) ---
+        // Keeps the richest copy (scan evidence + traffic + earliest createdAt).
+        const { keepByUrl, remove: dupEntries } = findDuplicateProjects(docsWithRepo);
+        for (const dup of dupEntries) {
+            toDeleteRefs.set(dup.id, dup.doc.ref);
         }
+        const duplicatesRemoved = dupEntries.length;
 
-        if (!githubAccessToken) {
-            return res.status(200).json({
-                success: true,
-                data: {
-                    deletedRepos: 0,
-                    duplicatesRemoved: 0,
-                    totalRemoved: 0,
-                    message: 'No GitHub token available — skipping cleanup.',
-                },
-            });
-        }
+        // --- Pass 2: Optionally check unique repos against GitHub for 404 deletions ---
+        let deletedRepos = 0;
+        let githubCheckSkipped = dedupeOnly;
 
-        const github = new GitHubService(githubAccessToken);
-        const toDelete = new Set();
-
-        // --- Pass 1: Find duplicates (keep the oldest entry, remove newer ones) ---
-        const seenNormalized = new Map(); // normalized url -> project id (first seen)
-        const normalizeRepoUrl = (url) => {
-            if (!url) return '';
+        if (!dedupeOnly) {
+            const GitHubService = require('../services/githubService');
+            let githubAccessToken = null;
             try {
-                return url
-                    .toLowerCase()
-                    .trim()
-                    .replace(/^https?:\/\/(www\.)?/, '')
-                    .replace(/\.git$/, '')
-                    .replace(/\/$/, '')
-                    .replace(/^github\.com\//, '');
-            } catch (e) {
-                return url.toLowerCase().trim();
-            }
-        };
-
-        // Sort by createdAt ascending so we keep the oldest
-        const sorted = [...projectsWithRepo].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
-
-        for (const p of sorted) {
-            const key = normalizeRepoUrl(p.repositoryUrl);
-            if (!key) continue;
-            if (seenNormalized.has(key)) {
-                // Duplicate — mark for deletion
-                toDelete.add(p.id);
-            } else {
-                seenNormalized.set(key, p.id);
-            }
-        }
-
-        // --- Pass 2: Check each unique repo against GitHub ---
-        const uniqueProjects = projectsWithRepo.filter((p) => !toDelete.has(p.id));
-        const checkPromises = uniqueProjects.map(async (project) => {
-            const parsed = GitHubService.parseGitHubUrl(project.repositoryUrl);
-            if (!parsed) return;
-            try {
-                await github.octokit.rest.repos.get({ owner: parsed.owner, repo: parsed.repo });
-                // Repo exists — keep it
-            } catch (err) {
-                if (err.status === 404) {
-                    console.log(
-                        `Repo deleted on GitHub: ${parsed.owner}/${parsed.repo} — removing project ${project.id}`
-                    );
-                    toDelete.add(project.id);
+                const userDoc = await collections.users().doc(userId).get();
+                const userData = userDoc.data() || {};
+                githubAccessToken = getActiveGithubToken(userData);
+                if (!githubAccessToken && hasGithubAccessExpired(userData)) {
+                    await collections.users().doc(userId).update(buildGithubAccessClearUpdate());
                 }
-                // Other errors (403, 500) — skip, don't delete
+            } catch (tokenErr) {
+                console.warn('Could not resolve token for cleanup:', tokenErr.message);
             }
-        });
 
-        await Promise.all(checkPromises);
+            if (!githubAccessToken) {
+                githubCheckSkipped = true;
+            } else {
+                const github = new GitHubService(githubAccessToken);
+                const uniqueEntries = Array.from(keepByUrl.values());
+                await Promise.all(
+                    uniqueEntries.map(async (entry) => {
+                        const parsed = GitHubService.parseGitHubUrl(entry.data.repositoryUrl);
+                        if (!parsed) return;
+                        try {
+                            await github.octokit.rest.repos.get({ owner: parsed.owner, repo: parsed.repo });
+                        } catch (err) {
+                            if (err.status === 404) {
+                                toDeleteRefs.set(entry.id, entry.doc.ref);
+                                deletedRepos += 1;
+                            }
+                        }
+                    })
+                );
+            }
+        }
 
-        // --- Delete all flagged projects ---
-        if (toDelete.size > 0) {
-            await Promise.all([...toDelete].map((id) => collections.projects().doc(id).delete()));
-            console.log(`Cleanup removed ${toDelete.size} project(s) for user ${userId}`);
-
-            // Invalidate stats cache
+        // --- Delete flagged projects in Firestore batches (faster & atomic per batch) ---
+        if (toDeleteRefs.size > 0) {
+            const refs = Array.from(toDeleteRefs.values());
+            const db = getFirestore();
+            const BATCH_SIZE = 400;
+            for (let i = 0; i < refs.length; i += BATCH_SIZE) {
+                const batch = db.batch();
+                for (const ref of refs.slice(i, i + BATCH_SIZE)) {
+                    batch.delete(ref);
+                }
+                await batch.commit();
+            }
             statsCache.del(`stats_${userId}`);
         }
-
-        // Compute split for response
-        const duplicatesRemoved = projectsWithRepo.filter((p) => {
-            if (!toDelete.has(p.id)) return false;
-            const key = normalizeRepoUrl(p.repositoryUrl);
-            return seenNormalized.get(key) !== p.id; // it was a dupe, not 404
-        }).length;
-        const deletedRepos = toDelete.size - duplicatesRemoved;
 
         res.status(200).json({
             success: true,
             data: {
-                totalRemoved: toDelete.size,
+                totalRemoved: toDeleteRefs.size,
                 deletedRepos,
                 duplicatesRemoved,
+                githubCheckSkipped,
             },
         });
     } catch (error) {
