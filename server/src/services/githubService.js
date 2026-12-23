@@ -318,56 +318,127 @@ class GitHubService {
     }
 
     /**
+     * Fetch only key project files that actually exist in the Git tree, in parallel.
+     * Replaces up to 20 sequential 404 probes in getKeyFileContents().
+     */
+    async getKeyFileContentsFromTree(owner, repo, treePaths = []) {
+        const keyFiles = [
+            'package.json',
+            'pyproject.toml',
+            'requirements.txt',
+            'Cargo.toml',
+            'go.mod',
+            'pom.xml',
+            'build.gradle',
+            'composer.json',
+            'Gemfile',
+            'Makefile',
+            'tsconfig.json',
+            'vite.config.js',
+            'vite.config.ts',
+            'next.config.js',
+            'next.config.mjs',
+            'tailwind.config.js',
+            'tailwind.config.ts',
+            '.env.example',
+            'docker-compose.yml',
+            'Dockerfile',
+        ];
+
+        const pathSet = new Set(treePaths);
+        const existing = keyFiles.filter((f) => pathSet.has(f));
+        const contents = {};
+
+        await Promise.all(
+            existing.map(async (filename) => {
+                const maxBytes = filename === 'package.json' || filename === 'requirements.txt' ? 120000 : 12000;
+                const text = await this.fetchRepoFileText(owner, repo, filename, maxBytes);
+                if (text) {
+                    contents[filename] = text;
+                }
+            })
+        );
+
+        return contents;
+    }
+
+    /**
+     * Compute commit stats from an already-fetched commits array (avoids duplicate listCommits API call).
+     */
+    computeCommitStatsFromList(commits = [], limit = 30) {
+        const slice = commits.slice(0, limit);
+        const stats = {
+            totalCommits: slice.length,
+            commitMessages: [],
+            commitPatterns: {
+                features: 0,
+                fixes: 0,
+                docs: 0,
+                refactors: 0,
+                tests: 0,
+                other: 0,
+            },
+            recentActivity: [],
+        };
+
+        for (const commit of slice) {
+            const msg = String(commit.message || '').toLowerCase();
+            stats.commitMessages.push(commit.message);
+
+            if (/^feat\b/.test(msg) || msg.includes('feat') || msg.includes('add') || msg.includes('implement')) {
+                stats.commitPatterns.features++;
+            } else if (/^fix\b/.test(msg) || msg.includes('fix') || msg.includes('bug') || msg.includes('resolve')) {
+                stats.commitPatterns.fixes++;
+            } else if (/^docs?\b/.test(msg) || msg.includes('doc') || msg.includes('readme')) {
+                stats.commitPatterns.docs++;
+            } else if (
+                /^refactor\b/.test(msg) ||
+                msg.includes('refactor') ||
+                msg.includes('clean') ||
+                msg.includes('improve')
+            ) {
+                stats.commitPatterns.refactors++;
+            } else if (/^test\b/.test(msg) || msg.includes('test')) {
+                stats.commitPatterns.tests++;
+            } else {
+                stats.commitPatterns.other++;
+            }
+
+            if (commit.date) {
+                stats.recentActivity.push({
+                    date: commit.date.split('T')[0],
+                    message: commit.message,
+                    author: commit.author,
+                });
+            }
+        }
+
+        return stats;
+    }
+
+    /**
+     * Lightweight HEAD commit SHA lookup for SHA-gating before expensive scans/AI calls.
+     */
+    async getLatestCommitSha(owner, repo) {
+        try {
+            const { data } = await this.octokit.rest.repos.listCommits({
+                owner,
+                repo,
+                per_page: 1,
+            });
+            return data?.[0]?.sha || null;
+        } catch {
+            return null;
+        }
+    }
+
+    /**
      * Get commit statistics (additions, deletions, files changed)
      */
     async getCommitStats(owner, repo, limit = 20) {
         try {
             const commits = await this.getAllCommitsForRepo(owner, repo, limit);
-            const stats = {
-                totalCommits: commits.length,
-                commitMessages: [],
-                commitPatterns: {
-                    features: 0,
-                    fixes: 0,
-                    docs: 0,
-                    refactors: 0,
-                    tests: 0,
-                    other: 0,
-                },
-                recentActivity: [],
-            };
-
-            for (const commit of commits) {
-                const msg = commit.message.toLowerCase();
-                stats.commitMessages.push(commit.message);
-
-                // Categorize commits by message pattern
-                if (msg.includes('feat') || msg.includes('add') || msg.includes('implement')) {
-                    stats.commitPatterns.features++;
-                } else if (msg.includes('fix') || msg.includes('bug') || msg.includes('resolve')) {
-                    stats.commitPatterns.fixes++;
-                } else if (msg.includes('doc') || msg.includes('readme')) {
-                    stats.commitPatterns.docs++;
-                } else if (msg.includes('refactor') || msg.includes('clean') || msg.includes('improve')) {
-                    stats.commitPatterns.refactors++;
-                } else if (msg.includes('test')) {
-                    stats.commitPatterns.tests++;
-                } else {
-                    stats.commitPatterns.other++;
-                }
-
-                // Track recent activity by date
-                if (commit.date) {
-                    const dateKey = commit.date.split('T')[0];
-                    stats.recentActivity.push({
-                        date: dateKey,
-                        message: commit.message,
-                        author: commit.author,
-                    });
-                }
-            }
-
-            return stats;
+            return this.computeCommitStatsFromList(commits, limit);
         } catch (error) {
             console.error('Error fetching commit stats:', error.message);
             return null;
@@ -1292,7 +1363,7 @@ class GitHubService {
                 repo: String(repo ?? '').replace(/[\r\n]/g, ''),
             });
 
-            // Fetch all data in parallel
+            // Fetch core data in parallel (no duplicate listCommits or blind 20-file sequential loop)
             const [
                 repoData,
                 commits,
@@ -1301,8 +1372,6 @@ class GitHubService {
                 contents,
                 readme,
                 languagesData,
-                keyFiles,
-                commitStats,
                 trueCommitCount,
                 cloneData,
                 viewData,
@@ -1314,12 +1383,25 @@ class GitHubService {
                 this.getRepoContents(owner, repo),
                 this.getReadme(owner, repo),
                 this.octokit.rest.repos.listLanguages({ owner, repo }).then((r) => r.data),
-                this.getKeyFileContents(owner, repo),
-                this.getCommitStats(owner, repo, 30),
                 this.getTrueCommitCount(owner, repo),
                 this.getRepoClones(owner, repo),
                 this.getRepoViews(owner, repo),
             ]);
+
+            const defaultBranch = repoData.default_branch || 'main';
+            const latestCommitSha = commits[0]?.sha || null;
+            const commitStats = this.computeCommitStatsFromList(commits, 30);
+
+            // Fetch Git tree ONCE and reuse it for both key files and deterministic OSV/static scanning
+            const treeEntries = await this.getRepoTreePaths(owner, repo, defaultBranch);
+            const treePaths = treeEntries.map((e) => e.path);
+            const rawKeyFiles = await this.getKeyFileContentsFromTree(owner, repo, treePaths);
+
+            // Trim keyFiles stored for AI/UI payload (full manifests are passed only to deterministic scan)
+            const keyFiles = {};
+            for (const [k, v] of Object.entries(rawKeyFiles)) {
+                keyFiles[k] = typeof v === 'string' ? v.substring(0, 1500) : v;
+            }
 
             // Process languages
             const totalBytes = Object.values(languagesData).reduce((a, b) => a + b, 0);
@@ -1345,13 +1427,14 @@ class GitHubService {
                 } key files`
             );
 
-            const latestCommitSha = commits[0]?.sha || null;
             const deterministicAnalysis = await this.runDeterministicRepoScan(owner, repo, {
-                defaultBranch: repoData.default_branch || 'main',
+                defaultBranch,
                 latestCommitSha,
                 languages,
                 openIssues: issues,
                 openPullRequests: pullRequests,
+                treeEntries,
+                preFetchedFiles: rawKeyFiles,
             });
 
             return {
@@ -1540,7 +1623,9 @@ class GitHubService {
                 hasLiveUrl = null,
             } = context;
             const [treeEntries, workflowRuns, githubAlerts, latestCommitFiles] = await Promise.all([
-                this.getRepoTreePaths(owner, repo, defaultBranch),
+                Array.isArray(context.treeEntries)
+                    ? Promise.resolve(context.treeEntries)
+                    : this.getRepoTreePaths(owner, repo, defaultBranch),
                 this.getRecentWorkflowRuns(owner, repo),
                 this.getSecurityAlertsSummary(owner, repo),
                 latestCommitSha
@@ -1559,10 +1644,13 @@ class GitHubService {
                 /^(?:[^/]+\/)?(package-lock\.json|package\.json|requirements\.txt)$/i.test(p)
             );
             const manifests = {};
+            const preFetchedFiles = context.preFetchedFiles || {};
             await Promise.all(
                 manifestCandidates.slice(0, 6).map(async (manifestPath) => {
                     const maxBytes = manifestPath.endsWith('package-lock.json') ? 1500000 : 120000;
-                    const text = await this.fetchRepoFileText(owner, repo, manifestPath, maxBytes);
+                    const text =
+                        preFetchedFiles[manifestPath] ||
+                        (await this.fetchRepoFileText(owner, repo, manifestPath, maxBytes));
                     if (!text) return;
                     const baseName = manifestPath.split('/').pop();
                     if (!manifests[baseName] || !manifestPath.includes('/')) {

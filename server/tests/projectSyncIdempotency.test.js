@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {
     normalizeRepoUrl,
     buildProjectDocId,
+    findDuplicateProjects,
     createProjectIdempotent,
 } = require('../src/utils/projectSyncHelper');
 const { UserManager } = require('../src/services/userService');
@@ -287,4 +288,90 @@ test('UserManager.mergeUserRecords keeps scan data when canonical is scanned and
     assert.equal(kept?.uid, 'user_canon');
     assert.equal(kept?.securityStatus, 'critical');
     assert.deepEqual(kept?.productionReadiness, scanPayload);
+});
+
+test('findDuplicateProjects and mergeUserRecords clean up pre-existing canonical duplicates too', async () => {
+    const col = createMockProjectsCollection([
+        {
+            id: 'p_old_empty',
+            data: {
+                uid: 'user_canon',
+                name: 'DevTrack',
+                repositoryUrl: 'https://github.com/Vortex-16/DevTrack',
+                createdAt: '2026-01-01T00:00:00Z',
+            },
+        },
+        {
+            id: 'p_new_scanned',
+            data: {
+                uid: 'user_canon',
+                name: 'DevTrack',
+                repositoryUrl: 'https://github.com/vortex-16/devtrack.git/',
+                createdAt: '2026-06-01T00:00:00Z',
+                productionReadiness: { score: 80, isProductionReady: true },
+                aiAnalysis: { deterministicSummary: { staticVulnerabilities: 0 }, progressSummary: 'Healthy' },
+            },
+        },
+        {
+            id: 'p_dup_extra',
+            data: {
+                uid: 'user_dup',
+                name: 'DevTrack',
+                repositoryUrl: 'https://github.com/Vortex-16/DevTrack/',
+                createdAt: '2026-03-01T00:00:00Z',
+            },
+        },
+    ]);
+
+    const canonSnap = await col.where('uid', '==', 'user_canon').get();
+    const { keepByUrl, remove } = findDuplicateProjects(canonSnap.docs);
+    assert.equal(keepByUrl.get('vortex-16/devtrack')?.id, 'p_new_scanned');
+    assert.equal(remove.length, 1);
+    assert.equal(remove[0].id, 'p_old_empty');
+
+    const users = new Map([
+        ['user_canon', { email: 'dev@example.com', name: 'Dev', createdAt: '2026-01-01T00:00:00Z' }],
+        ['user_dup', { email: 'dev@example.com', name: 'Dev', createdAt: '2026-03-01T00:00:00Z' }],
+    ]);
+    const emptyCol = () => ({
+        where: () => ({ get: async () => ({ docs: [], empty: true, forEach: () => {} }) }),
+    });
+    const ops = [];
+    const mockDb = {
+        batch: () => ({
+            update: (ref, patch) => ops.push(() => ref.update(patch)),
+            delete: (ref) => ops.push(() => ref.delete()),
+            set: (ref, data) => ops.push(() => users.set(ref.id, { ...users.get(ref.id), ...data })),
+            commit: async () => {
+                for (const fn of ops) await fn();
+            },
+        }),
+    };
+    const mockUsersCol = {
+        doc: (id) => ({
+            id,
+            get: async () => ({ exists: users.has(id), id, data: () => users.get(id) }),
+            delete: async () => users.delete(id),
+        }),
+    };
+
+    const manager = new UserManager(
+        {
+            users: () => mockUsersCol,
+            projects: () => col,
+            logs: emptyCol,
+            tasks: emptyCol,
+            resumes: emptyCol,
+            goals: emptyCol,
+            reports: emptyCol,
+            showcases: emptyCol,
+        },
+        mockDb
+    );
+
+    await manager.mergeUserRecords('user_canon', 'user_dup');
+    assert.equal(col.store.size, 1);
+    assert.equal(col.store.has('p_new_scanned'), true);
+    assert.equal(col.store.has('p_old_empty'), false);
+    assert.equal(col.store.has('p_dup_extra'), false);
 });

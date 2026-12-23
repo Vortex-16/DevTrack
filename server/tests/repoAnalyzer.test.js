@@ -10,6 +10,8 @@ const {
     computeProductionReadiness,
     classifyLifecycleStage,
     selectProjectsForReportRefresh,
+    shouldInvokeAiAnalysis,
+    buildAiFindingsDigest,
     analyzeRepoDeterministically,
     mergeAnalysisWithDeterministic,
 } = require('../src/services/repoAnalyzerService');
@@ -333,4 +335,81 @@ test('expanded static rules flag wildcard CORS and hardcoded localhost without f
         codeWarnings.some((w) => w.file.startsWith('server/tests/app.test.js')),
         false
     );
+});
+
+test('shouldInvokeAiAnalysis and buildAiFindingsDigest gate AI calls cleanly after OSV scan', () => {
+    const cleanDet = {
+        latestCommitSha: 'abc1234',
+        scannedFilesCount: 4,
+        scannedDepsCount: 25,
+        securityStatus: 'clean',
+        securityVulnerabilities: [],
+        complexityHotspots: [],
+        summary: { failingWorkflows: 0 },
+        codeQuality: { hasTests: true, hasCI: true, hasLinting: true, hasDocumentation: true },
+    };
+
+    assert.deepEqual(
+        shouldInvokeAiAnalysis(cleanDet, {
+            latestCommitSha: 'abc1234',
+            previousSha: 'abc1234',
+            hasExistingAiSummary: true,
+        }),
+        { invoke: false, reason: 'sha_unchanged' }
+    );
+
+    assert.deepEqual(
+        shouldInvokeAiAnalysis(cleanDet, {
+            latestCommitSha: 'def5678',
+            previousSha: 'abc1234',
+            hasExistingAiSummary: true,
+        }),
+        { invoke: false, reason: 'clean_already_analyzed' }
+    );
+
+    assert.deepEqual(
+        shouldInvokeAiAnalysis(
+            {
+                ...cleanDet,
+                securityVulnerabilities: [{ severity: 'high', file: 'package-lock.json', issue: 'CVE-123' }],
+            },
+            {
+                latestCommitSha: 'def5678',
+                previousSha: 'abc1234',
+                hasExistingAiSummary: true,
+            }
+        ),
+        { invoke: true, reason: 'security_findings' }
+    );
+
+    assert.deepEqual(
+        shouldInvokeAiAnalysis(
+            { scannedFilesCount: 0, scannedDepsCount: 0, securityVulnerabilities: [], complexityHotspots: [] },
+            { totalCommits: 0 }
+        ),
+        { invoke: false, reason: 'empty_repo' }
+    );
+
+    assert.deepEqual(
+        shouldInvokeAiAnalysis(cleanDet, {
+            force: true,
+            latestCommitSha: 'abc1234',
+            previousSha: 'abc1234',
+            hasExistingAiSummary: true,
+        }),
+        { invoke: true, reason: 'forced' }
+    );
+
+    const digest = buildAiFindingsDigest(
+        {
+            ...cleanDet,
+            securityVulnerabilities: [
+                { severity: 'high', source: 'osv', file: 'package-lock.json', issue: 'lodash vuln', recommendation: 'Upgrade' },
+            ],
+        },
+        { keyFiles: { 'package.json': JSON.stringify({ scripts: { test: 'node --test' }, dependencies: { express: '^5.0.0' } }) } }
+    );
+    assert.match(digest, /OSV\/STATIC SCAN SUMMARY/);
+    assert.match(digest, /lodash vuln/);
+    assert.match(digest, /scripts=\[test\]/);
 });

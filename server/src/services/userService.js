@@ -10,7 +10,7 @@
 const { collections, getFirestore } = require('../config/firebase');
 const { TIERS } = require('../config/constants');
 const logger = require('../utils/logger');
-const { normalizeRepoUrl } = require('../utils/projectSyncHelper');
+const { normalizeRepoUrl, pickPreferredProject } = require('../utils/projectSyncHelper');
 
 /**
  * UserEntity — Domain model representing a DevTrack user
@@ -381,37 +381,51 @@ class UserManager {
         // Collections referencing 'uid'
         await migrateCollection(this.logsCollection, 'uid', 'logs');
 
-        // Projects require URL-based deduplication so merging two accounts never creates duplicate repo docs
+        // Projects require URL-based deduplication so merging two accounts never leaves duplicate repo docs
+        // (including duplicates that may already exist inside the canonical account itself).
         try {
             const [canonicalProjSnap, dupProjSnap] = await Promise.all([
                 this.projectsCollection.where('uid', '==', canonicalUserId).get(),
                 this.projectsCollection.where('uid', '==', duplicateUserId).get(),
             ]);
             const existingByUrl = new Map();
-            const hasScan = (d) => Boolean(d?.productionReadiness || d?.aiAnalysis?.deterministicSummary);
             const readDocData = (doc) => (typeof doc?.data === 'function' ? doc.data() || {} : {});
+
             canonicalProjSnap.forEach((doc) => {
                 const data = readDocData(doc);
                 const key = normalizeRepoUrl(data.repositoryUrl);
-                if (key) existingByUrl.set(key, { doc, data });
+                if (!key) return;
+                const entry = { id: doc.id, doc, data };
+                if (existingByUrl.has(key)) {
+                    const prev = existingByUrl.get(key);
+                    const winner = pickPreferredProject(prev, entry);
+                    const loser = winner === prev ? entry : prev;
+                    batch.delete(loser.doc.ref);
+                    existingByUrl.set(key, winner);
+                    return;
+                }
+                existingByUrl.set(key, entry);
             });
+
             dupProjSnap.forEach((doc) => {
                 const data = readDocData(doc);
                 const key = normalizeRepoUrl(data.repositoryUrl);
+                const entry = { id: doc.id, doc, data };
                 if (key && existingByUrl.has(key)) {
                     const canon = existingByUrl.get(key);
-                    if (!hasScan(canon.data) && hasScan(data)) {
-                        // Incoming duplicate has richer scan evidence — keep it and remove unscanned copy
+                    const winner = pickPreferredProject(canon, entry);
+                    if (winner === entry) {
+                        // Incoming duplicate has richer scan/traffic evidence — keep it and remove weaker copy
                         batch.delete(canon.doc.ref);
                         batch.update(doc.ref, { uid: canonicalUserId, updatedAt: new Date().toISOString() });
-                        existingByUrl.set(key, { doc, data });
+                        existingByUrl.set(key, entry);
                         migratedCounts.projects++;
                     } else {
                         batch.delete(doc.ref);
                     }
                     return;
                 }
-                if (key) existingByUrl.set(key, { doc, data });
+                if (key) existingByUrl.set(key, entry);
                 batch.update(doc.ref, { uid: canonicalUserId, updatedAt: new Date().toISOString() });
                 migratedCounts.projects++;
             });

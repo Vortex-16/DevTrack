@@ -1343,6 +1343,108 @@ function mergeAnalysisWithDeterministic(aiResult = {}, deterministic = null) {
     };
 }
 
+/**
+ * Decide whether an LLM call is actually worth making AFTER the deterministic
+ * OSV + secret + static + CI scan has already run.
+ * Cuts redundant Groq calls and token spend dramatically for clean / unchanged / empty repos.
+ */
+function shouldInvokeAiAnalysis(deterministic = null, options = {}) {
+    const {
+        force = false,
+        latestCommitSha = null,
+        previousSha = null,
+        hasExistingAiSummary = false,
+        totalCommits = null,
+    } = options;
+
+    if (force) return { invoke: true, reason: 'forced' };
+    if (!deterministic) return { invoke: true, reason: 'no_deterministic_scan' };
+
+    const effectiveSha = latestCommitSha || deterministic.latestCommitSha || null;
+    if (effectiveSha && previousSha && effectiveSha === previousSha && hasExistingAiSummary) {
+        return { invoke: false, reason: 'sha_unchanged' };
+    }
+
+    const hasFindings =
+        (deterministic.securityVulnerabilities?.length || 0) > 0 ||
+        (deterministic.complexityHotspots?.length || 0) > 0 ||
+        (deterministic.summary?.failingWorkflows || 0) > 0;
+
+    if (
+        !hasFindings &&
+        (deterministic.scannedFilesCount || 0) === 0 &&
+        (deterministic.scannedDepsCount || 0) === 0 &&
+        (totalCommits === 0 || totalCommits === null)
+    ) {
+        return { invoke: false, reason: 'empty_repo' };
+    }
+
+    if (hasFindings) {
+        return {
+            invoke: true,
+            reason:
+                (deterministic.securityVulnerabilities?.length || 0) > 0 ? 'security_findings' : 'code_or_ci_warnings',
+        };
+    }
+
+    if (!hasExistingAiSummary) {
+        return { invoke: true, reason: 'initial_scan' };
+    }
+
+    return { invoke: false, reason: 'clean_already_analyzed' };
+}
+
+/**
+ * Build a compact, OSV-first findings digest for the LLM so we send verified
+ * vulnerabilities/bugs/CI signals instead of dumping 20+ raw config files (~24 KB).
+ */
+function buildAiFindingsDigest(deterministic = null, repoInfo = {}) {
+    if (!deterministic) return 'No deterministic scan data attached';
+
+    const vulns = (deterministic.securityVulnerabilities || []).slice(0, 12).map((v) => ({
+        severity: v.severity,
+        source: v.source || 'scan',
+        file: v.file,
+        issue: String(v.issue || '').slice(0, 160),
+        fix: String(v.recommendation || '').slice(0, 140),
+    }));
+
+    const hotspots = (deterministic.complexityHotspots || []).slice(0, 8).map((h) => ({
+        file: h.file,
+        score: h.complexityScore,
+        severity: h.severity,
+        reason: String(h.reason || '').slice(0, 160),
+    }));
+
+    const q = deterministic.codeQuality || {};
+    const pr = deterministic.productionReadiness || null;
+
+    const lines = [
+        `OSV/STATIC SCAN SUMMARY (ground truth — do NOT invent extra CVEs or unshown files):`,
+        `- Scanned deps: ${deterministic.scannedDepsCount || 0} | Scanned source files: ${deterministic.scannedFilesCount || 0} | Security status: ${deterministic.securityStatus || 'unknown'}`,
+        `- Readiness score: ${pr ? `${pr.score}/100 (ready=${pr.isProductionReady}, gates=${(pr.blockingGates || []).join(',') || 'none'})` : 'n/a'}`,
+        `- Hygiene: tests=${q.hasTests}, ci=${q.hasCI}, docker=${q.hasDocker}, lint=${q.hasLinting}, docs=${q.hasDocumentation}, typeSafety=${q.typeSafety || 'none'}`,
+        `- Verified vulnerabilities (${vulns.length}/${deterministic.securityVulnerabilities?.length || 0}): ${vulns.length ? JSON.stringify(vulns) : 'None'}`,
+        `- Static/CI warnings (${hotspots.length}/${deterministic.complexityHotspots?.length || 0}): ${hotspots.length ? JSON.stringify(hotspots) : 'None'}`,
+    ];
+
+    if (repoInfo.keyFiles?.['package.json']) {
+        try {
+            const pkg = JSON.parse(repoInfo.keyFiles['package.json']);
+            const scripts = Object.keys(pkg.scripts || {}).slice(0, 10);
+            const depCount = Object.keys(pkg.dependencies || {}).length;
+            const devDepCount = Object.keys(pkg.devDependencies || {}).length;
+            lines.push(
+                `- package.json summary: scripts=[${scripts.join(', ')}], deps=${depCount}, devDeps=${devDepCount}`
+            );
+        } catch {
+            // Skip malformed package.json snippet
+        }
+    }
+
+    return lines.join('\n');
+}
+
 module.exports = {
     extractDependenciesFromManifests,
     extractFixedVersion,
@@ -1355,6 +1457,8 @@ module.exports = {
     computeProductionReadiness,
     classifyLifecycleStage,
     selectProjectsForReportRefresh,
+    shouldInvokeAiAnalysis,
+    buildAiFindingsDigest,
     analyzeRepoDeterministically,
     mergeAnalysisWithDeterministic,
 };
