@@ -61,3 +61,7 @@ docker-compose.override.yml
 
 # Prettier cache
 .prettierignore
+
+# Local video generation & renders
+videos/
+02-692bda14abac87c4.mp4
