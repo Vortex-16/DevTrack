@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /projects
+Disallow: /learning
+Disallow: /roadmap
+Disallow: /chat
+Disallow: /github-insights
+Disallow: /showcase
+Disallow: /pricing
+Disallow: /system-info
+Disallow: /onboarding
+Disallow: /resume
+Disallow: /sso-callback
+Disallow: /api/
+
+Sitemap: https://devtrackweb.xyz/sitemap.xml
